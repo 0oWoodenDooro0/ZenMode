@@ -13,7 +13,7 @@
     updateTimeout: null,
 
     init() {
-      const target = document.querySelector('ytd-app');
+      const target = document.querySelector('ytd-app') || document.body || document.documentElement;
 
       const observer = new MutationObserver((mutations) => {
         let shouldUpdate = false;
@@ -26,7 +26,9 @@
         if (shouldUpdate) this.scheduleUpdate();
       });
 
-      observer.observe(target, { childList: true, subtree: true });
+      if (target) {
+        observer.observe(target, { childList: true, subtree: true });
+      }
 
       window.addEventListener('resize', () => this.scheduleUpdate());
 
