@@ -15,8 +15,9 @@ html[data-zm-yt_home_hideAllVideos] #primary #contents.ytd-rich-grid-renderer {
 }
 
 /* Hide Shorts */
-html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer),
-html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(grid-shelf-view-model),
+html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer a[href*="/shorts"]),
+html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
 html[data-zm-yt_home_hideShorts] ytd-rich-section-renderer:has(ytd-reel-shelf-renderer) {
   display: none !important;
 }
@@ -96,7 +97,8 @@ html[data-zm-yt_header_hideMircophoneSearchIcon] #voice-search-button {
 
 /* Hide Create Icon (Exclude Sign-in button) */
 html[data-zm-yt_header_hideCreateIcon] #buttons ytd-button-renderer.ytd-masthead:not(:has(a[href*="ServiceLogin"])),
-html[data-zm-yt_header_hideCreateIcon] #buttons yt-button-view-model:not(:has(a[href*="ServiceLogin"])):has(yt-icon[icon="create"], path[d*="14 13"], path[d*="14h-4v4"]) {
+html[data-zm-yt_header_hideCreateIcon] #buttons yt-button-view-model:not(:has(a[href*="ServiceLogin"])):has(yt-icon[icon="create"], path[d*="14 13"], path[d*="14h-4v4"], path[d^="M12 3a1 1"], button[aria-label*="Create"], button[aria-label*="建立"]),
+html[data-zm-yt_header_hideCreateIcon] #buttons ytd-topbar-menu-button-renderer.ytd-masthead:has(button[aria-label*="Create"], button[aria-label*="建立"]) {
   display: none !important;
 }
 
@@ -135,17 +137,16 @@ html[data-zm-yt_sidebar_hideShortsButton] ytd-mini-guide-entry-renderer:has(a[hr
   display: none !important;
 }
 
-/* Hide Subscriptions Button (In primary navigation & mini-guide) */
-html[data-zm-yt_sidebar_hideSubscriptionsButton] ytd-guide-section-renderer:has(a[href="/"]) ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
+/* Hide Subscriptions Button (In primary navigation, collapsible header & mini-guide) */
+html[data-zm-yt_sidebar_hideSubscriptionsButton] ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
 html[data-zm-yt_sidebar_hideSubscriptionsButton] ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]) {
   display: none !important;
 }
 
-/* Hide Subscriptions Panel (Target subscription channel section ONLY, without affecting Home, You, or Explore) */
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href="/feed/history"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="music.youtube.com"])):not(:has(a[href="/account"])):has(a[href="/feed/subscriptions"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:has(a[href="/feed/channels"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:has(#guide-section-title a[href="/feed/subscriptions"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:has(ytd-guide-entry-renderer #newness-dot):not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])) {
+/* Hide Subscriptions Panel (Target subscription channel section ONLY, without affecting Home, You, Explore, More, or Settings) */
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/feed/channels"]),
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(#guide-section-title a[href="/feed/subscriptions"]),
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href="/feed/history"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="music.youtube.com"])):not(:has(a[href="/account"])):not(:has(a[href="/reporthistory"])):has(a[href="/feed/subscriptions"], ytd-guide-entry-renderer[line-end-style="dot"], ytd-guide-entry-renderer[line-end-style="badge"], a[href^="/@"]) {
   display: none !important;
 }
 
@@ -216,24 +217,26 @@ html[data-zm-yt_sidebar_hideCoursesButton] ytd-mini-guide-entry-renderer:has(a[h
   display: none !important;
 }
 
-/* Hide Explore Panel */
-html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"]),
-html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href*="/feed/trending"]),
-html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href*="/feed/storefront"]),
-html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href*="/feed/hype"]) {
+/* Hide Explore Panel (Guard against A/B collapsible layout inside Home section) */
+html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"]),
+html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="/feed/trending"]),
+html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="/feed/storefront"]),
+html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="/feed/hype"]),
+html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href="/"]) ytd-guide-collapsible-section-entry-renderer ytd-guide-entry-renderer:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href*="UC4R8DWoMoI7CAwX8_LjQHig"], a[href*="/feed/trending"], a[href*="/feed/storefront"], a[href*="/feed/hype"], a[href="/gaming"], a[href="/podcasts"], a[href="/playables"]) {
   display: none !important;
 }
 
-/* Hide Youtube Panel */
-html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:has(a[href*="music.youtube.com"]),
-html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:has(a[href*="youtubekids.com"]),
-html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:has(a[href="/premium"]):not(:has(a[href*="storefront"])) {
+/* Hide Youtube Panel (Guard against A/B collapsible layout inside Home section) */
+html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="music.youtube.com"]),
+html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="youtubekids.com"]),
+html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/premium"]):not(:has(a[href*="storefront"])),
+html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:has(a[href="/"]) ytd-guide-collapsible-section-entry-renderer ytd-guide-entry-renderer:has(a[href="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"], a[href="/labs"], a[href*="studio.youtube.com"]) {
   display: none !important;
 }
 
 /* Hide Settings Panel */
-html[data-zm-yt_sidebar_hideSettingsPanel] ytd-guide-section-renderer:has(a[href="/account"]),
-html[data-zm-yt_sidebar_hideSettingsPanel] ytd-guide-section-renderer:has(a[href="/reporthistory"]) {
+html[data-zm-yt_sidebar_hideSettingsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/account"]),
+html[data-zm-yt_sidebar_hideSettingsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/reporthistory"]) {
   display: none !important;
 }
 
@@ -249,13 +252,13 @@ html[data-zm-yt_sidebar_hideReportHistoryButton] ytd-guide-entry-renderer:has(a[
 
 /* Hide Help Button */
 html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(path[d*="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 15c-.551"]),
-html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(button[aria-label*="Help"], button[aria-label*="說明"]) {
+html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(button[aria-label*="Help" i], button[aria-label*="說明"], a[title*="Help" i], a[title*="說明"]) {
   display: none !important;
 }
 
 /* Hide Feedback Button */
 html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(path[d*="M20 2H4c-1.103 0-2 .897-2 2v18l4-4h14c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2z"]),
-html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(button[aria-label*="feedback"], button[aria-label*="意見"]) {
+html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(button[aria-label*="feedback" i], button[aria-label*="意見"], a[title*="feedback" i], a[title*="意見"]) {
   display: none !important;
 }
 
@@ -267,10 +270,10 @@ html[data-zm-yt_sidebar_hideFooter] #footer:has(#guide-links-primary) {
 /* Search */
 
 /* Hide Shorts */
-html[data-zm-yt_search_hideShorts] grid-shelf-view-model,
+html[data-zm-yt_search_hideShorts] grid-shelf-view-model:has(a[href*="/shorts"]),
 html[data-zm-yt_search_hideShorts] ytd-reel-shelf-renderer,
 html[data-zm-yt_search_hideShorts] ytd-shelf-renderer:has(ytd-reel-shelf-renderer),
-html[data-zm-yt_search_hideShorts] ytd-shelf-renderer:has(grid-shelf-view-model) {
+html[data-zm-yt_search_hideShorts] ytd-shelf-renderer:has(grid-shelf-view-model a[href*="/shorts"]) {
   display: none !important;
 }
 
@@ -375,7 +378,8 @@ html[data-zm-yt_video_hideCollaspedButton] ytd-watch-metadata #actions ytd-menu-
 /* Hide Description */
 html[data-zm-yt_video_hideDescription] #description.ytd-watch-metadata,
 html[data-zm-yt_video_hideDescription] #above-the-fold #bottom-row #description,
-html[data-zm-yt_video_hideDescription] ytd-engagement-panel-section-list-renderer[target-id="description"] {
+html[data-zm-yt_video_hideDescription] ytd-engagement-panel-section-list-renderer[target-id="description"],
+html[data-zm-yt_video_hideDescription] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-structured-description"] {
   display: none !important;
 }
 
@@ -402,7 +406,8 @@ html[data-zm-yt_video_hideStore] ytd-merch-shelf-renderer {
 /* Hide Comments */
 html[data-zm-yt_video_hideComments] #comments,
 html[data-zm-yt_video_hideComments] ytd-comments#comments,
-html[data-zm-yt_video_hideComments] ytd-engagement-panel-section-list-renderer[target-id="comments"] {
+html[data-zm-yt_video_hideComments] ytd-engagement-panel-section-list-renderer[target-id="comments"],
+html[data-zm-yt_video_hideComments] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"] {
   display: none !important;
 }
 
@@ -420,13 +425,18 @@ html[data-zm-yt_video_hideCommentsReplies] #comments #author-thumbnail div.threa
 
 /* Hide Ad Panel */
 html[data-zm-yt_video_hideAdPanel] #secondary #player-ads,
-html[data-zm-yt_video_hideAdPanel] ytd-player-legacy-desktop-watch-ads-renderer {
+html[data-zm-yt_video_hideAdPanel] ytd-player-legacy-desktop-watch-ads-renderer,
+html[data-zm-yt_video_hideAdPanel] #secondary ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+html[data-zm-yt_video_hideAdPanel] #secondary ytd-ad-slot-renderer,
+html[data-zm-yt_video_hideAdPanel] #secondary ytd-companion-slot-renderer,
+html[data-zm-yt_video_hideAdPanel] #secondary ytd-in-feed-ad-layout-renderer {
   display: none !important;
 }
 
 /* Hide Suggested Videos Tabs */
-html[data-zm-yt_video_hideSuggestedVideosTabs] ytd-watch-next-secondary-results-renderer #items yt-related-chip-cloud-renderer,
-html[data-zm-yt_video_hideSuggestedVideosTabs] ytd-watch-next-secondary-results-renderer ytd-feed-filter-chip-bar-renderer {
+html[data-zm-yt_video_hideSuggestedVideosTabs] ytd-watch-next-secondary-results-renderer yt-related-chip-cloud-renderer,
+html[data-zm-yt_video_hideSuggestedVideosTabs] ytd-watch-next-secondary-results-renderer ytd-feed-filter-chip-bar-renderer,
+html[data-zm-yt_video_hideSuggestedVideosTabs] ytd-watch-next-secondary-results-renderer chip-bar-view-model {
   display: none !important;
 }
 
@@ -450,8 +460,9 @@ html[data-zm-yt_video_hideEndscreenCards] .ytp-endscreen-content {
 /* Subscriptions */
 
 /* Hide Shorts */
-html[data-zm-yt_subscriptions_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer),
-html[data-zm-yt_subscriptions_hideShorts] ytd-rich-section-renderer:has(grid-shelf-view-model),
+html[data-zm-yt_subscriptions_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_subscriptions_hideShorts] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer a[href*="/shorts"]),
+html[data-zm-yt_subscriptions_hideShorts] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
 html[data-zm-yt_subscriptions_hideShorts] ytd-reel-shelf-renderer {
   display: none !important;
 }

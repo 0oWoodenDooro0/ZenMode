@@ -34,8 +34,14 @@
 
       const attrObserver = new MutationObserver((mutations) => {
         for (const m of mutations) {
-          if (m.attributeName && m.attributeName.startsWith('data-zm-yt_home_videosPerRow')) {
+          const attr = m.attributeName ? m.attributeName.toLowerCase() : '';
+          if (
+            attr.startsWith('data-zm-yt_home_videosperrow') ||
+            attr === 'data-zm-yt_home_hideads' ||
+            attr === 'data-zm-yt_home_hideshorts'
+          ) {
             this.scheduleUpdate();
+            break;
           }
         }
       });
@@ -50,31 +56,66 @@
       this.updateTimeout = setTimeout(() => this.update(), 50);
     },
 
-    getItemsPerRow() {
-      const grid = document.querySelector('ytd-rich-grid-renderer');
+    getItemsPerRow(grid) {
       if (!grid) return 5;
 
       const style = getComputedStyle(grid);
       const val = style.getPropertyValue('--ytd-rich-grid-items-per-row').trim();
+      const parsed = parseInt(val, 10);
 
-      return val ? parseInt(val, 10) : 5;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
     },
 
     update() {
       const grid = document.querySelector('ytd-rich-grid-renderer');
+      if (!grid) return;
 
-      const n = this.getItemsPerRow();
+      const n = this.getItemsPerRow(grid);
+
+      const contents = grid.querySelector('#contents');
+      const directChildren = contents ? Array.from(contents.children) : [];
+      const hasDirectRichItems = directChildren.some(child => child.tagName === 'YTD-RICH-ITEM-RENDERER');
+
+      if (hasDirectRichItems) {
+        // Batch style reads before DOM mutations to avoid interleaved style recalculations
+        const visibility = directChildren.map(child => getComputedStyle(child).display !== 'none');
+        let col = 0;
+        directChildren.forEach((child, i) => {
+          if (!visibility[i]) {
+            if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
+              child.removeAttribute('is-in-first-column');
+            }
+            return;
+          }
+          if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
+            if (col % n === 0) {
+              child.setAttribute('is-in-first-column', '');
+            } else {
+              child.removeAttribute('is-in-first-column');
+            }
+            col++;
+          } else if (child.tagName === 'YTD-RICH-SECTION-RENDERER') {
+            col = 0;
+          }
+        });
+        return;
+      }
 
       const allItems = Array.from(grid.querySelectorAll('ytd-rich-item-renderer'));
-
-      const mainItems = allItems.filter(item => !item.closest('ytd-rich-section-renderer'));
-
-      mainItems.forEach((item, index) => {
-        if (index % n === 0) {
+      const nonSectionItems = allItems.filter(item => !item.closest('ytd-rich-section-renderer'));
+      const visibility = nonSectionItems.map(item => getComputedStyle(item).display !== 'none');
+      let col = 0;
+      nonSectionItems.forEach((item, i) => {
+        if (!visibility[i]) {
+          item.removeAttribute('is-in-first-column');
+          return;
+        }
+        if (col % n === 0) {
           item.setAttribute('is-in-first-column', '');
         } else {
           item.removeAttribute('is-in-first-column');
         }
+        col++;
       });
     }
   };
