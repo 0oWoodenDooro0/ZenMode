@@ -123,9 +123,16 @@ describe('YouTube ZenMode browser behavior', () => {
     await cdp.connect();
   });
 
-  after(() => {
-    cdp?.close();
-    chrome?.kill('SIGTERM');
+  after(async () => {
+    if (cdp) {
+      await cdp.send('Browser.close').catch(() => {});
+      cdp.close();
+    }
+    if (chrome && chrome.exitCode === null) {
+      const exited = new Promise((resolve) => chrome.once('exit', resolve));
+      chrome.kill('SIGTERM');
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    }
     if (userDataDir) fs.rmSync(userDataDir, { recursive: true, force: true });
   });
 
@@ -223,6 +230,16 @@ describe('YouTube ZenMode browser behavior', () => {
         // ad-item is hidden; visible items before shelf: v1 (col 0), v2 (1), v3 (2), v4 (3), v5 (col 0);
         // after visible shelf: v6 resets to col 0!
         assert.deepEqual(firstColIds, ['v1', 'v5', 'v6']);
+
+        // Now hide the Shorts shelf via data-zm-yt_home_hideShorts — hidden shelf must NOT reset col!
+        await evalPage(`new Promise(r => {
+          document.documentElement.setAttribute('data-zm-yt_home_hideShorts', 'true');
+          setTimeout(r, 200);
+        })`);
+        const firstColAfterHideShorts = await evalPage(`
+          Array.from(document.querySelectorAll('ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+        `);
+        assert.deepEqual(firstColAfterHideShorts, ['v1', 'v5']);
       },
       { injectMainJs: true }
     );
@@ -307,6 +324,7 @@ describe('YouTube ZenMode browser behavior', () => {
               <ytd-guide-entry-renderer id="entry-yt-premium"><a href="/premium">YouTube Premium</a></ytd-guide-entry-renderer>
               <ytd-guide-entry-renderer id="entry-explore-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">音樂</a></ytd-guide-entry-renderer>
               <ytd-guide-entry-renderer id="entry-explore-movies"><a href="/feed/storefront?bp=ogUCKAU%3D">電影</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="entry-all-subs"><a href="/feed/channels">所有訂閱內容</a></ytd-guide-entry-renderer>
             </ytd-guide-collapsible-section-entry-renderer>
           </ytd-guide-section-renderer>
         </div>
@@ -334,7 +352,14 @@ describe('YouTube ZenMode browser behavior', () => {
           };
           document.documentElement.removeAttribute('data-zm-yt_sidebar_hideYoutubePanel');
 
-          return { afterExplore, afterYoutube };
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel', 'true');
+          const afterSubsInSec0 = {
+            sec0: vis('#sec-0'),
+            home: vis('#entry-home'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel');
+
+          return { afterExplore, afterYoutube, afterSubsInSec0 };
         })()`);
 
         assert.deepEqual(res.afterExplore, {
@@ -350,6 +375,10 @@ describe('YouTube ZenMode browser behavior', () => {
           ytMusic: false,
           ytPremium: false,
           exploreMusic: true,
+        });
+        assert.deepEqual(res.afterSubsInSec0, {
+          sec0: true,
+          home: true,
         });
       }
     );
@@ -506,19 +535,28 @@ describe('YouTube ZenMode browser behavior', () => {
     assert.ok(popupKeys.length >= 60, `expected >= 60 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
-      const parsedCssText = await evalPage(`(() => {
+      const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
         const sheet = document.styleSheets[0];
         const flatten = (rules) => Array.from(rules).flatMap((r) =>
-          r.cssRules && r.cssRules.length > 0 ? [r.cssText, ...flatten(r.cssRules)] : [r.cssText]
+          r.cssRules && r.cssRules.length > 0 ? flatten(r.cssRules) : [r.cssText]
         );
-        return flatten(sheet.cssRules).join('\\n');
+        const flat = flatten(sheet.cssRules);
+        return { parsedCssText: flat.join('\\n'), parsedRuleCount: flat.length };
       })()`);
 
-      const lowerCss = parsedCssText.toLowerCase();
+      // Count non-comment rule blocks in source CSS (every declaration block `{ ... }` inside or outside @media)
+      const stripped = YT_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+      const sourceDeclBlocks = (stripped.match(/\{[^{}]*\}/g) || []).length;
+      assert.equal(
+        parsedRuleCount,
+        sourceDeclBlocks,
+        `Chromium dropped ${sourceDeclBlocks - parsedRuleCount} CSS rule block(s) from sites/youtube/styles.css`
+      );
+
       const missingOrDropped = popupKeys.filter((key) => {
-        const attrToken = `data-zm-${key}`.toLowerCase();
-        const varToken = `--zm-${key}`.toLowerCase();
-        return !lowerCss.includes(attrToken) && !lowerCss.includes(varToken);
+        const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(?:data-zm-${escaped}(?![a-z0-9_])|--zm-${escaped}(?![a-z0-9_]))`, 'i');
+        return !re.test(parsedCssText);
       });
       assert.deepEqual(
         missingOrDropped,

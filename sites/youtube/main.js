@@ -56,8 +56,7 @@
       this.updateTimeout = setTimeout(() => this.update(), 50);
     },
 
-    getItemsPerRow() {
-      const grid = document.querySelector('ytd-rich-grid-renderer');
+    getItemsPerRow(grid) {
       if (!grid) return 5;
 
       const style = getComputedStyle(grid);
@@ -71,18 +70,22 @@
       const grid = document.querySelector('ytd-rich-grid-renderer');
       if (!grid) return;
 
-      const n = this.getItemsPerRow();
-      if (!n || n < 1) return;
+      const n = this.getItemsPerRow(grid);
 
       const contents = grid.querySelector('#contents');
-      if (contents) {
+      const directChildren = contents ? Array.from(contents.children) : [];
+      const hasDirectRichItems = directChildren.some(child => child.tagName === 'YTD-RICH-ITEM-RENDERER');
+
+      if (hasDirectRichItems) {
+        // Batch style reads before DOM mutations to avoid interleaved style recalculations
+        const visibility = directChildren.map(child => getComputedStyle(child).display !== 'none');
         let col = 0;
-        for (const child of contents.children) {
-          if (getComputedStyle(child).display === 'none') {
+        directChildren.forEach((child, i) => {
+          if (!visibility[i]) {
             if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
               child.removeAttribute('is-in-first-column');
             }
-            continue;
+            return;
           }
           if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
             if (col % n === 0) {
@@ -94,21 +97,25 @@
           } else if (child.tagName === 'YTD-RICH-SECTION-RENDERER') {
             col = 0;
           }
-        }
+        });
         return;
       }
 
       const allItems = Array.from(grid.querySelectorAll('ytd-rich-item-renderer'));
-      const mainItems = allItems.filter(
-        item => !item.closest('ytd-rich-section-renderer') && getComputedStyle(item).display !== 'none'
-      );
-
-      mainItems.forEach((item, index) => {
-        if (index % n === 0) {
+      const nonSectionItems = allItems.filter(item => !item.closest('ytd-rich-section-renderer'));
+      const visibility = nonSectionItems.map(item => getComputedStyle(item).display !== 'none');
+      let col = 0;
+      nonSectionItems.forEach((item, i) => {
+        if (!visibility[i]) {
+          item.removeAttribute('is-in-first-column');
+          return;
+        }
+        if (col % n === 0) {
           item.setAttribute('is-in-first-column', '');
         } else {
           item.removeAttribute('is-in-first-column');
         }
+        col++;
       });
     }
   };

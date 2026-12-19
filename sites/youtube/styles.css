@@ -97,7 +97,7 @@ html[data-zm-yt_header_hideMircophoneSearchIcon] #voice-search-button {
 
 /* Hide Create Icon (Exclude Sign-in button) */
 html[data-zm-yt_header_hideCreateIcon] #buttons ytd-button-renderer.ytd-masthead:not(:has(a[href*="ServiceLogin"])),
-html[data-zm-yt_header_hideCreateIcon] #buttons yt-button-view-model:not(:has(a[href*="ServiceLogin"])):has(yt-icon[icon="create"], path[d*="14 13"], path[d*="14h-4v4"], path[d^="M12 3"], button[aria-label*="Create"], button[aria-label*="建立"]),
+html[data-zm-yt_header_hideCreateIcon] #buttons yt-button-view-model:not(:has(a[href*="ServiceLogin"])):has(yt-icon[icon="create"], path[d*="14 13"], path[d*="14h-4v4"], path[d^="M12 3a1 1"], button[aria-label*="Create"], button[aria-label*="建立"]),
 html[data-zm-yt_header_hideCreateIcon] #buttons ytd-topbar-menu-button-renderer.ytd-masthead:has(button[aria-label*="Create"], button[aria-label*="建立"]) {
   display: none !important;
 }
@@ -144,10 +144,9 @@ html[data-zm-yt_sidebar_hideSubscriptionsButton] ytd-mini-guide-entry-renderer:h
 }
 
 /* Hide Subscriptions Panel (Target subscription channel section ONLY, without affecting Home, You, Explore, More, or Settings) */
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href="/feed/history"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="music.youtube.com"])):not(:has(a[href="/account"])):not(:has(a[href="/reporthistory"])):has(a[href="/feed/subscriptions"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:has(a[href="/feed/channels"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:has(#guide-section-title a[href="/feed/subscriptions"]),
-html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href="/feed/history"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="music.youtube.com"])):not(:has(a[href="/account"])):not(:has(a[href="/reporthistory"])):has(ytd-guide-entry-renderer[line-end-style="dot"], ytd-guide-entry-renderer[line-end-style="badge"], a[href^="/@"]) {
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/feed/channels"]),
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(#guide-section-title a[href="/feed/subscriptions"]),
+html[data-zm-yt_sidebar_hideSubscriptionsPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):not(:has(a[href="/feed/you"])):not(:has(a[href="/feed/history"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="music.youtube.com"])):not(:has(a[href="/account"])):not(:has(a[href="/reporthistory"])):has(a[href="/feed/subscriptions"], ytd-guide-entry-renderer[line-end-style="dot"], ytd-guide-entry-renderer[line-end-style="badge"], a[href^="/@"]) {
   display: none !important;
 }
 
@@ -253,13 +252,13 @@ html[data-zm-yt_sidebar_hideReportHistoryButton] ytd-guide-entry-renderer:has(a[
 
 /* Hide Help Button */
 html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(path[d*="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 15c-.551"]),
-html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(button[aria-label*="Help"], button[aria-label*="說明"], a[title*="Help"], a[title*="說明"]) {
+html[data-zm-yt_sidebar_hideHelpButton] ytd-guide-entry-renderer:has(button[aria-label*="Help" i], button[aria-label*="說明"], a[title*="Help" i], a[title*="說明"]) {
   display: none !important;
 }
 
 /* Hide Feedback Button */
 html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(path[d*="M20 2H4c-1.103 0-2 .897-2 2v18l4-4h14c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2z"]),
-html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(button[aria-label*="feedback"], button[aria-label*="意見"], a[title*="feedback" i], a[title*="意見"]) {
+html[data-zm-yt_sidebar_hideFeedbackButton] ytd-guide-entry-renderer:has(button[aria-label*="feedback" i], button[aria-label*="意見"], a[title*="feedback" i], a[title*="意見"]) {
   display: none !important;
 }
 
