@@ -1,5 +1,6 @@
 window.ZenEngine = {
   siteKey: null,
+  debugCollector: null,
 
   init: async function (siteKey) {
     this.siteKey = siteKey;
@@ -8,6 +9,48 @@ window.ZenEngine = {
     await this.applySettings();
 
     this.setupListeners();
+  },
+
+  registerDebugCollector: function (fn) {
+    this.debugCollector = fn;
+  },
+
+  collectDebugSnapshot: async function () {
+    const storageKey = this.siteKey ? `zm_settings_${this.siteKey}` : null;
+    let settings = {};
+    if (storageKey) {
+      const result = await chrome.storage.local.get(storageKey);
+      settings = result[storageKey] || {};
+    }
+
+    const activeSettings = {};
+    Object.keys(settings).forEach(key => {
+      if (settings[key] !== false && settings[key] !== undefined) {
+        activeSettings[key] = settings[key];
+      }
+    });
+
+    const htmlAttributes = Array.from(document.documentElement.attributes)
+      .filter(attr => attr.name.startsWith('data-zm-'))
+      .map(attr => `${attr.name}=${attr.value}`);
+
+    let version = 'unknown';
+    try {
+      version = chrome.runtime?.getManifest?.().version || 'unknown';
+    } catch (err) {
+    }
+
+    return {
+      schema: 'zenmode-debug/v1',
+      version,
+      site: this.siteKey,
+      pathname: location.pathname,
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      userAgent: navigator.userAgent,
+      activeSettings,
+      htmlAttributes,
+      dom: typeof this.debugCollector === 'function' ? this.debugCollector() : null
+    };
   },
 
   applySettings: async function () {
@@ -43,6 +86,11 @@ window.ZenEngine = {
         Object.keys(message.settings).forEach(key => {
           this.updateAttribute(key, message.settings[key]);
         });
+      } else if (message.type === "GET_DEBUG_SNAPSHOT") {
+        this.collectDebugSnapshot()
+          .then(snapshot => sendResponse({ ok: true, snapshot }))
+          .catch(err => sendResponse({ ok: false, error: String(err) }));
+        return true;
       }
     });
 

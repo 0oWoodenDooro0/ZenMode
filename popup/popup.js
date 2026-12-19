@@ -230,12 +230,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (config) {
     siteNameEl.textContent = config.siteKey;
-    footer.style.display = 'block';
+    footer.style.display = 'flex';
     renderOptions(config.siteKey, config, container);
   } else {
     siteNameEl.textContent = "Unsupported Site";
     container.innerHTML = '<div class="empty-state">ZenMode is not available for this site yet.</div>';
     footer.style.display = 'none';
+  }
+
+  const copyDebugBtn = document.getElementById('copy-debug-btn');
+  if (copyDebugBtn) {
+    copyDebugBtn.addEventListener('click', () => {
+      if (config) {
+        copyDebugSnapshot(copyDebugBtn);
+      }
+    });
   }
 
   document.getElementById('reset-btn').addEventListener('click', () => {
@@ -435,5 +444,54 @@ async function resetSettings(siteKey, config) {
       });
     }
   } catch (err) {
+  }
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  textarea.remove();
+  return ok;
+}
+
+async function copyDebugSnapshot(btn) {
+  const defaultLabel = 'Copy Debug';
+  btn.disabled = true;
+  btn.textContent = 'Copying...';
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error('No active tab');
+
+    const response = await chrome.tabs.sendMessage(tab.id, { type: "GET_DEBUG_SNAPSHOT" });
+    if (!response?.ok || !response.snapshot) {
+      throw new Error(response?.error || 'No debug snapshot returned');
+    }
+
+    const payload = JSON.stringify(response.snapshot, null, 2);
+    const copied = await copyTextToClipboard(payload);
+    if (!copied) throw new Error('Clipboard write failed');
+
+    btn.classList.add('copied');
+    btn.textContent = 'Copied!';
+  } catch (err) {
+    btn.textContent = 'Reload Tab';
+  } finally {
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.textContent = defaultLabel;
+      btn.disabled = false;
+    }, 2000);
   }
 }

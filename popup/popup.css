@@ -187,6 +187,7 @@ footer {
   gap: 12px;
 }
 
+#copy-debug-btn,
 #reset-btn {
   background: none;
   border: none;
@@ -196,6 +197,11 @@ footer {
   text-decoration: none;
   padding: 0;
   transition: color 0.2s;
+}
+
+#copy-debug-btn:hover,
+#copy-debug-btn.copied {
+  color: #34d399; /* Hover/Copied: Emerald-400 */
 }
 
 #reset-btn:hover {
