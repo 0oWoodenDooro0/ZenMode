@@ -15,6 +15,16 @@ window.ZenEngine = {
     this.debugCollector = fn;
   },
 
+  sanitizePathname: function (pathname) {
+    if (!pathname) return '/';
+    return pathname
+      .replace(/^\/@[^/]+/, '/@<handle>')
+      .replace(/^\/channel\/[^/]+/, '/channel/<id>')
+      .replace(/^\/c\/[^/]+/, '/c/<name>')
+      .replace(/^\/user\/[^/]+/, '/user/<name>')
+      .replace(/^\/shorts\/[^/]+/, '/shorts/<id>');
+  },
+
   collectDebugSnapshot: async function () {
     const storageKey = this.siteKey ? `zm_settings_${this.siteKey}` : null;
     let settings = {};
@@ -44,7 +54,7 @@ window.ZenEngine = {
       schema: 'zenmode-debug/v1',
       version,
       site: this.siteKey,
-      pathname: location.pathname,
+      pathname: this.sanitizePathname(location.pathname),
       viewport: { w: window.innerWidth, h: window.innerHeight },
       userAgent: navigator.userAgent,
       activeSettings,

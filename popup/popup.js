@@ -466,6 +466,19 @@ async function copyTextToClipboard(text) {
   return ok;
 }
 
+function showManualCopyFallback(payload) {
+  let box = document.getElementById('debug-fallback');
+  if (!box) {
+    box = document.createElement('textarea');
+    box.id = 'debug-fallback';
+    box.readOnly = true;
+    document.body.appendChild(box);
+  }
+  box.value = payload;
+  box.focus();
+  box.select();
+}
+
 async function copyDebugSnapshot(btn) {
   const defaultLabel = 'Copy Debug';
   btn.disabled = true;
@@ -481,10 +494,14 @@ async function copyDebugSnapshot(btn) {
 
     const payload = JSON.stringify(response.snapshot, null, 2);
     const copied = await copyTextToClipboard(payload);
-    if (!copied) throw new Error('Clipboard write failed');
-
-    btn.classList.add('copied');
-    btn.textContent = 'Copied!';
+    if (copied) {
+      document.getElementById('debug-fallback')?.remove();
+      btn.classList.add('copied');
+      btn.textContent = 'Copied!';
+    } else {
+      showManualCopyFallback(payload);
+      btn.textContent = 'Press Ctrl+C';
+    }
   } catch (err) {
     btn.textContent = 'Reload Tab';
   } finally {

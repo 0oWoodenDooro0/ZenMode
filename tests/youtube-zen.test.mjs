@@ -351,6 +351,13 @@ describe('YouTube ZenMode browser behavior', () => {
                   <ytd-guide-entry-renderer id="entry-yt-premium"><a href="/premium">YouTube Premium</a></ytd-guide-entry-renderer>
                   <ytd-guide-entry-renderer id="entry-explore-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">音樂</a></ytd-guide-entry-renderer>
                   <ytd-guide-entry-renderer id="entry-explore-movies"><a href="/feed/storefront?bp=ogUCKAU%3D">電影</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-explore-charts"><a href="/feed/charts">排行榜</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="settings-collapsible">
+                <div id="header"><ytd-guide-entry-renderer><a href="/account">設定</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="entry-report"><a href="/reporthistory">檢舉記錄</a></ytd-guide-entry-renderer>
                 </div>
               </ytd-guide-collapsible-section-entry-renderer>
             </div>
@@ -399,6 +406,7 @@ describe('YouTube ZenMode browser behavior', () => {
             home: vis('#entry-home'),
             exploreMusic: vis('#entry-explore-music'),
             exploreMovies: vis('#entry-explore-movies'),
+            exploreCharts: vis('#entry-explore-charts'),
             ytMusic: vis('#entry-yt-music'),
           };
           document.documentElement.removeAttribute('data-zm-yt_sidebar_hideExplorePanel');
@@ -413,7 +421,16 @@ describe('YouTube ZenMode browser behavior', () => {
           };
           document.documentElement.removeAttribute('data-zm-yt_sidebar_hideYoutubePanel');
 
-          return { afterHomePanel, afterYouPanel, afterSubsPanel, afterExplore, afterYoutube };
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSettingsPanel', 'true');
+          const afterSettings = {
+            sec0: vis('#sec-0'),
+            home: vis('#entry-home'),
+            settingsCollapsible: vis('#settings-collapsible'),
+            moreCollapsible: vis('#more-collapsible'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSettingsPanel');
+
+          return { afterHomePanel, afterYouPanel, afterSubsPanel, afterExplore, afterYoutube, afterSettings };
         })()`);
 
         assert.deepEqual(res.afterHomePanel, {
@@ -444,6 +461,7 @@ describe('YouTube ZenMode browser behavior', () => {
           home: true,
           exploreMusic: false,
           exploreMovies: false,
+          exploreCharts: false,
           ytMusic: true,
         });
         assert.deepEqual(res.afterYoutube, {
@@ -452,6 +470,12 @@ describe('YouTube ZenMode browser behavior', () => {
           ytMusic: false,
           ytPremium: false,
           exploreMusic: true,
+        });
+        assert.deepEqual(res.afterSettings, {
+          sec0: true,
+          home: true,
+          settingsCollapsible: false,
+          moreCollapsible: true,
         });
       }
     );
@@ -817,6 +841,9 @@ describe('YouTube ZenMode browser behavior', () => {
                   <div id="section-items-wrapper">
                     <ytd-guide-entry-renderer line-end-style="dot"><a href="/@myPrivateCreator">My Private Creator</a></ytd-guide-entry-renderer>
                     <ytd-guide-entry-renderer line-end-style="none"><a href="/channel/UCPrivateSecret12345">Private Channel</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="https://studio.youtube.com/channel/UCStudioOwnerSecret99/videos">Your videos</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/c/myLegacyCustomChannel">Legacy Channel</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/user/myLegacyUsername">Legacy User</a></ytd-guide-entry-renderer>
                     <ytd-guide-entry-renderer line-end-style="none"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">Music</a></ytd-guide-entry-renderer>
                     <ytd-guide-entry-renderer line-end-style="none"><a href="/playlist?list=WL">Watch Later</a></ytd-guide-entry-renderer>
                     <ytd-guide-entry-renderer line-end-style="none"><a href="/playlist?list=PLSecretPersonal123">Personal Playlist</a></ytd-guide-entry-renderer>
@@ -867,13 +894,35 @@ describe('YouTube ZenMode browser behavior', () => {
         const serialized = JSON.stringify(snap);
         assert.equal(serialized.includes('myPrivateCreator'), false, 'must redact /@ handles');
         assert.equal(serialized.includes('UCPrivateSecret12345'), false, 'must redact private channel IDs');
+        assert.equal(serialized.includes('UCStudioOwnerSecret99'), false, 'must redact studio.youtube.com channel IDs');
+        assert.equal(serialized.includes('myLegacyCustomChannel'), false, 'must redact /c/ channel names');
+        assert.equal(serialized.includes('myLegacyUsername'), false, 'must redact /user/ names');
         assert.equal(serialized.includes('PLSecretPersonal123'), false, 'must redact private playlist IDs');
         assert.equal(serialized.includes('SecretVideoId99'), false, 'must redact video IDs');
         assert.equal(serialized.includes('My Secret Video Title'), false, 'must not include video titles');
         assert.equal(serialized.includes('private@example.com'), false, 'must not leak account email/name');
         assert.equal(serialized.includes('/@<handle>'), true, 'should preserve handle shape');
+        assert.equal(serialized.includes('studio.youtube.com/channel/<id>/videos'), true, 'should preserve studio route shape while redacting ID');
         assert.equal(serialized.includes('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ'), true, 'should preserve known system Music channel');
         assert.equal(serialized.includes('/playlist?list=WL'), true, 'should preserve Watch Later route');
+
+        // Also verify ZenEngine.sanitizePathname redacts private location.pathname values
+        const sanitizedPaths = await evalPage(`({
+          handle: window.ZenEngine.sanitizePathname('/@SecretOwnerHandle/videos'),
+          channel: window.ZenEngine.sanitizePathname('/channel/UCPrivateOwner999/playlists'),
+          legacyC: window.ZenEngine.sanitizePathname('/c/SecretCustomName'),
+          legacyUser: window.ZenEngine.sanitizePathname('/user/SecretLegacyUser'),
+          shorts: window.ZenEngine.sanitizePathname('/shorts/SecretShortId99'),
+          feed: window.ZenEngine.sanitizePathname('/feed/subscriptions'),
+        })`);
+        assert.deepEqual(sanitizedPaths, {
+          handle: '/@<handle>/videos',
+          channel: '/channel/<id>/playlists',
+          legacyC: '/c/<name>',
+          legacyUser: '/user/<name>',
+          shorts: '/shorts/<id>',
+          feed: '/feed/subscriptions',
+        });
       }
     );
   });

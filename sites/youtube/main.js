@@ -27,6 +27,17 @@
       return d ? d.slice(0, 24) : null;
     },
 
+    sanitizePath(pathname) {
+      if (!pathname) return '/';
+      if (this.SYSTEM_CHANNELS.has(pathname)) return pathname;
+      return pathname
+        .replace(/^\/@[^/]+/, '/@<handle>')
+        .replace(/^\/channel\/[^/]+/, '/channel/<id>')
+        .replace(/^\/c\/[^/]+/, '/c/<name>')
+        .replace(/^\/user\/[^/]+/, '/user/<name>')
+        .replace(/^\/shorts\/[^/]+/, '/shorts/<id>');
+    },
+
     sanitizeHref(rawHref) {
       if (!rawHref) return null;
       try {
@@ -34,25 +45,33 @@
         if (url.hostname === 'accounts.google.com' || url.pathname.includes('ServiceLogin')) {
           return 'ServiceLogin';
         }
-        if (url.hostname !== 'www.youtube.com' && url.hostname !== 'youtube.com') {
-          return `${url.hostname}${url.pathname === '/' ? '' : url.pathname}`;
+        const safePath = this.sanitizePath(url.pathname);
+        if (url.hostname === 'www.youtube.com' || url.hostname === 'youtube.com') {
+          if (safePath === '/playlist') {
+            const list = url.searchParams.get('list');
+            if (list === 'WL' || list === 'LL') return `/playlist?list=${list}`;
+            return '/playlist?list=<id>';
+          }
+          if (safePath === '/watch') return '/watch';
+          return safePath;
         }
-        const p = url.pathname;
-        if (p.startsWith('/@')) return '/@<handle>';
-        if (p.startsWith('/channel/')) {
-          return this.SYSTEM_CHANNELS.has(p) ? p : '/channel/<id>';
+        if (url.hostname.endsWith('.youtube.com')) {
+          return `${url.hostname}${safePath === '/' ? '' : safePath}`;
         }
-        if (p === '/playlist') {
-          const list = url.searchParams.get('list');
-          if (list === 'WL' || list === 'LL') return `/playlist?list=${list}`;
-          return '/playlist?list=<id>';
-        }
-        if (p.startsWith('/shorts/')) return '/shorts/<id>';
-        if (p === '/watch') return '/watch';
-        return p;
+        return url.hostname;
       } catch (err) {
         return '<invalid-href>';
       }
+    },
+
+    summarizeEntry(el, extra = {}) {
+      return {
+        ...extra,
+        display: this.displayOf(el),
+        lineEnd: el.getAttribute('line-end-style') || null,
+        href: this.sanitizeHref(el.querySelector('a')?.getAttribute('href')),
+        svg: this.svgPrefix(el)
+      };
     },
 
     collect() {
@@ -91,13 +110,7 @@
             const seen = new Set();
             const sampleEntries = [];
             for (const sub of subEntries) {
-              const entry = {
-                inHeader: !!sub.closest('#header'),
-                display: this.displayOf(sub),
-                lineEnd: sub.getAttribute('line-end-style') || null,
-                href: this.sanitizeHref(sub.querySelector('a')?.getAttribute('href')),
-                svg: this.svgPrefix(sub)
-              };
+              const entry = this.summarizeEntry(sub, { inHeader: !!sub.closest('#header') });
               const key = `${entry.inHeader}|${entry.display}|${entry.lineEnd}|${entry.href}|${entry.svg}`;
               if (!seen.has(key) && sampleEntries.length < 20) {
                 seen.add(key);
@@ -111,13 +124,7 @@
               entries: sampleEntries
             };
           }
-          return {
-            tag: cTag,
-            display: this.displayOf(child),
-            lineEnd: child.getAttribute('line-end-style') || null,
-            href: this.sanitizeHref(child.querySelector('a')?.getAttribute('href')),
-            svg: this.svgPrefix(child)
-          };
+          return this.summarizeEntry(child, { tag: cTag });
         }) : [];
         return { tag, display: this.displayOf(sec), items };
       });
