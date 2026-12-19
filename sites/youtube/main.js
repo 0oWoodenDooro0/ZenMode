@@ -34,8 +34,14 @@
 
       const attrObserver = new MutationObserver((mutations) => {
         for (const m of mutations) {
-          if (m.attributeName && m.attributeName.startsWith('data-zm-yt_home_videosPerRow')) {
+          const attr = m.attributeName ? m.attributeName.toLowerCase() : '';
+          if (
+            attr.startsWith('data-zm-yt_home_videosperrow') ||
+            attr === 'data-zm-yt_home_hideads' ||
+            attr === 'data-zm-yt_home_hideshorts'
+          ) {
             this.scheduleUpdate();
+            break;
           }
         }
       });
@@ -56,18 +62,46 @@
 
       const style = getComputedStyle(grid);
       const val = style.getPropertyValue('--ytd-rich-grid-items-per-row').trim();
+      const parsed = parseInt(val, 10);
 
-      return val ? parseInt(val, 10) : 5;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
     },
 
     update() {
       const grid = document.querySelector('ytd-rich-grid-renderer');
+      if (!grid) return;
 
       const n = this.getItemsPerRow();
+      if (!n || n < 1) return;
+
+      const contents = grid.querySelector('#contents');
+      if (contents) {
+        let col = 0;
+        for (const child of contents.children) {
+          if (getComputedStyle(child).display === 'none') {
+            if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
+              child.removeAttribute('is-in-first-column');
+            }
+            continue;
+          }
+          if (child.tagName === 'YTD-RICH-ITEM-RENDERER') {
+            if (col % n === 0) {
+              child.setAttribute('is-in-first-column', '');
+            } else {
+              child.removeAttribute('is-in-first-column');
+            }
+            col++;
+          } else if (child.tagName === 'YTD-RICH-SECTION-RENDERER') {
+            col = 0;
+          }
+        }
+        return;
+      }
 
       const allItems = Array.from(grid.querySelectorAll('ytd-rich-item-renderer'));
-
-      const mainItems = allItems.filter(item => !item.closest('ytd-rich-section-renderer'));
+      const mainItems = allItems.filter(
+        item => !item.closest('ytd-rich-section-renderer') && getComputedStyle(item).display !== 'none'
+      );
 
       mainItems.forEach((item, index) => {
         if (index % n === 0) {
