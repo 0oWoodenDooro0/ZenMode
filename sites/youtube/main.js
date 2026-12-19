@@ -2,12 +2,212 @@
   function start() {
     if (window.ZenEngine) {
       window.ZenEngine.init('youtube');
+      if (typeof window.ZenEngine.registerDebugCollector === 'function') {
+        window.ZenEngine.registerDebugCollector(() => DebugSnapshot.collect());
+      }
     } else {
       console.error("ZenMode not found!");
     }
 
     GridFixer.init();
   }
+
+  const DebugSnapshot = {
+    SYSTEM_CHANNELS: new Set([
+      '/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
+      '/channel/UC4R8DWoMoI7CAwX8_LjQHig'
+    ]),
+
+    displayOf(el) {
+      return el ? getComputedStyle(el).display : null;
+    },
+
+    svgPrefix(el) {
+      const d = el?.querySelector('svg path')?.getAttribute('d');
+      return d ? d.slice(0, 24) : null;
+    },
+
+    sanitizePath(pathname) {
+      if (!pathname) return '/';
+      if (this.SYSTEM_CHANNELS.has(pathname)) return pathname;
+      return pathname
+        .replace(/^\/@[^/]+/, '/@<handle>')
+        .replace(/^\/channel\/[^/]+/, '/channel/<id>')
+        .replace(/^\/c\/[^/]+/, '/c/<name>')
+        .replace(/^\/user\/[^/]+/, '/user/<name>')
+        .replace(/^\/shorts\/[^/]+/, '/shorts/<id>');
+    },
+
+    sanitizeHref(rawHref) {
+      if (!rawHref) return null;
+      try {
+        const url = new URL(rawHref, 'https://www.youtube.com');
+        if (url.hostname === 'accounts.google.com' || url.pathname.includes('ServiceLogin')) {
+          return 'ServiceLogin';
+        }
+        const safePath = this.sanitizePath(url.pathname);
+        if (url.hostname === 'www.youtube.com' || url.hostname === 'youtube.com') {
+          if (safePath === '/playlist') {
+            const list = url.searchParams.get('list');
+            if (list === 'WL' || list === 'LL') return `/playlist?list=${list}`;
+            return '/playlist?list=<id>';
+          }
+          if (safePath === '/watch') return '/watch';
+          return safePath;
+        }
+        if (url.hostname.endsWith('.youtube.com')) {
+          return `${url.hostname}${safePath === '/' ? '' : safePath}`;
+        }
+        return url.hostname;
+      } catch (err) {
+        return '<invalid-href>';
+      }
+    },
+
+    summarizeEntry(el, extra = {}) {
+      return {
+        ...extra,
+        display: this.displayOf(el),
+        lineEnd: el.getAttribute('line-end-style') || null,
+        href: this.sanitizeHref(el.querySelector('a')?.getAttribute('href')),
+        svg: this.svgPrefix(el)
+      };
+    },
+
+    collect() {
+      const browsePages = Array.from(document.querySelectorAll('ytd-browse')).map(b => ({
+        subtype: b.getAttribute('page-subtype'),
+        hidden: b.hasAttribute('hidden'),
+        display: this.displayOf(b)
+      }));
+
+      const header = {
+        guideBtn: this.displayOf(document.querySelector('yt-icon-button#guide-button')),
+        logo: this.displayOf(document.querySelector('ytd-topbar-logo-renderer#logo')),
+        searchBoxes: Array.from(document.querySelectorAll('ytd-masthead yt-searchbox, ytd-masthead ytd-searchbox, ytd-masthead #search-button-narrow')).map(el => ({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || null,
+          display: this.displayOf(el)
+        })),
+        voiceBtn: this.displayOf(document.querySelector('#voice-search-button')),
+        buttons: Array.from(document.querySelectorAll('ytd-masthead #buttons > *')).map(el => ({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || null,
+          display: this.displayOf(el),
+          hasAvatar: !!el.querySelector('#avatar-btn, yt-img-shadow#avatar'),
+          href: this.sanitizeHref(el.querySelector('a')?.getAttribute('href')),
+          svg: this.svgPrefix(el)
+        }))
+      };
+
+      const guideSections = Array.from(document.querySelectorAll('ytd-guide-renderer #sections > *')).map(sec => {
+        const tag = sec.tagName.toLowerCase();
+        const itemsRoot = sec.querySelector(':scope > #items');
+        const items = itemsRoot ? Array.from(itemsRoot.children).map(child => {
+          const cTag = child.tagName.toLowerCase();
+          if (cTag === 'ytd-guide-collapsible-section-entry-renderer') {
+            const subEntries = Array.from(child.querySelectorAll('ytd-guide-entry-renderer'));
+            const seen = new Set();
+            const sampleEntries = [];
+            for (const sub of subEntries) {
+              const entry = this.summarizeEntry(sub, { inHeader: !!sub.closest('#header') });
+              const key = `${entry.inHeader}|${entry.display}|${entry.lineEnd}|${entry.href}|${entry.svg}`;
+              if (!seen.has(key) && sampleEntries.length < 20) {
+                seen.add(key);
+                sampleEntries.push(entry);
+              }
+            }
+            return {
+              tag: 'collapsible',
+              display: this.displayOf(child),
+              entryCount: subEntries.length,
+              entries: sampleEntries
+            };
+          }
+          return this.summarizeEntry(child, { tag: cTag });
+        }) : [];
+        return { tag, display: this.displayOf(sec), items };
+      });
+
+      const sidebar = {
+        drawerOpened: document.querySelector('tp-yt-app-drawer#guide')?.hasAttribute('opened') || false,
+        drawerDisplay: this.displayOf(document.querySelector('tp-yt-app-drawer#guide')),
+        miniGuideDisplay: this.displayOf(document.querySelector('ytd-mini-guide-renderer')),
+        sections: guideSections,
+        miniEntries: Array.from(document.querySelectorAll('ytd-mini-guide-renderer ytd-mini-guide-entry-renderer')).map(el => ({
+          display: this.displayOf(el),
+          href: this.sanitizeHref(el.querySelector('a')?.getAttribute('href')),
+          svg: this.svgPrefix(el)
+        })),
+        footerDisplay: this.displayOf(document.querySelector('#footer:has(#guide-links-primary)'))
+      };
+
+      const homeBrowse = document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])');
+      const homeGrid = homeBrowse?.querySelector('ytd-rich-grid-renderer');
+      const home = homeBrowse ? {
+        gridItemsPerRowVar: homeGrid ? getComputedStyle(homeGrid).getPropertyValue('--ytd-rich-grid-items-per-row').trim() : null,
+        chipBarDisplay: this.displayOf(homeBrowse.querySelector('ytd-feed-filter-chip-bar-renderer')),
+        contentsDisplay: this.displayOf(homeBrowse.querySelector('#primary #contents.ytd-rich-grid-renderer')),
+        richItemCount: homeBrowse.querySelectorAll('ytd-rich-item-renderer').length,
+        sections: Array.from(homeBrowse.querySelectorAll('ytd-rich-section-renderer')).slice(0, 10).map(sec => ({
+          display: this.displayOf(sec),
+          childTags: Array.from(sec.querySelectorAll(':scope > * > *, :scope > *')).slice(0, 6).map(c => c.tagName.toLowerCase()),
+          isShortsAttr: !!sec.querySelector('ytd-rich-shelf-renderer[is-shorts]'),
+          hasShortsLink: !!sec.querySelector('a[href*="/shorts"]'),
+          hasAdSlot: !!sec.querySelector('ytd-ad-slot-renderer')
+        }))
+      } : null;
+
+      const searchPage = document.querySelector('ytd-search:not([hidden])');
+      const search = searchPage ? {
+        gridShelves: Array.from(searchPage.querySelectorAll('grid-shelf-view-model')).slice(0, 10).map(el => ({
+          display: this.displayOf(el),
+          hasShortsLink: !!el.querySelector('a[href*="/shorts"]')
+        })),
+        reelShelfCount: searchPage.querySelectorAll('ytd-reel-shelf-renderer').length,
+        refinementCards: Array.from(searchPage.querySelectorAll('ytd-horizontal-card-list-renderer:has(ytd-search-refinement-card-renderer)')).map(el => ({
+          display: this.displayOf(el)
+        }))
+      } : null;
+
+      const watchPage = document.querySelector('ytd-watch-flexy:not([hidden])');
+      const watch = watchPage ? {
+        titleDisplay: this.displayOf(watchPage.querySelector('#above-the-fold #title.ytd-watch-metadata, ytd-watch-metadata #title')),
+        subCountDisplay: this.displayOf(watchPage.querySelector('#owner-sub-count')),
+        sponsorDisplay: this.displayOf(watchPage.querySelector('#sponsor-button')),
+        subBtnDisplay: this.displayOf(watchPage.querySelector('ytd-subscribe-button-renderer')),
+        likeDislikeDisplay: this.displayOf(watchPage.querySelector('segmented-like-dislike-button-view-model, ytd-segmented-like-dislike-button-renderer')),
+        descDisplay: this.displayOf(watchPage.querySelector('#description.ytd-watch-metadata')),
+        commentsDisplay: this.displayOf(watchPage.querySelector('#comments')),
+        secondaryResultsDisplay: this.displayOf(watchPage.querySelector('ytd-watch-next-secondary-results-renderer')),
+        actionButtons: Array.from(watchPage.querySelectorAll('ytd-watch-metadata #top-level-buttons-computed > *, ytd-watch-metadata #flexible-item-buttons > *, ytd-watch-metadata #actions ytd-menu-renderer > yt-button-shape')).map(el => ({
+          parent: el.parentElement?.id || el.parentElement?.tagName.toLowerCase(),
+          tag: el.tagName.toLowerCase(),
+          id: el.id || null,
+          display: this.displayOf(el),
+          svg: this.svgPrefix(el)
+        })),
+        engagementPanels: Array.from(watchPage.querySelectorAll('ytd-engagement-panel-section-list-renderer')).map(p => ({
+          targetId: p.getAttribute('target-id'),
+          visibility: p.getAttribute('visibility'),
+          display: this.displayOf(p)
+        })),
+        secondaryAds: Array.from(watchPage.querySelectorAll('#secondary #player-ads, #secondary ytd-ad-slot-renderer, #secondary ytd-companion-slot-renderer, #secondary ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]')).map(el => ({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || null,
+          targetId: el.getAttribute('target-id'),
+          display: this.displayOf(el),
+          h: Math.round(el.getBoundingClientRect().height)
+        })),
+        secondaryChips: Array.from(watchPage.querySelectorAll('ytd-watch-next-secondary-results-renderer yt-related-chip-cloud-renderer, ytd-watch-next-secondary-results-renderer ytd-feed-filter-chip-bar-renderer, ytd-watch-next-secondary-results-renderer chip-bar-view-model')).map(el => ({
+          tag: el.tagName.toLowerCase(),
+          display: this.displayOf(el)
+        }))
+      } : null;
+
+      return { browsePages, header, sidebar, home, search, watch };
+    }
+  };
 
   const GridFixer = {
     updateTimeout: null,
@@ -56,6 +256,14 @@
       this.updateTimeout = setTimeout(() => this.update(), 50);
     },
 
+    getActiveGrid() {
+      return (
+        document.querySelector('ytd-browse[page-subtype="home"]:not([hidden]) ytd-rich-grid-renderer') ||
+        document.querySelector('ytd-browse:not([hidden]) ytd-rich-grid-renderer') ||
+        document.querySelector('ytd-rich-grid-renderer')
+      );
+    },
+
     getItemsPerRow(grid) {
       if (!grid) return 5;
 
@@ -67,7 +275,7 @@
     },
 
     update() {
-      const grid = document.querySelector('ytd-rich-grid-renderer');
+      const grid = this.getActiveGrid();
       if (!grid) return;
 
       const n = this.getItemsPerRow(grid);

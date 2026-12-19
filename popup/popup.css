@@ -187,6 +187,7 @@ footer {
   gap: 12px;
 }
 
+#copy-debug-btn,
 #reset-btn {
   background: none;
   border: none;
@@ -198,6 +199,11 @@ footer {
   transition: color 0.2s;
 }
 
+#copy-debug-btn:hover,
+#copy-debug-btn.copied {
+  color: #34d399; /* Hover/Copied: Emerald-400 */
+}
+
 #reset-btn:hover {
   color: #f87171; /* Hover: Red-400 for reset */
 }
@@ -207,4 +213,20 @@ footer {
   color: #64748b; /* Slate-500 */
   font-size: 13px;
   padding: 20px 0;
+}
+
+#debug-fallback {
+  display: block;
+  width: calc(100% - 32px);
+  height: 96px;
+  margin: 0 16px 12px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: #0f172a;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 11px;
+  resize: vertical;
 }

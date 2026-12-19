@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const YT_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/styles.css'), 'utf8');
+const CORE_CONTENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/content.js'), 'utf8');
 const YT_MAIN_JS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/main.js'), 'utf8');
 const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8');
 
@@ -150,7 +151,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
     if (injectMainJs) {
       await cdp.send('Runtime.evaluate', {
-        expression: `window.ZenEngine = { init() {} };\n${YT_MAIN_JS}`,
+        expression: `window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`,
         returnByValue: true,
       }, sessionId);
     }
@@ -198,18 +199,27 @@ describe('YouTube ZenMode browser behavior', () => {
   it('GridFixer reacts to data-zm-yt_home_videosPerRow attribute changes and skips hidden ads', async () => {
     await withFixturePage(
       `<ytd-app>
-        <ytd-rich-grid-renderer class="style-scope ytd-two-column-browse-results-renderer">
-          <div id="contents" class="ytd-rich-grid-renderer">
-            <ytd-rich-item-renderer id="ad-item"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
-            <ytd-rich-item-renderer id="v1"></ytd-rich-item-renderer>
-            <ytd-rich-item-renderer id="v2"></ytd-rich-item-renderer>
-            <ytd-rich-item-renderer id="v3"></ytd-rich-item-renderer>
-            <ytd-rich-item-renderer id="v4"></ytd-rich-item-renderer>
-            <ytd-rich-item-renderer id="v5"></ytd-rich-item-renderer>
-            <ytd-rich-section-renderer id="shorts-shelf"><ytd-rich-shelf-renderer is-shorts></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
-            <ytd-rich-item-renderer id="v6"></ytd-rich-item-renderer>
-          </div>
-        </ytd-rich-grid-renderer>
+        <ytd-browse page-subtype="channels" hidden>
+          <ytd-rich-grid-renderer id="hidden-grid">
+            <div id="contents">
+              <ytd-rich-item-renderer id="stale-item"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-grid-renderer class="style-scope ytd-two-column-browse-results-renderer">
+            <div id="contents" class="ytd-rich-grid-renderer">
+              <ytd-rich-item-renderer id="ad-item"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="v1"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="v2"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="v3"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="v4"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="v5"></ytd-rich-item-renderer>
+              <ytd-rich-section-renderer id="shorts-shelf"><ytd-rich-shelf-renderer is-shorts></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+              <ytd-rich-item-renderer id="v6"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
       </ytd-app>`,
       async ({ evalPage, getExceptions }) => {
         // Wait for initial 500ms update (default 3 cols)
@@ -224,7 +234,7 @@ describe('YouTube ZenMode browser behavior', () => {
         })`);
 
         const firstColIds = await evalPage(`
-          Array.from(document.querySelectorAll('ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+          Array.from(document.querySelectorAll('ytd-browse[page-subtype="home"] ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
         `);
         assert.deepEqual(getExceptions(), []);
         // ad-item is hidden; visible items before shelf: v1 (col 0), v2 (1), v3 (2), v4 (3), v5 (col 0);
@@ -237,7 +247,7 @@ describe('YouTube ZenMode browser behavior', () => {
           setTimeout(r, 200);
         })`);
         const firstColAfterHideShorts = await evalPage(`
-          Array.from(document.querySelectorAll('ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+          Array.from(document.querySelectorAll('ytd-browse[page-subtype="home"] ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
         `);
         assert.deepEqual(firstColAfterHideShorts, ['v1', 'v5']);
       },
@@ -312,32 +322,91 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
-  it('hideExplorePanel and hideYoutubePanel never hide Home section in YouTube A/B collapsible sidebar', async () => {
+  it('hideHomePanel, hideSubscriptionsPanel, hideYouPanel, hideExplorePanel, hideYoutubePanel work independently in unified A/B sidebar', async () => {
     await withFixturePage(
       `<ytd-guide-renderer>
         <div id="sections">
           <ytd-guide-section-renderer id="sec-0">
-            <ytd-guide-entry-renderer id="entry-home"><a href="/">首頁</a></ytd-guide-entry-renderer>
-            <ytd-guide-entry-renderer id="entry-subs"><a href="/feed/subscriptions">訂閱內容</a></ytd-guide-entry-renderer>
-            <ytd-guide-collapsible-section-entry-renderer id="more-collapsible">
-              <ytd-guide-entry-renderer id="entry-yt-music"><a href="https://music.youtube.com/">YouTube Music</a></ytd-guide-entry-renderer>
-              <ytd-guide-entry-renderer id="entry-yt-premium"><a href="/premium">YouTube Premium</a></ytd-guide-entry-renderer>
-              <ytd-guide-entry-renderer id="entry-explore-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">音樂</a></ytd-guide-entry-renderer>
-              <ytd-guide-entry-renderer id="entry-explore-movies"><a href="/feed/storefront?bp=ogUCKAU%3D">電影</a></ytd-guide-entry-renderer>
-              <ytd-guide-entry-renderer id="entry-all-subs"><a href="/feed/channels">所有訂閱內容</a></ytd-guide-entry-renderer>
-            </ytd-guide-collapsible-section-entry-renderer>
+            <div id="items">
+              <ytd-guide-entry-renderer id="entry-home"><a href="/">首頁</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="entry-shorts"><a title="Shorts">Shorts</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="entry-subs"><a href="/feed/subscriptions">訂閱內容</a></ytd-guide-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="you-collapsible">
+                <div id="header"><ytd-guide-entry-renderer id="entry-you"><a href="/feed/you">個人中心</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="entry-history"><a href="/feed/history">觀看記錄</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="subs-collapsible">
+                <div id="header"><ytd-guide-entry-renderer><a href="/feed/subscriptions">訂閱內容</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer line-end-style="dot"><a href="/@veritasium">Veritasium</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-all-subs"><a href="/feed/channels">所有訂閱內容</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="more-collapsible">
+                <div id="header"><ytd-guide-entry-renderer><a>更多</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="entry-yt-music"><a href="https://music.youtube.com/">YouTube Music</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-yt-premium"><a href="/premium">YouTube Premium</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-explore-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">音樂</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-explore-movies"><a href="/feed/storefront?bp=ogUCKAU%3D">電影</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="entry-explore-charts"><a href="/feed/charts">排行榜</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="settings-collapsible">
+                <div id="header"><ytd-guide-entry-renderer><a href="/account">設定</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="entry-report"><a href="/reporthistory">檢舉記錄</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+            </div>
           </ytd-guide-section-renderer>
         </div>
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideHomePanel', 'true');
+          const afterHomePanel = {
+            sec0: vis('#sec-0'),
+            home: vis('#entry-home'),
+            shorts: vis('#entry-shorts'),
+            subsBtn: vis('#entry-subs'),
+            youCollapsible: vis('#you-collapsible'),
+            subsCollapsible: vis('#subs-collapsible'),
+            moreCollapsible: vis('#more-collapsible'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideHomePanel');
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideYouPanel', 'true');
+          const afterYouPanel = {
+            sec0: vis('#sec-0'),
+            home: vis('#entry-home'),
+            youCollapsible: vis('#you-collapsible'),
+            subsCollapsible: vis('#subs-collapsible'),
+            moreCollapsible: vis('#more-collapsible'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideYouPanel');
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel', 'true');
+          const afterSubsPanel = {
+            sec0: vis('#sec-0'),
+            home: vis('#entry-home'),
+            youCollapsible: vis('#you-collapsible'),
+            subsCollapsible: vis('#subs-collapsible'),
+            moreCollapsible: vis('#more-collapsible'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel');
+
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideExplorePanel', 'true');
           const afterExplore = {
             sec0: vis('#sec-0'),
             home: vis('#entry-home'),
             exploreMusic: vis('#entry-explore-music'),
             exploreMovies: vis('#entry-explore-movies'),
+            exploreCharts: vis('#entry-explore-charts'),
             ytMusic: vis('#entry-yt-music'),
           };
           document.documentElement.removeAttribute('data-zm-yt_sidebar_hideExplorePanel');
@@ -352,21 +421,47 @@ describe('YouTube ZenMode browser behavior', () => {
           };
           document.documentElement.removeAttribute('data-zm-yt_sidebar_hideYoutubePanel');
 
-          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel', 'true');
-          const afterSubsInSec0 = {
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSettingsPanel', 'true');
+          const afterSettings = {
             sec0: vis('#sec-0'),
             home: vis('#entry-home'),
+            settingsCollapsible: vis('#settings-collapsible'),
+            moreCollapsible: vis('#more-collapsible'),
           };
-          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel');
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSettingsPanel');
 
-          return { afterExplore, afterYoutube, afterSubsInSec0 };
+          return { afterHomePanel, afterYouPanel, afterSubsPanel, afterExplore, afterYoutube, afterSettings };
         })()`);
 
+        assert.deepEqual(res.afterHomePanel, {
+          sec0: true,
+          home: false,
+          shorts: false,
+          subsBtn: false,
+          youCollapsible: true,
+          subsCollapsible: true,
+          moreCollapsible: true,
+        });
+        assert.deepEqual(res.afterYouPanel, {
+          sec0: true,
+          home: true,
+          youCollapsible: false,
+          subsCollapsible: true,
+          moreCollapsible: true,
+        });
+        assert.deepEqual(res.afterSubsPanel, {
+          sec0: true,
+          home: true,
+          youCollapsible: true,
+          subsCollapsible: false,
+          moreCollapsible: true,
+        });
         assert.deepEqual(res.afterExplore, {
           sec0: true,
           home: true,
           exploreMusic: false,
           exploreMovies: false,
+          exploreCharts: false,
           ytMusic: true,
         });
         assert.deepEqual(res.afterYoutube, {
@@ -376,9 +471,94 @@ describe('YouTube ZenMode browser behavior', () => {
           ytPremium: false,
           exploreMusic: true,
         });
-        assert.deepEqual(res.afterSubsInSec0, {
+        assert.deepEqual(res.afterSettings, {
           sec0: true,
           home: true,
+          settingsCollapsible: false,
+          moreCollapsible: true,
+        });
+      }
+    );
+  });
+
+  it('Home, Subscriptions, and Search toggles are scoped to their own pages and do not bleed into Channel pages', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home">
+          <div id="primary">
+            <ytd-rich-grid-renderer>
+              <div id="header"><ytd-feed-filter-chip-bar-renderer id="home-chips"></ytd-feed-filter-chip-bar-renderer></div>
+              <div id="contents" class="ytd-rich-grid-renderer">
+                <ytd-rich-section-renderer id="home-shorts"><ytd-rich-shelf-renderer is-shorts><a href="/shorts/h1">S</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+              </div>
+            </ytd-rich-grid-renderer>
+          </div>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <div id="primary">
+            <ytd-rich-grid-renderer>
+              <div id="contents" class="ytd-rich-grid-renderer">
+                <ytd-rich-section-renderer id="subs-shorts"><ytd-rich-shelf-renderer is-shorts><a href="/shorts/s1">S</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+              </div>
+            </ytd-rich-grid-renderer>
+          </div>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <div id="primary">
+            <ytd-rich-grid-renderer>
+              <div id="header" class="channel-sort-tabs">Latest / Popular</div>
+              <div id="contents" class="ytd-rich-grid-renderer">Channel Videos</div>
+            </ytd-rich-grid-renderer>
+          </div>
+        </ytd-browse>
+        <ytd-search>
+          <grid-shelf-view-model id="search-shorts"><a href="/shorts/q1">S</a></grid-shelf-view-model>
+        </ytd-search>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+
+          document.documentElement.setAttribute('data-zm-yt_home_hideAllVideos', 'true');
+          document.documentElement.setAttribute('data-zm-yt_home_hideTabs', 'true');
+          document.documentElement.setAttribute('data-zm-yt_home_hideShorts', 'true');
+          const homeOn = {
+            homeVideos: vis('ytd-browse[page-subtype="home"] #primary #contents.ytd-rich-grid-renderer'),
+            homeTabs: vis('#home-chips'),
+            homeShorts: vis('#home-shorts'),
+            subsVideosUnaffected: vis('ytd-browse[page-subtype="subscriptions"] #primary #contents.ytd-rich-grid-renderer'),
+            subsShortsUnaffected: vis('#subs-shorts'),
+            channelVideosUnaffected: vis('ytd-browse[page-subtype="channels"] #primary #contents.ytd-rich-grid-renderer'),
+            channelTabsUnaffected: vis('ytd-browse[page-subtype="channels"] #header'),
+            searchShortsUnaffected: vis('#search-shorts'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_home_hideAllVideos');
+          document.documentElement.removeAttribute('data-zm-yt_home_hideTabs');
+          document.documentElement.removeAttribute('data-zm-yt_home_hideShorts');
+
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_hideShorts', 'true');
+          const subsShortsOn = {
+            subsShortsHidden: !vis('#subs-shorts'),
+            homeShortsUnaffected: vis('#home-shorts'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideShorts');
+
+          return { homeOn, subsShortsOn };
+        })()`);
+
+        assert.deepEqual(res.homeOn, {
+          homeVideos: false,
+          homeTabs: false,
+          homeShorts: false,
+          subsVideosUnaffected: true,
+          subsShortsUnaffected: true,
+          channelVideosUnaffected: true,
+          channelTabsUnaffected: true,
+          searchShortsUnaffected: true,
+        });
+        assert.deepEqual(res.subsShortsOn, {
+          subsShortsHidden: true,
+          homeShortsUnaffected: true,
         });
       }
     );
@@ -481,12 +661,18 @@ describe('YouTube ZenMode browser behavior', () => {
           </ytd-button-renderer>
         </div>
       </ytd-masthead>
-      <div id="home-feed">
+      <ytd-browse page-subtype="home">
         <ytd-rich-section-renderer id="shorts-rich-shelf"><ytd-rich-shelf-renderer is-shorts><a href="/shorts/abc">Short</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
         <ytd-rich-section-renderer id="regular-rich-shelf"><ytd-rich-shelf-renderer><a href="/watch?v=123">Regular shelf</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-section-renderer id="subs-shorts-rich-shelf"><ytd-rich-shelf-renderer is-shorts><a href="/shorts/sub1">Short</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+        <ytd-rich-section-renderer id="subs-regular-rich-shelf"><ytd-rich-shelf-renderer><a href="/watch?v=sub2">Regular shelf</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+      </ytd-browse>
+      <ytd-search>
         <grid-shelf-view-model id="search-shorts-grid"><a href="/shorts/xyz">Short</a></grid-shelf-view-model>
         <grid-shelf-view-model id="search-regular-grid"><a href="/watch?v=456">Courses</a></grid-shelf-view-model>
-      </div>`,
+      </ytd-search>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
@@ -500,8 +686,8 @@ describe('YouTube ZenMode browser behavior', () => {
 
           document.documentElement.setAttribute('data-zm-yt_subscriptions_hideShorts', 'true');
           const subsShorts = {
-            shortsHidden: !vis('#shorts-rich-shelf'),
-            regularVisible: vis('#regular-rich-shelf'),
+            shortsHidden: !vis('#subs-shorts-rich-shelf'),
+            regularVisible: vis('#subs-regular-rich-shelf'),
           };
           document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideShorts');
 
@@ -564,5 +750,180 @@ describe('YouTube ZenMode browser behavior', () => {
         `CSS rules missing or dropped by Chromium parser for options: ${missingOrDropped.join(', ')}`
       );
     });
+  });
+
+  it('classic signed-in and signed-out sidebars keep Home Panel and You Panel properly separated', async () => {
+    await withFixturePage(
+      `<ytd-guide-renderer>
+        <div id="sections">
+          <ytd-guide-section-renderer id="classic-home-only">
+            <div id="items">
+              <ytd-guide-entry-renderer><a href="/">Home</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer><a title="Shorts">Shorts</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer><a href="/feed/subscriptions">Subscriptions</a></ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+          <ytd-guide-section-renderer id="signedout-combined">
+            <div id="items">
+              <ytd-guide-entry-renderer id="so-home"><a href="/">首頁</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="so-shorts"><a title="Shorts">Shorts</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="so-subs"><a href="/feed/subscriptions">訂閱內容</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="so-you"><a href="/feed/you">個人中心</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="so-history"><a href="/feed/history">觀看記錄</a></ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+        </div>
+      </ytd-guide-renderer>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideHomePanel', 'true');
+          const afterHome = {
+            classicSectionHidden: !vis('#classic-home-only'),
+            signedOutSectionKept: vis('#signedout-combined'),
+            soHomeHidden: !vis('#so-home'),
+            soShortsHidden: !vis('#so-shorts'),
+            soSubsHidden: !vis('#so-subs'),
+            soYouKept: vis('#so-you'),
+            soHistoryKept: vis('#so-history'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideHomePanel');
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideYouPanel', 'true');
+          const afterYou = {
+            signedOutSectionKept: vis('#signedout-combined'),
+            soHomeKept: vis('#so-home'),
+            soYouHidden: !vis('#so-you'),
+            soHistoryHidden: !vis('#so-history'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideYouPanel');
+
+          return { afterHome, afterYou };
+        })()`);
+
+        assert.deepEqual(res.afterHome, {
+          classicSectionHidden: true,
+          signedOutSectionKept: true,
+          soHomeHidden: true,
+          soShortsHidden: true,
+          soSubsHidden: true,
+          soYouKept: true,
+          soHistoryKept: true,
+        });
+        assert.deepEqual(res.afterYou, {
+          signedOutSectionKept: true,
+          soHomeKept: true,
+          soYouHidden: true,
+          soHistoryHidden: true,
+        });
+      }
+    );
+  });
+
+  it('YouTube debug snapshot reports structural DOM & visibility while redacting private handles, IDs, and titles', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-masthead>
+          <div id="buttons">
+            <ytd-topbar-menu-button-renderer>
+              <button id="avatar-btn" aria-label="Account Secret Name private@example.com"></button>
+            </ytd-topbar-menu-button-renderer>
+          </div>
+        </ytd-masthead>
+        <ytd-guide-renderer>
+          <div id="sections">
+            <ytd-guide-section-renderer>
+              <div id="items">
+                <ytd-guide-entry-renderer line-end-style="none"><a href="/">Home</a></ytd-guide-entry-renderer>
+                <ytd-guide-collapsible-section-entry-renderer>
+                  <div id="header"><ytd-guide-entry-renderer><a href="/feed/subscriptions">Subscriptions</a></ytd-guide-entry-renderer></div>
+                  <div id="section-items-wrapper">
+                    <ytd-guide-entry-renderer line-end-style="dot"><a href="/@myPrivateCreator">My Private Creator</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/channel/UCPrivateSecret12345">Private Channel</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="https://studio.youtube.com/channel/UCStudioOwnerSecret99/videos">Your videos</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/c/myLegacyCustomChannel">Legacy Channel</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/user/myLegacyUsername">Legacy User</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">Music</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/playlist?list=WL">Watch Later</a></ytd-guide-entry-renderer>
+                    <ytd-guide-entry-renderer line-end-style="none"><a href="/playlist?list=PLSecretPersonal123">Personal Playlist</a></ytd-guide-entry-renderer>
+                  </div>
+                </ytd-guide-collapsible-section-entry-renderer>
+              </div>
+            </ytd-guide-section-renderer>
+          </div>
+        </ytd-guide-renderer>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-grid-renderer>
+            <div id="contents">
+              <ytd-rich-item-renderer><a href="/watch?v=SecretVideoId99">My Secret Video Title</a></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        await evalPage(`(() => {
+          window.chrome = {
+            runtime: {
+              getManifest: () => ({ version: '2.0' }),
+              onMessage: { addListener(fn) { window.__msgListener = fn; } },
+            },
+            storage: {
+              local: { get: async () => ({ zm_settings_youtube: { yt_sidebar_hideHomePanel: true } }) },
+              onChanged: { addListener() {} },
+            },
+          };
+        })()`);
+        await evalPage(CORE_CONTENT_JS);
+        await evalPage(YT_MAIN_JS);
+
+        const response = await evalPage(`Promise.race([
+          new Promise((resolve) => {
+            window.__msgListener({ type: 'GET_DEBUG_SNAPSHOT' }, {}, resolve);
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('GET_DEBUG_SNAPSHOT timeout')), 2000)),
+        ])`);
+
+        assert.equal(response.ok, true);
+        const snap = response.snapshot;
+        assert.equal(snap.schema, 'zenmode-debug/v1');
+        assert.equal(snap.site, 'youtube');
+        assert.deepEqual(snap.activeSettings, { yt_sidebar_hideHomePanel: true });
+        assert.ok(snap.dom?.sidebar?.sections?.length === 1);
+
+        const serialized = JSON.stringify(snap);
+        assert.equal(serialized.includes('myPrivateCreator'), false, 'must redact /@ handles');
+        assert.equal(serialized.includes('UCPrivateSecret12345'), false, 'must redact private channel IDs');
+        assert.equal(serialized.includes('UCStudioOwnerSecret99'), false, 'must redact studio.youtube.com channel IDs');
+        assert.equal(serialized.includes('myLegacyCustomChannel'), false, 'must redact /c/ channel names');
+        assert.equal(serialized.includes('myLegacyUsername'), false, 'must redact /user/ names');
+        assert.equal(serialized.includes('PLSecretPersonal123'), false, 'must redact private playlist IDs');
+        assert.equal(serialized.includes('SecretVideoId99'), false, 'must redact video IDs');
+        assert.equal(serialized.includes('My Secret Video Title'), false, 'must not include video titles');
+        assert.equal(serialized.includes('private@example.com'), false, 'must not leak account email/name');
+        assert.equal(serialized.includes('/@<handle>'), true, 'should preserve handle shape');
+        assert.equal(serialized.includes('studio.youtube.com/channel/<id>/videos'), true, 'should preserve studio route shape while redacting ID');
+        assert.equal(serialized.includes('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ'), true, 'should preserve known system Music channel');
+        assert.equal(serialized.includes('/playlist?list=WL'), true, 'should preserve Watch Later route');
+
+        // Also verify ZenEngine.sanitizePathname redacts private location.pathname values
+        const sanitizedPaths = await evalPage(`({
+          handle: window.ZenEngine.sanitizePathname('/@SecretOwnerHandle/videos'),
+          channel: window.ZenEngine.sanitizePathname('/channel/UCPrivateOwner999/playlists'),
+          legacyC: window.ZenEngine.sanitizePathname('/c/SecretCustomName'),
+          legacyUser: window.ZenEngine.sanitizePathname('/user/SecretLegacyUser'),
+          shorts: window.ZenEngine.sanitizePathname('/shorts/SecretShortId99'),
+          feed: window.ZenEngine.sanitizePathname('/feed/subscriptions'),
+        })`);
+        assert.deepEqual(sanitizedPaths, {
+          handle: '/@<handle>/videos',
+          channel: '/channel/<id>/playlists',
+          legacyC: '/c/<name>',
+          legacyUser: '/user/<name>',
+          shorts: '/shorts/<id>',
+          feed: '/feed/subscriptions',
+        });
+      }
+    );
   });
 });
