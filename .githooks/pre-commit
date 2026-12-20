@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+# 1. Syntax-check staged JS/MJS and validate manifest/package JSON.
+while IFS= read -r file; do
+  case "$file" in
+    *.js|*.mjs)
+      node --check "$file"
+      ;;
+    manifest.json|package.json)
+      node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$file"
+      ;;
+  esac
+done <<< "$staged"
+
+# 2. Run zero-dep YouTube CDP regression suite when extension code or its test changes.
+if printf '%s\n' "$staged" | grep -qE '^(core|popup|sites)/|^manifest\.json$|^tests/youtube-zen\.test\.mjs$'; then
+  echo "==> Running pre-commit guardrail: tests/youtube-zen.test.mjs..."
+  node --test tests/youtube-zen.test.mjs
+fi
+
+# 3. Run live-matrix unit tests when scripts or its test changes.
+if printf '%s\n' "$staged" | grep -qE '^scripts/|^tests/live-matrix\.test\.mjs$'; then
+  if [ ! -d node_modules/puppeteer ]; then
+    echo "ERROR: node_modules/puppeteer missing; run 'PUPPETEER_SKIP_DOWNLOAD=true npm ci' before committing scripts/ changes." >&2
+    exit 1
+  fi
+  echo "==> Running pre-commit guardrail: tests/live-matrix.test.mjs..."
+  node --test tests/live-matrix.test.mjs
+fi
