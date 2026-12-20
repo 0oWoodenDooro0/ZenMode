@@ -11,6 +11,8 @@ const siteConfig = [
           { id: "hideAllVideos", label: "Hide All Video", default: false },
           { id: "hideShorts", label: "Hide Shorts", default: false },
           { id: "hideAds", label: "Hide Ads", default: false },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
+          { id: "hideFeedShelves", label: "Hide Feed Shelves", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
           { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3 },
         ]
@@ -38,6 +40,7 @@ const siteConfig = [
           { id: "hideAllSubscriptionsButton", label: "Hide All Subscriptions Button", default: false },
           { id: "hideYouPanel", label: "Hide You Panel", default: false },
           { id: "hideYouButton", label: "Hide You Button", default: false },
+          { id: "hideYourChannelButton", label: "Hide Your Channel Button", default: false },
           { id: "hideHistoryButton", label: "Hide History Button", default: false },
           { id: "hidePlaylistsButton", label: "Hide Playlists Button", default: false },
           { id: "hideWatchLaterButton", label: "Hide Watch Later Button", default: false },
@@ -53,6 +56,7 @@ const siteConfig = [
           { id: "hideReportHistoryButton", label: "Hide Report History Button", default: false },
           { id: "hideHelpButton", label: "Hide Help Button", default: false },
           { id: "hideFeedbackButton", label: "Hide Feedback Button", default: false },
+          { id: "hideSignInPromo", label: "Hide Sign In Promo", default: false },
           { id: "hideFooter", label: "Hide Footer", default: false },
         ]
       },
@@ -61,6 +65,7 @@ const siteConfig = [
         options: [
           { id: "hideShorts", label: "Hide Shorts", default: false },
           { id: "hidePeopleAlsoSearchFor", label: "Hide People Also Search For", default: false },
+          { id: "hideAiSummaries", label: "Hide AI Summaries", default: false },
         ]
       },
       {
@@ -92,12 +97,19 @@ const siteConfig = [
           { id: "hideSuggestedShorts", label: "Hide Suggested Shorts", default: false },
           { id: "hideSuggestedVideos", label: "Hide Suggested Videos", default: false },
           { id: "hideEndscreenCards", label: "Hide Endscreen Cards", default: false },
+          { id: "hideAmbientMode", label: "Hide Ambient Mode", default: false },
+          { id: "hideMostReplayed", label: "Hide Most Replayed", default: false },
+          { id: "hideAutoplayToggle", label: "Hide Autoplay Toggle", default: false },
+          { id: "hideChapters", label: "Hide Chapters", default: false },
+          { id: "hideCommentInput", label: "Hide Comment Input", default: false },
+          { id: "hidePaidPromotion", label: "Hide Paid Promotion", default: false },
         ]
       },
       {
         name: "Subscriptions",
         options: [
           { id: "hideShorts", label: "Hide Shorts", default: false },
+          { id: "hideMostRelevant", label: "Hide Most Relevant", default: false },
         ]
       },
     ]

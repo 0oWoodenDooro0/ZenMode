@@ -1,0 +1,2537 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import {
+  getProfileDir,
+  listProfiles,
+  normalizeBrowser,
+  prepareRunProfile,
+} from '../scripts/lib/profiles.mjs';
+import {
+  YOUTUBE_ROUTES,
+  YOUTUBE_PRESETS,
+  buildRunPlan,
+} from '../scripts/lib/youtube-matrix.mjs';
+import {
+  evaluateYouTubeCase,
+  diffSessionSnapshots,
+} from '../scripts/lib/youtube-assertions.mjs';
+import { writeMatrixReport } from '../scripts/lib/report-html.mjs';
+import {
+  buildTestExtensionDir,
+  resolveBrowserExecutable,
+  resolveGuiEnv,
+  runWithConcurrency,
+  waitForYouTubeHydration,
+} from '../scripts/lib/browser-driver.mjs';
+import { parseCliArgs } from '../scripts/live-matrix.mjs';
+
+describe('profiles management', () => {
+  let tmpRoot;
+
+  beforeEach(() => {
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-profiles-test-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  it('lists guest plus persisted browser profiles and rejects invalid profile names', () => {
+    fs.mkdirSync(path.join(tmpRoot, 'chrome', 'free-user'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, 'chrome', 'premium_ab'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, 'firefox', 'free-user'), { recursive: true });
+
+    assert.deepEqual(listProfiles({ rootDir: tmpRoot, browser: 'chrome' }), [
+      'guest',
+      'free-user',
+      'premium_ab',
+    ]);
+    assert.deepEqual(listProfiles({ rootDir: tmpRoot, browser: 'firefox' }), [
+      'guest',
+      'free-user',
+    ]);
+    assert.equal(normalizeBrowser('chromium'), 'chrome');
+    assert.deepEqual(listProfiles({ rootDir: tmpRoot, browser: 'chromium' }), [
+      'guest',
+      'free-user',
+      'premium_ab',
+    ]);
+    assert.throws(() => getProfileDir({ rootDir: tmpRoot, browser: 'chrome', profile: '../escape' }));
+    assert.throws(() => getProfileDir({ rootDir: tmpRoot, browser: 'safari', profile: 'free-user' }));
+  });
+
+  it('prepares an empty temporary runDir for guest profile and cleans it up', async () => {
+    const prepared = await prepareRunProfile({
+      rootDir: tmpRoot,
+      browser: 'chrome',
+      profile: 'guest',
+    });
+
+    assert.equal(prepared.isGuest, true);
+    assert.ok(fs.existsSync(prepared.runDir));
+    assert.deepEqual(fs.readdirSync(prepared.runDir), []);
+
+    await prepared.cleanup();
+    assert.equal(fs.existsSync(prepared.runDir), false);
+  });
+
+  it('copies persisted profile on run while excluding lock files and caches, without mutating source', async () => {
+    const srcDir = getProfileDir({ rootDir: tmpRoot, browser: 'chrome', profile: 'free-user' });
+    fs.mkdirSync(path.join(srcDir, 'Default', 'Cache'), { recursive: true });
+    fs.mkdirSync(path.join(srcDir, 'Default', 'Code Cache'), { recursive: true });
+    fs.mkdirSync(path.join(srcDir, 'Crashpad'), { recursive: true });
+    fs.writeFileSync(path.join(srcDir, 'Default', 'Cookies'), 'cookie-data');
+    fs.writeFileSync(path.join(srcDir, 'Default', 'Preferences'), '{"ok":true}');
+    fs.writeFileSync(path.join(srcDir, 'Default', 'Cache', 'blob'), 'heavy-cache');
+    fs.writeFileSync(path.join(srcDir, 'Default', 'Code Cache', 'js'), 'heavy-code-cache');
+    fs.writeFileSync(path.join(srcDir, 'Crashpad', 'dump'), 'dump');
+    fs.writeFileSync(path.join(srcDir, 'SingletonLock'), 'lock');
+    fs.writeFileSync(path.join(srcDir, 'parent.lock'), 'ff-lock');
+
+    const prepared = await prepareRunProfile({
+      rootDir: tmpRoot,
+      browser: 'chrome',
+      profile: 'free-user',
+    });
+
+    assert.equal(prepared.isGuest, false);
+    assert.notEqual(prepared.runDir, srcDir);
+    assert.equal(fs.readFileSync(path.join(prepared.runDir, 'Default', 'Cookies'), 'utf8'), 'cookie-data');
+    assert.equal(fs.readFileSync(path.join(prepared.runDir, 'Default', 'Preferences'), 'utf8'), '{"ok":true}');
+    assert.equal(fs.existsSync(path.join(prepared.runDir, 'Default', 'Cache')), false);
+    assert.equal(fs.existsSync(path.join(prepared.runDir, 'Default', 'Code Cache')), false);
+    assert.equal(fs.existsSync(path.join(prepared.runDir, 'Crashpad')), false);
+    assert.equal(fs.existsSync(path.join(prepared.runDir, 'SingletonLock')), false);
+    assert.equal(fs.existsSync(path.join(prepared.runDir, 'parent.lock')), false);
+
+    // Mutating the run copy must not affect the source profile
+    fs.writeFileSync(path.join(prepared.runDir, 'Default', 'Cookies'), 'mutated');
+    assert.equal(fs.readFileSync(path.join(srcDir, 'Default', 'Cookies'), 'utf8'), 'cookie-data');
+
+    await prepared.cleanup();
+    assert.equal(fs.existsSync(prepared.runDir), false);
+  });
+
+  it('throws a helpful error when a non-guest profile does not exist yet', async () => {
+    await assert.rejects(
+      () => prepareRunProfile({ rootDir: tmpRoot, browser: 'firefox', profile: 'missing-acc' }),
+      /login --browser firefox --profile missing-acc/
+    );
+  });
+});
+
+describe('youtube matrix planning', () => {
+  const EXPECTED_YOUTUBE_PRESET_SETTINGS = {
+    baseline: {},
+    'header-zen': {
+      yt_header_hideSidebar: true,
+      yt_header_hideYoutubeLogo: true,
+      yt_header_hideSearchBar: true,
+      yt_header_hideMircophoneSearchIcon: true,
+      yt_header_hideCreateIcon: true,
+      yt_header_hideNotificationsIcon: true,
+      yt_header_hideAccountIcon: true,
+    },
+    'home-zen': {
+      yt_home_hideTabs: true,
+      yt_home_hideShorts: true,
+      yt_home_hideAds: true,
+      yt_home_hideWatchedProgress: true,
+      yt_home_hideFeedShelves: true,
+      yt_home_videosPerRowAuto: false,
+      yt_home_videosPerRow: '5',
+    },
+    'sidebar-home-panel': {
+      yt_sidebar_hideHomePanel: true,
+    },
+    'sidebar-you-subs': {
+      yt_sidebar_hideYourVideosButton: true,
+      yt_sidebar_hideYourChannelButton: true,
+      yt_sidebar_hideSignInPromo: true,
+      yt_sidebar_hideYoutubePanel: true,
+    },
+    'sidebar-explore-footer': {
+      yt_sidebar_hideExplorePanel: true,
+      yt_sidebar_hideYoutubePanel: true,
+      yt_sidebar_hideFooter: true,
+    },
+    'search-zen': {
+      yt_search_hideShorts: true,
+      yt_search_hidePeopleAlsoSearchFor: true,
+      yt_search_hideAiSummaries: true,
+    },
+    'watch-zen': {
+      yt_video_hideTitle: true,
+      yt_video_hideSubscribersCount: true,
+      yt_video_hideJoinButton: true,
+      yt_video_hideSubscribeButton: true,
+      yt_video_hideLikesDislikesButton: true,
+      yt_video_hideShareButton: true,
+      yt_video_hideAskButton: true,
+      yt_video_hideSaveButton: true,
+      yt_video_hideDescription: true,
+      yt_video_hideComments: true,
+      yt_video_hideAdPanel: true,
+      yt_video_hideSuggestedVideosTabs: true,
+      yt_video_hideSuggestedVideos: true,
+      yt_video_hideAmbientMode: true,
+      yt_video_hideMostReplayed: true,
+      yt_video_hideAutoplayToggle: true,
+      yt_video_hideChapters: true,
+      yt_video_hideCommentInput: true,
+      yt_video_hidePaidPromotion: true,
+    },
+    'subscriptions-zen': {
+      yt_subscriptions_hideShorts: true,
+      yt_subscriptions_hideMostRelevant: true,
+    },
+  };
+
+  const EXPECTED_ROUTE_PRESETS = {
+    home: [
+      'baseline',
+      'header-zen',
+      'home-zen',
+      'sidebar-home-panel',
+      'sidebar-you-subs',
+      'sidebar-explore-footer',
+    ],
+    search: ['baseline', 'search-zen'],
+    watch: ['baseline', 'watch-zen'],
+    subscriptions: ['baseline', 'subscriptions-zen'],
+    channel: ['baseline', 'home-zen'],
+  };
+
+  it('defines the full preset catalogue with exact settings for every toggle group', () => {
+    assert.deepEqual(
+      Object.keys(YOUTUBE_PRESETS).sort(),
+      Object.keys(EXPECTED_YOUTUBE_PRESET_SETTINGS).sort()
+    );
+    for (const [presetId, expectedSettings] of Object.entries(EXPECTED_YOUTUBE_PRESET_SETTINGS)) {
+      const preset = YOUTUBE_PRESETS[presetId];
+      assert.ok(preset, `Missing preset "${presetId}"`);
+      assert.equal(preset.id, presetId);
+      assert.deepEqual(preset.settings, expectedSettings, `Preset "${presetId}" settings mismatch`);
+    }
+  });
+
+  it('maps each route to its full preset list and only references defined presets', () => {
+    const routeById = new Map(YOUTUBE_ROUTES.map((r) => [r.id, r]));
+    for (const [routeId, presetIds] of Object.entries(EXPECTED_ROUTE_PRESETS)) {
+      const route = routeById.get(routeId);
+      assert.ok(route, `Missing route "${routeId}"`);
+      assert.deepEqual(route.presets, presetIds, `Route "${routeId}" preset list mismatch`);
+    }
+    for (const route of YOUTUBE_ROUTES) {
+      for (const presetId of route.presets) {
+        assert.ok(YOUTUBE_PRESETS[presetId], `Route "${route.id}" references unknown preset "${presetId}"`);
+      }
+    }
+  });
+
+  it('plans every expanded preset for its routes while skipping routes without a match', () => {
+    const full = buildRunPlan({
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest'] },
+    });
+    assert.equal(full.routes.length, YOUTUBE_ROUTES.length);
+    for (const route of full.routes) {
+      assert.deepEqual(
+        route.presets.map((p) => p.id),
+        EXPECTED_ROUTE_PRESETS[route.id]
+      );
+    }
+
+    const filtered = buildRunPlan({
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest'] },
+      presetFilter: ['header-zen', 'watch-zen', 'subscriptions-zen'],
+    });
+    assert.deepEqual(filtered.routes.map((r) => r.id), ['home', 'watch', 'subscriptions']);
+    assert.deepEqual(
+      filtered.routes.find((r) => r.id === 'home').presets.map((p) => p.id),
+      ['baseline', 'header-zen']
+    );
+    assert.deepEqual(
+      filtered.routes.find((r) => r.id === 'watch').presets.map((p) => p.id),
+      ['baseline', 'watch-zen']
+    );
+    assert.deepEqual(
+      filtered.routes.find((r) => r.id === 'subscriptions').presets.map((p) => p.id),
+      ['baseline', 'subscriptions-zen']
+    );
+  });
+
+  it('always includes baseline first for each route and filters by browser, profile, route, and preset', () => {
+    const plan = buildRunPlan({
+      browsers: ['chrome', 'firefox'],
+      profilesByBrowser: {
+        chrome: ['guest', 'free-user'],
+        firefox: ['guest'],
+      },
+      routeFilter: ['home', 'channel'],
+      presetFilter: ['home-zen'],
+    });
+
+    assert.equal(plan.sessions.length, 3);
+    assert.deepEqual(
+      plan.sessions.map((s) => `${s.browser}:${s.profile}`),
+      ['chrome:guest', 'chrome:free-user', 'firefox:guest']
+    );
+
+    const homePlan = plan.routes.find((r) => r.id === 'home');
+    assert.ok(homePlan);
+    assert.deepEqual(
+      homePlan.presets.map((p) => p.id),
+      ['baseline', 'home-zen']
+    );
+
+    const channelPlan = plan.routes.find((r) => r.id === 'channel');
+    assert.ok(channelPlan);
+    assert.deepEqual(
+      channelPlan.presets.map((p) => p.id),
+      ['baseline', 'home-zen']
+    );
+  });
+
+  it('rejects unknown route or preset filters', () => {
+    assert.throws(
+      () =>
+        buildRunPlan({
+          browsers: ['chrome'],
+          profilesByBrowser: { chrome: ['guest'] },
+          routeFilter: ['nonexistent'],
+        }),
+      /Unknown route/
+    );
+    assert.throws(
+      () =>
+        buildRunPlan({
+          browsers: ['chrome'],
+          profilesByBrowser: { chrome: ['guest'] },
+          presetFilter: ['nonexistent'],
+        }),
+      /Unknown preset/
+    );
+  });
+
+  it('uses only valid YouTube option keys defined in popup.js for all presets', () => {
+    const popupJs = fs.readFileSync(path.resolve('popup/popup.js'), 'utf8');
+    const ytStart = popupJs.indexOf('siteKey: "youtube"');
+    const twStart = popupJs.indexOf('siteKey: "twitch"');
+    const ytBlock = popupJs.slice(ytStart, twStart);
+    const catRe = /name:\s*"([^"]+)",\s*options:\s*\[([\s\S]*?)\]/g;
+    const optRe = /id:\s*"([^"]+)"/g;
+    const validKeys = new Set();
+    let cm;
+    while ((cm = catRe.exec(ytBlock))) {
+      const cat = cm[1].toLowerCase();
+      let om;
+      while ((om = optRe.exec(cm[2]))) {
+        validKeys.add(`yt_${cat}_${om[1]}`);
+      }
+    }
+
+    for (const [presetId, preset] of Object.entries(YOUTUBE_PRESETS)) {
+      for (const key of Object.keys(preset.settings)) {
+        assert.ok(validKeys.has(key), `Preset "${presetId}" uses unknown YouTube key "${key}"`);
+      }
+    }
+    assert.ok(YOUTUBE_ROUTES.some((r) => r.id === 'home'));
+    assert.ok(YOUTUBE_ROUTES.some((r) => r.id === 'watch'));
+  });
+});
+
+describe('youtube deterministic assertions and snapshot diff', () => {
+  function makeSnapshot(overrides = {}) {
+    return {
+      schema: 'zenmode-debug/v1',
+      version: '2.0',
+      site: 'youtube',
+      pathname: '/',
+      htmlAttributes: ['data-zm-site=youtube'],
+      activeSettings: {},
+      dom: {
+        sidebar: {
+          drawerOpened: true,
+          drawerDisplay: 'block',
+          footerDisplay: 'block',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/shorts' },
+              ],
+            },
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+              ],
+            },
+          ],
+        },
+        home: {
+          gridItemsPerRowVar: '3',
+          chipBarDisplay: 'flex',
+          contentsDisplay: 'flex',
+          richItemCount: 12,
+          sections: [
+            { display: 'block', isShortsAttr: true, hasShortsLink: true, hasAdSlot: false },
+            { display: 'block', isShortsAttr: false, hasShortsLink: false, hasAdSlot: true },
+          ],
+        },
+        search: null,
+        watch: null,
+      },
+      ...overrides,
+    };
+  }
+
+  it('passes home-zen when tabs, shorts, ads hide, grid columns update, and main feed remains visible', () => {
+    const baseline = makeSnapshot();
+    const active = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_home_hidetabs=true',
+        'data-zm-yt_home_hideshorts=true',
+        'data-zm-yt_home_hideads=true',
+        'data-zm-yt_home_hidewatchedprogress=true',
+        'data-zm-yt_home_hidefeedshelves=true',
+        'data-zm-yt_home_videosperrow=5',
+      ],
+      dom: {
+        ...baseline.dom,
+        home: {
+          gridItemsPerRowVar: '5',
+          chipBarDisplay: 'none',
+          contentsDisplay: 'flex',
+          richItemCount: 12,
+          watchedProgressVisible: false,
+          sections: [
+            { display: 'none', isShortsAttr: true, hasShortsLink: true, hasAdSlot: false },
+            { display: 'none', isShortsAttr: false, hasShortsLink: false, hasAdSlot: true },
+          ],
+        },
+      },
+    });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: YOUTUBE_PRESETS['home-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(res.checks.some((c) => c.status === 'fail'), false);
+  });
+
+  it('catches unified A/B sidebar regression when hideHomePanel wipes out all other sidebar items', () => {
+    const baseline = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        sidebar: {
+          drawerOpened: true,
+          drawerDisplay: 'block',
+          footerDisplay: 'block',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                {
+                  tag: 'collapsible',
+                  display: 'block',
+                  entryCount: 4,
+                  entries: [
+                    { inHeader: true, display: 'block', href: '/feed/you' },
+                    { inHeader: false, display: 'block', href: '/feed/history' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    // Broken rule hides the entire Section 0 in unified A/B layout
+    const brokenActive = makeSnapshot({
+      htmlAttributes: ['data-zm-site=youtube', 'data-zm-yt_sidebar_hidehomepanel=true'],
+      dom: {
+        ...baseline.dom,
+        sidebar: {
+          drawerOpened: true,
+          drawerDisplay: 'block',
+          footerDisplay: 'block',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'none',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                {
+                  tag: 'collapsible',
+                  display: 'block',
+                  entryCount: 4,
+                  entries: [
+                    { inHeader: true, display: 'block', href: '/feed/you' },
+                    { inHeader: false, display: 'block', href: '/feed/history' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-home-panel',
+      settings: YOUTUBE_PRESETS['sidebar-home-panel'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: brokenActive,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    const guardCheck = res.checks.find((c) => c.id === 'sidebar_other_sections_preserved');
+    assert.equal(guardCheck?.status, 'fail');
+  });
+
+  it('skips missing baseline elements gracefully for logged-out guest home pages', () => {
+    const emptyGuest = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        home: {
+          gridItemsPerRowVar: '3',
+          chipBarDisplay: null,
+          contentsDisplay: 'flex',
+          richItemCount: 0,
+          sections: [],
+        },
+      },
+    });
+    const activeGuest = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_home_hidetabs=true',
+        'data-zm-yt_home_hideshorts=true',
+        'data-zm-yt_home_hideads=true',
+        'data-zm-yt_home_hidewatchedprogress=true',
+        'data-zm-yt_home_hidefeedshelves=true',
+        'data-zm-yt_home_videosperrow=5',
+      ],
+      dom: emptyGuest.dom,
+    });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: YOUTUBE_PRESETS['home-zen'].settings,
+      baselineSnapshot: emptyGuest,
+      activeSnapshot: activeGuest,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'home_tabs_hidden')?.status, 'skip');
+    assert.equal(res.checks.find((c) => c.id === 'home_shorts_hidden')?.status, 'skip');
+  });
+
+  const HOME_ZEN_ATTRS = [
+    'data-zm-site=youtube',
+    'data-zm-yt_home_hidetabs=true',
+    'data-zm-yt_home_hideshorts=true',
+    'data-zm-yt_home_hideads=true',
+    'data-zm-yt_home_hidewatchedprogress=true',
+    'data-zm-yt_home_hidefeedshelves=true',
+    'data-zm-yt_home_videosperrow=5',
+  ];
+
+  function makeHomeSnapshot(home, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({ ...overrides, dom: { ...baseDom, home } });
+  }
+
+  it('passes home_watched_progress_hidden and home_feed_shelves_hidden when both hide', () => {
+    const baseline = makeHomeSnapshot(
+      {
+        gridItemsPerRowVar: '5',
+        chipBarDisplay: 'none',
+        contentsDisplay: 'flex',
+        richItemCount: 12,
+        watchedProgressVisible: true,
+        sections: [
+          {
+            display: 'block',
+            hasRichShelf: true,
+            isShortsAttr: false,
+            hasShortsLink: false,
+            hasAdSlot: false,
+          },
+          {
+            display: 'block',
+            hasRichShelf: true,
+            isShortsAttr: true,
+            hasShortsLink: true,
+            hasAdSlot: false,
+          },
+          {
+            display: 'block',
+            hasRichShelf: false,
+            isShortsAttr: false,
+            hasShortsLink: false,
+            hasAdSlot: true,
+          },
+        ],
+      },
+      { htmlAttributes: HOME_ZEN_ATTRS.slice(0, 1) }
+    );
+    const active = makeHomeSnapshot(
+      {
+        gridItemsPerRowVar: '5',
+        chipBarDisplay: 'none',
+        contentsDisplay: 'flex',
+        richItemCount: 12,
+        watchedProgressVisible: false,
+        sections: baseline.dom.home.sections.map((s) => ({ ...s, display: 'none' })),
+      },
+      { htmlAttributes: HOME_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: YOUTUBE_PRESETS['home-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'home_watched_progress_hidden')?.status,
+      'pass'
+    );
+    assert.equal(res.checks.find((c) => c.id === 'home_feed_shelves_hidden')?.status, 'pass');
+  });
+
+  it('fails home_watched_progress_hidden and home_feed_shelves_hidden when both remain', () => {
+    const baseline = makeHomeSnapshot(
+      {
+        gridItemsPerRowVar: '5',
+        chipBarDisplay: 'none',
+        contentsDisplay: 'flex',
+        richItemCount: 12,
+        watchedProgressVisible: true,
+        sections: [
+          {
+            display: 'block',
+            hasRichShelf: true,
+            isShortsAttr: false,
+            hasShortsLink: false,
+            hasAdSlot: false,
+          },
+        ],
+      },
+      { htmlAttributes: HOME_ZEN_ATTRS.slice(0, 1) }
+    );
+    const active = makeHomeSnapshot(
+      {
+        ...baseline.dom.home,
+        watchedProgressVisible: true,
+      },
+      { htmlAttributes: HOME_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: YOUTUBE_PRESETS['home-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'home_watched_progress_hidden')?.status,
+      'fail'
+    );
+    assert.equal(res.checks.find((c) => c.id === 'home_feed_shelves_hidden')?.status, 'fail');
+  });
+
+  it('skips home_watched_progress_hidden and home_feed_shelves_hidden for guests without either', () => {
+    const guestHome = {
+      gridItemsPerRowVar: '3',
+      chipBarDisplay: null,
+      contentsDisplay: 'flex',
+      richItemCount: 0,
+      watchedProgressVisible: false,
+      sections: [],
+    };
+    const baseline = makeHomeSnapshot(guestHome, { htmlAttributes: HOME_ZEN_ATTRS.slice(0, 1) });
+    const active = makeHomeSnapshot(guestHome, { htmlAttributes: HOME_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: YOUTUBE_PRESETS['home-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'home_watched_progress_hidden')?.status,
+      'skip'
+    );
+    assert.equal(res.checks.find((c) => c.id === 'home_feed_shelves_hidden')?.status, 'skip');
+  });
+
+  function withHeader(header, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({
+      ...overrides,
+      dom: { ...baseDom, header },
+    });
+  }
+
+  const HEADER_ZEN_ATTRS = [
+    'data-zm-site=youtube',
+    'data-zm-yt_header_hidesidebar=true',
+    'data-zm-yt_header_hideyoutubelogo=true',
+    'data-zm-yt_header_hidesearchbar=true',
+    'data-zm-yt_header_hidemircophonesearchicon=true',
+    'data-zm-yt_header_hidecreateicon=true',
+    'data-zm-yt_header_hidenotificationsicon=true',
+    'data-zm-yt_header_hideaccounticon=true',
+  ];
+
+  const SIGNED_IN_HEADER = {
+    guideBtn: 'block',
+    logo: 'block',
+    searchBoxes: [
+      { tag: 'yt-searchbox', id: null, display: 'block' },
+      { tag: 'ytd-searchbox', id: 'search-button-narrow', display: 'none' },
+    ],
+    voiceBtn: 'block',
+    buttons: [
+      {
+        tag: 'yt-icon-button',
+        id: 'trigger-btn',
+        display: 'block',
+        hasAvatar: false,
+        href: null,
+        svg: 'M12 3a1 1 0 012 0v7h7',
+      },
+      {
+        tag: 'ytd-notification-topbar-button-renderer',
+        id: null,
+        display: 'block',
+        hasAvatar: false,
+        href: null,
+        svg: 'M3 9h4v11H3V9z',
+      },
+      {
+        tag: 'ytd-topbar-menu-button-renderer',
+        id: 'account-btn',
+        display: 'block',
+        hasAvatar: true,
+        href: null,
+        svg: null,
+      },
+    ],
+  };
+
+  const GUEST_HEADER = {
+    guideBtn: 'block',
+    logo: 'block',
+    searchBoxes: [{ tag: 'yt-searchbox', id: null, display: 'block' }],
+    voiceBtn: 'block',
+    buttons: [
+      {
+        tag: 'yt-icon-button',
+        id: 'trigger-btn',
+        display: 'block',
+        hasAvatar: false,
+        href: 'ServiceLogin',
+        svg: null,
+      },
+      {
+        tag: 'ytd-topbar-menu-button-renderer',
+        id: 'settings-btn',
+        display: 'block',
+        hasAvatar: false,
+        href: null,
+        svg: 'M12 4a2 2 0 00-2 2v12',
+      },
+    ],
+  };
+
+  function hideAllHeaderCore(header) {
+    return {
+      ...header,
+      guideBtn: 'none',
+      logo: 'none',
+      voiceBtn: 'none',
+      searchBoxes: header.searchBoxes.map((b) => ({ ...b, display: 'none' })),
+    };
+  }
+
+  it('passes header-zen when visible header core and signed-in buttons hide, skipping guest controls', () => {
+    const baseline = withHeader(SIGNED_IN_HEADER);
+    const activeHeader = hideAllHeaderCore(SIGNED_IN_HEADER);
+    activeHeader.buttons = SIGNED_IN_HEADER.buttons.map((b) => ({ ...b, display: 'none' }));
+    const active = withHeader(activeHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'header_core_hidden')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'header_signedin_buttons_hidden')?.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_guest_controls_preserved')?.status,
+      'skip'
+    );
+  });
+
+  it('fails header_core_hidden when the logo or a search box remains visible', () => {
+    const baseline = withHeader(SIGNED_IN_HEADER);
+    const activeHeader = hideAllHeaderCore(SIGNED_IN_HEADER);
+    activeHeader.logo = 'block';
+    activeHeader.buttons = SIGNED_IN_HEADER.buttons.map((b) => ({ ...b, display: 'none' }));
+    const active = withHeader(activeHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'header_core_hidden')?.status, 'fail');
+  });
+
+  it('fails header_signedin_buttons_hidden when the account button remains visible', () => {
+    const baseline = withHeader(SIGNED_IN_HEADER);
+    const activeHeader = hideAllHeaderCore(SIGNED_IN_HEADER);
+    activeHeader.buttons = SIGNED_IN_HEADER.buttons.map((b) =>
+      b.id === 'account-btn' ? { ...b, display: 'block' } : { ...b, display: 'none' }
+    );
+    const active = withHeader(activeHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_signedin_buttons_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('passes header_guest_controls_preserved for guests and skips signed-in-only checks', () => {
+    const baseline = withHeader(GUEST_HEADER);
+    const activeHeader = hideAllHeaderCore(GUEST_HEADER);
+    const active = withHeader(activeHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_guest_controls_preserved')?.status,
+      'pass'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_signedin_buttons_hidden')?.status,
+      'skip'
+    );
+  });
+
+  it('fails header_guest_controls_preserved when the sign-in button gets hidden', () => {
+    const baseline = withHeader(GUEST_HEADER);
+    const activeHeader = hideAllHeaderCore(GUEST_HEADER);
+    activeHeader.buttons = GUEST_HEADER.buttons.map((b) =>
+      b.href === 'ServiceLogin' ? { ...b, display: 'none' } : { ...b, display: 'block' }
+    );
+    const active = withHeader(activeHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_guest_controls_preserved')?.status,
+      'fail'
+    );
+  });
+
+  it('skips all header checks when baseline header elements are absent', () => {
+    const emptyHeader = {
+      guideBtn: null,
+      logo: null,
+      searchBoxes: [],
+      voiceBtn: null,
+      buttons: [],
+    };
+    const baseline = withHeader(emptyHeader);
+    const active = withHeader(emptyHeader, { htmlAttributes: HEADER_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: YOUTUBE_PRESETS['header-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    for (const id of [
+      'header_core_hidden',
+      'header_signedin_buttons_hidden',
+      'header_guest_controls_preserved',
+    ]) {
+      assert.equal(res.checks.find((c) => c.id === id)?.status, 'skip', `${id} should skip`);
+    }
+  });
+
+  it('evaluates subscriptions-zen Shorts hiding using baseline and active domMetrics', () => {
+    const snap = makeSnapshot({
+      pathname: '/feed/subscriptions',
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_subscriptions_hideshorts=true',
+        'data-zm-yt_subscriptions_hidemostrelevant=true',
+      ],
+    });
+    const passRes = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: snap,
+      activeSnapshot: snap,
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 2 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 0 },
+    });
+    assert.equal(passRes.status, 'pass');
+    assert.equal(passRes.checks.find((c) => c.id === 'subscriptions_shorts_hidden')?.status, 'pass');
+
+    const failRes = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: snap,
+      activeSnapshot: snap,
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 2 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 1 },
+    });
+    assert.equal(failRes.status, 'fail');
+    assert.equal(failRes.checks.find((c) => c.id === 'subscriptions_shorts_hidden')?.status, 'fail');
+  });
+
+  function makeSubscriptionsSnapshot(sections, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({
+      ...overrides,
+      dom: { ...baseDom, subscriptions: { sections } },
+    });
+  }
+
+  const SUBS_ZEN_ATTRS = [
+    'data-zm-site=youtube',
+    'data-zm-yt_subscriptions_hideshorts=true',
+    'data-zm-yt_subscriptions_hidemostrelevant=true',
+  ];
+
+  const SUBS_SECTIONS = [
+    {
+      display: 'block',
+      hasRichShelf: true,
+      isShortsAttr: true,
+      hasShortsLink: true,
+      hasAdSlot: false,
+    },
+    {
+      display: 'block',
+      hasRichShelf: true,
+      isShortsAttr: false,
+      hasShortsLink: false,
+      hasAdSlot: false,
+    },
+    {
+      display: 'block',
+      hasRichShelf: false,
+      isShortsAttr: false,
+      hasShortsLink: false,
+      hasAdSlot: false,
+    },
+  ];
+
+  it('passes subscriptions_most_relevant_hidden while plain sections stay visible', () => {
+    const baseline = makeSubscriptionsSnapshot(SUBS_SECTIONS);
+    const active = makeSubscriptionsSnapshot(
+      SUBS_SECTIONS.map((s, idx) => ({ ...s, display: idx === 2 ? 'block' : 'none' })),
+      { htmlAttributes: SUBS_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 1 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 0 },
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'subscriptions_most_relevant_hidden')?.status,
+      'pass'
+    );
+  });
+
+  it('fails subscriptions_most_relevant_hidden when a most-relevant shelf leaks', () => {
+    const baseline = makeSubscriptionsSnapshot(SUBS_SECTIONS);
+    const active = makeSubscriptionsSnapshot(
+      SUBS_SECTIONS.map((s, idx) => ({ ...s, display: idx === 1 ? 'block' : 'none' })),
+      { htmlAttributes: SUBS_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 1 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 0 },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'subscriptions_most_relevant_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('fails subscriptions_most_relevant_hidden when a non-rich-shelf section gets hidden', () => {
+    const baseline = makeSubscriptionsSnapshot(SUBS_SECTIONS);
+    const active = makeSubscriptionsSnapshot(
+      SUBS_SECTIONS.map((s, idx) => ({ ...s, display: idx === 2 ? 'none' : 'none' })),
+      { htmlAttributes: SUBS_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 1 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 0 },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'subscriptions_most_relevant_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('skips subscriptions_most_relevant_hidden when baseline has no visible sections', () => {
+    const baseline = makeSubscriptionsSnapshot([]);
+    const active = makeSubscriptionsSnapshot([], { htmlAttributes: SUBS_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      baselineDomMetrics: { subscriptionsVisibleShortsShelves: 0 },
+      domMetrics: { subscriptionsVisibleShortsShelves: 0 },
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'subscriptions_most_relevant_hidden')?.status,
+      'skip'
+    );
+  });
+
+  it('catches leaked Explore/YouTube entries under sidebar-explore-footer and passes when hidden', () => {
+    const base = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        sidebar: {
+          drawerOpened: true,
+          drawerDisplay: 'block',
+          footerDisplay: 'block',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                {
+                  tag: 'collapsible',
+                  display: 'block',
+                  entryCount: 3,
+                  entries: [
+                    { inHeader: true, display: 'block', href: null },
+                    { inHeader: false, display: 'block', href: 'music.youtube.com' },
+                    { inHeader: false, display: 'block', href: '/channel_memberships' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const leaked = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_sidebar_hideexplorepanel=true',
+        'data-zm-yt_sidebar_hideyoutubepanel=true',
+        'data-zm-yt_sidebar_hidefooter=true',
+      ],
+      dom: {
+        ...base.dom,
+        sidebar: {
+          ...base.dom.sidebar,
+          footerDisplay: 'none',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                {
+                  tag: 'collapsible',
+                  display: 'block',
+                  entryCount: 3,
+                  entries: [
+                    { inHeader: true, display: 'block', href: null },
+                    { inHeader: false, display: 'none', href: 'music.youtube.com' },
+                    { inHeader: false, display: 'block', href: '/channel_memberships' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const failRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: leaked,
+    });
+    assert.equal(failRes.status, 'fail');
+    assert.equal(
+      failRes.checks.find((c) => c.id === 'sidebar_explore_youtube_hidden')?.status,
+      'fail'
+    );
+
+    const hiddenAll = makeSnapshot({
+      htmlAttributes: leaked.htmlAttributes,
+      dom: {
+        ...base.dom,
+        sidebar: {
+          ...base.dom.sidebar,
+          footerDisplay: 'none',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                {
+                  tag: 'collapsible',
+                  display: 'none',
+                  entryCount: 3,
+                  entries: base.dom.sidebar.sections[0].items[1].entries,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const passRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: hiddenAll,
+    });
+    assert.equal(passRes.status, 'pass');
+    assert.equal(
+      passRes.checks.find((c) => c.id === 'sidebar_explore_youtube_hidden')?.status,
+      'pass'
+    );
+  });
+
+  function makeSidebarSnapshot(sidebar, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({ ...overrides, dom: { ...baseDom, sidebar } });
+  }
+
+  const MINI_MORE_SVG = 'M6 10a2 2 0 100 4';
+
+  function guideSidebar({ miniEntries, sectionItems, footerDisplay = 'block' }) {
+    return {
+      drawerOpened: true,
+      drawerDisplay: 'block',
+      miniGuideDisplay: 'block',
+      miniEntries,
+      sections: [
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: sectionItems,
+        },
+      ],
+      footerDisplay,
+    };
+  }
+
+  const YOU_SUBS_VIDEOS_HREF = 'studio.youtube.com/channel/UCx/videos';
+  const YOU_SUBS_CHANNEL_HREF = '/@mychannel';
+  const YOU_SUBS_SUBS_HANDLE_HREF = '/@subscribedchannel';
+
+  function youSubsSidebar({
+    baseline = false,
+    hiddenHrefs = null,
+    extraHidden = [],
+    promoHidden = true,
+  } = {}) {
+    const hidden = new Set(
+      hiddenHrefs || [
+        YOU_SUBS_CHANNEL_HREF,
+        YOU_SUBS_VIDEOS_HREF,
+        'music.youtube.com',
+      ]
+    );
+    for (const href of extraHidden) hidden.add(href);
+    const disp = (href) => (baseline || !hidden.has(href) ? 'block' : 'none');
+    return {
+      drawerOpened: true,
+      drawerDisplay: 'block',
+      miniGuideDisplay: 'block',
+      miniEntries: [],
+      sections: [
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/shorts' },
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/subscriptions' },
+          ],
+        },
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/you' },
+            { tag: 'ytd-guide-entry-renderer', display: disp(YOU_SUBS_CHANNEL_HREF), href: YOU_SUBS_CHANNEL_HREF },
+            { tag: 'ytd-guide-entry-renderer', display: disp(YOU_SUBS_VIDEOS_HREF), href: YOU_SUBS_VIDEOS_HREF },
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+          ],
+        },
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/subscriptions' },
+            { tag: 'ytd-guide-entry-renderer', display: disp(YOU_SUBS_SUBS_HANDLE_HREF), href: YOU_SUBS_SUBS_HANDLE_HREF },
+          ],
+        },
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: disp('/feed/trending'), href: '/feed/trending' },
+            { tag: 'ytd-guide-entry-renderer', display: disp('/gaming'), href: '/gaming' },
+            { tag: 'ytd-guide-entry-renderer', display: disp('music.youtube.com'), href: 'music.youtube.com' },
+          ],
+        },
+        {
+          tag: 'ytd-guide-signin-promo-renderer',
+          display: baseline || !promoHidden ? 'block' : 'none',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: 'ServiceLogin' },
+          ],
+        },
+      ],
+      footerDisplay: 'block',
+    };
+  }
+
+  it('passes sidebar_miniguide_more_preserved when hideHomePanel keeps the mini-guide More button', () => {
+    const miniEntries = [
+      { display: 'block', href: '/', svg: null },
+      { display: 'block', href: null, svg: MINI_MORE_SVG },
+    ];
+    const sectionItems = [
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+    ];
+    const baseline = makeSidebarSnapshot(guideSidebar({ miniEntries, sectionItems }));
+    const active = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [
+          { display: 'none', href: '/', svg: null },
+          { display: 'block', href: null, svg: MINI_MORE_SVG },
+        ],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'none', href: '/' },
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+        ],
+      }),
+      { htmlAttributes: ['data-zm-site=youtube', 'data-zm-yt_sidebar_hidehomepanel=true'] }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-home-panel',
+      settings: YOUTUBE_PRESETS['sidebar-home-panel'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'sidebar_miniguide_more_preserved')?.status,
+      'pass'
+    );
+  });
+
+  it('fails sidebar_miniguide_more_preserved when the mini-guide More button gets hidden', () => {
+    const miniEntries = [
+      { display: 'block', href: '/', svg: null },
+      { display: 'block', href: null, svg: MINI_MORE_SVG },
+    ];
+    const sectionItems = [
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+    ];
+    const baseline = makeSidebarSnapshot(guideSidebar({ miniEntries, sectionItems }));
+    const active = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [
+          { display: 'none', href: '/', svg: null },
+          { display: 'none', href: null, svg: MINI_MORE_SVG },
+        ],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'none', href: '/' },
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+        ],
+      }),
+      { htmlAttributes: ['data-zm-site=youtube', 'data-zm-yt_sidebar_hidehomepanel=true'] }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-home-panel',
+      settings: YOUTUBE_PRESETS['sidebar-home-panel'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'sidebar_miniguide_more_preserved')?.status,
+      'fail'
+    );
+  });
+
+  it('skips sidebar_miniguide_more_preserved when no visible More button exists in baseline', () => {
+    const baseline = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'block', href: '/', svg: null }],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+        ],
+      })
+    );
+    const active = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'none', href: '/', svg: null }],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'none', href: '/' },
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+        ],
+      }),
+      { htmlAttributes: ['data-zm-site=youtube', 'data-zm-yt_sidebar_hidehomepanel=true'] }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-home-panel',
+      settings: YOUTUBE_PRESETS['sidebar-home-panel'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(
+      res.checks.find((c) => c.id === 'sidebar_miniguide_more_preserved')?.status,
+      'skip'
+    );
+  });
+
+  it('passes sidebar_miniguide_more_hidden under sidebar-explore-footer and fails when it leaks', () => {
+    const exploreFooterAttrs = [
+      'data-zm-site=youtube',
+      'data-zm-yt_sidebar_hideexplorepanel=true',
+      'data-zm-yt_sidebar_hideyoutubepanel=true',
+      'data-zm-yt_sidebar_hidefooter=true',
+    ];
+    const miniEntries = [
+      { display: 'block', href: '/', svg: null },
+      { display: 'block', href: null, svg: MINI_MORE_SVG },
+    ];
+    const sectionItems = [
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/history' },
+    ];
+    const baseline = makeSidebarSnapshot(guideSidebar({ miniEntries, sectionItems }));
+
+    const hiddenActive = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [
+          { display: 'block', href: '/', svg: null },
+          { display: 'none', href: null, svg: MINI_MORE_SVG },
+        ],
+        sectionItems,
+        footerDisplay: 'none',
+      }),
+      { htmlAttributes: exploreFooterAttrs }
+    );
+    const passRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: hiddenActive,
+      pageErrors: [],
+    });
+    assert.equal(passRes.status, 'pass');
+    assert.equal(
+      passRes.checks.find((c) => c.id === 'sidebar_miniguide_more_hidden')?.status,
+      'pass'
+    );
+
+    const leakedActive = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [
+          { display: 'block', href: '/', svg: null },
+          { display: 'block', href: null, svg: MINI_MORE_SVG },
+        ],
+        sectionItems,
+        footerDisplay: 'none',
+      }),
+      { htmlAttributes: exploreFooterAttrs }
+    );
+    const failRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: leakedActive,
+      pageErrors: [],
+    });
+    assert.equal(failRes.status, 'fail');
+    assert.equal(
+      failRes.checks.find((c) => c.id === 'sidebar_miniguide_more_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('skips sidebar_miniguide_more_hidden when baseline has no visible More button', () => {
+    const baseline = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'block', href: '/', svg: null }],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+        ],
+      })
+    );
+    const active = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'block', href: '/', svg: null }],
+        sectionItems: [
+          { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+        ],
+        footerDisplay: 'none',
+      }),
+      {
+        htmlAttributes: [
+          'data-zm-site=youtube',
+          'data-zm-yt_sidebar_hideexplorepanel=true',
+          'data-zm-yt_sidebar_hideyoutubepanel=true',
+          'data-zm-yt_sidebar_hidefooter=true',
+        ],
+      }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+    });
+
+    assert.equal(
+      res.checks.find((c) => c.id === 'sidebar_miniguide_more_hidden')?.status,
+      'skip'
+    );
+  });
+
+  it('hides the new Explore channel IDs under sidebar-explore-footer', () => {
+    const exploreAttrs = [
+      'data-zm-site=youtube',
+      'data-zm-yt_sidebar_hideexplorepanel=true',
+      'data-zm-yt_sidebar_hideyoutubepanel=true',
+      'data-zm-yt_sidebar_hidefooter=true',
+    ];
+    const sectionItems = [
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/channel/UCEgdi0XIXXZ-qJOFPf4JSKw' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/channel/UCYfdidRxbB8Qhf0Nx7ioOYw' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ' },
+      { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/channel/UCkYQyvc_i9hXEo4xic9Hh2g' },
+    ];
+    const baseline = makeSidebarSnapshot(
+      guideSidebar({ miniEntries: [{ display: 'block', href: '/', svg: null }], sectionItems })
+    );
+
+    const leaked = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'block', href: '/', svg: null }],
+        sectionItems: sectionItems.map((item, idx) =>
+          idx === 0 ? item : { ...item, display: 'block' }
+        ),
+        footerDisplay: 'none',
+      }),
+      { htmlAttributes: exploreAttrs }
+    );
+    const failRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: leaked,
+      pageErrors: [],
+    });
+    assert.equal(failRes.status, 'fail');
+    assert.equal(
+      failRes.checks.find((c) => c.id === 'sidebar_explore_youtube_hidden')?.status,
+      'fail'
+    );
+
+    const hidden = makeSidebarSnapshot(
+      guideSidebar({
+        miniEntries: [{ display: 'block', href: '/', svg: null }],
+        sectionItems: sectionItems.map((item, idx) =>
+          idx === 0 ? item : { ...item, display: 'none' }
+        ),
+        footerDisplay: 'none',
+      }),
+      { htmlAttributes: exploreAttrs }
+    );
+    const passRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-explore-footer',
+      settings: YOUTUBE_PRESETS['sidebar-explore-footer'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: hidden,
+      pageErrors: [],
+    });
+    assert.equal(passRes.status, 'pass');
+    assert.equal(
+      passRes.checks.find((c) => c.id === 'sidebar_explore_youtube_hidden')?.status,
+      'pass'
+    );
+  });
+
+  it('passes all sidebar-you-subs checks on a fully applied sidebar', () => {
+    const baseline = makeSidebarSnapshot(youSubsSidebar({ baseline: true }));
+    const active = makeSidebarSnapshot(youSubsSidebar({}));
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      domMetrics: { sidebarVisibleCount: 12 },
+      baselineDomMetrics: { sidebarVisibleCount: 12 },
+    });
+    const get = (id) => res.checks.find((c) => c.id === id);
+    assert.equal(get('sidebar_your_videos_hidden').status, 'pass');
+    assert.equal(get('sidebar_your_channel_hidden').status, 'pass');
+    assert.equal(get('sidebar_signin_promo_hidden').status, 'pass');
+    assert.equal(get('sidebar_youtube_panel_without_explore').status, 'pass');
+    assert.equal(res.status, 'pass');
+  });
+
+  it('fails when Your-videos or Your-channel entries leak under sidebar-you-subs', () => {
+    const baseline = makeSidebarSnapshot(youSubsSidebar({ baseline: true }));
+    const active = makeSidebarSnapshot(youSubsSidebar({ hiddenHrefs: [] }));
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      domMetrics: { sidebarVisibleCount: 12 },
+      baselineDomMetrics: { sidebarVisibleCount: 12 },
+    });
+    const get = (id) => res.checks.find((c) => c.id === id);
+    assert.equal(get('sidebar_your_videos_hidden').status, 'fail');
+    assert.equal(get('sidebar_your_channel_hidden').status, 'fail');
+    assert.equal(res.status, 'fail');
+  });
+
+  it('fails when Subscriptions handles or Explore entries are hidden under sidebar-you-subs', () => {
+    const baseline = makeSidebarSnapshot(youSubsSidebar({ baseline: true }));
+    const active = makeSidebarSnapshot(
+      youSubsSidebar({
+        hiddenHrefs: ['/feed/you', '/@mychannel', 'studio.youtube.com/channel/UCx/videos'],
+        extraHidden: ['/@subscribedchannel', '/feed/trending'],
+      })
+    );
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      domMetrics: { sidebarVisibleCount: 12 },
+      baselineDomMetrics: { sidebarVisibleCount: 12 },
+    });
+    const get = (id) => res.checks.find((c) => c.id === id);
+    assert.equal(get('sidebar_your_channel_hidden').status, 'fail');
+    assert.equal(get('sidebar_youtube_panel_without_explore').status, 'fail');
+    assert.equal(res.status, 'fail');
+  });
+
+  it('fails when the sign-in promo stays visible under sidebar-you-subs', () => {
+    const baseline = makeSidebarSnapshot(youSubsSidebar({ baseline: true }));
+    const active = makeSidebarSnapshot(
+      youSubsSidebar({
+        hiddenHrefs: ['/feed/you', '/@mychannel', 'studio.youtube.com/channel/UCx/videos'],
+        promoHidden: false,
+      })
+    );
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      domMetrics: { sidebarVisibleCount: 12 },
+      baselineDomMetrics: { sidebarVisibleCount: 12 },
+    });
+    const get = (id) => res.checks.find((c) => c.id === id);
+    assert.equal(get('sidebar_signin_promo_hidden').status, 'fail');
+    assert.equal(res.status, 'fail');
+  });
+
+  it('evaluates sidebar_your_channel_hidden accurately on unified A/B Section 0 collapsibles', () => {
+    const makeUnified = ({ youHandleDisp = 'block', subsHandleDisp = 'block' } = {}) => ({
+      drawerOpened: true,
+      drawerDisplay: 'block',
+      footerDisplay: 'block',
+      miniEntries: [],
+      sections: [
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+            {
+              tag: 'collapsible',
+              display: 'block',
+              entryCount: 2,
+              entries: [
+                { inHeader: true, display: 'block', href: '/feed/you' },
+                { inHeader: false, display: youHandleDisp, href: '/@<handle>' },
+              ],
+            },
+            {
+              tag: 'collapsible',
+              display: 'block',
+              entryCount: 2,
+              entries: [
+                { inHeader: true, display: 'block', href: '/feed/subscriptions' },
+                { inHeader: false, display: subsHandleDisp, href: '/@<handle>' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const baseline = makeSidebarSnapshot(makeUnified());
+    const passActive = makeSidebarSnapshot(makeUnified({ youHandleDisp: 'none', subsHandleDisp: 'block' }));
+    const passRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: passActive,
+    });
+    const passCheck = passRes.checks.find((c) => c.id === 'sidebar_your_channel_hidden');
+    assert.equal(passCheck.status, 'pass');
+    assert.match(passCheck.detail, /You-section handles: 1 -> 0/);
+    assert.match(passCheck.detail, /Subscriptions handles preserved: 1\/1/);
+
+    const leakActive = makeSidebarSnapshot(makeUnified({ youHandleDisp: 'block', subsHandleDisp: 'block' }));
+    const leakRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: leakActive,
+    });
+    assert.equal(leakRes.checks.find((c) => c.id === 'sidebar_your_channel_hidden').status, 'fail');
+  });
+
+  it('skips sidebar-you-subs checks when the baseline lacks You/promo entries', () => {
+    const plainSidebar = {
+      drawerOpened: true,
+      drawerDisplay: 'block',
+      miniGuideDisplay: 'block',
+      miniEntries: [],
+      sections: [
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/feed/trending' },
+          ],
+        },
+      ],
+      footerDisplay: 'block',
+    };
+    const baseline = makeSidebarSnapshot(plainSidebar);
+    const active = makeSidebarSnapshot(plainSidebar);
+    const res = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      domMetrics: { sidebarVisibleCount: 2 },
+      baselineDomMetrics: { sidebarVisibleCount: 2 },
+    });
+    const get = (id) => res.checks.find((c) => c.id === id);
+    assert.equal(get('sidebar_your_videos_hidden').status, 'skip');
+    assert.equal(get('sidebar_your_channel_hidden').status, 'skip');
+    assert.equal(get('sidebar_signin_promo_hidden').status, 'skip');
+    assert.equal(get('sidebar_youtube_panel_without_explore').status, 'pass');
+    assert.equal(res.status, 'pass');
+  });
+
+  function makeSearchSnapshot(search, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({ ...overrides, dom: { ...baseDom, search } });
+  }
+
+  const SEARCH_ZEN_ATTRS = [
+    'data-zm-site=youtube',
+    'data-zm-yt_search_hideshorts=true',
+    'data-zm-yt_search_hidepeoplealsosearchfor=true',
+    'data-zm-yt_search_hideaisummaries=true',
+  ];
+
+  it('passes search_ai_summaries_hidden when AI summaries hide while results stay', () => {
+    const search = {
+      gridShelves: [{ display: 'block', hasShortsLink: true }],
+      reelShelfCount: 0,
+      refinementCards: [{ display: 'block' }],
+      aiSummaryCount: 2,
+      aiSummaryVisible: true,
+    };
+    const baseline = makeSearchSnapshot(search);
+    const active = makeSearchSnapshot(
+      {
+        ...search,
+        gridShelves: search.gridShelves.map((s) => ({ ...s, display: 'none' })),
+        refinementCards: search.refinementCards.map((c) => ({ ...c, display: 'none' })),
+        aiSummaryVisible: false,
+      },
+      { htmlAttributes: SEARCH_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'search',
+      presetId: 'search-zen',
+      settings: YOUTUBE_PRESETS['search-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { searchResultCount: 5 },
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'search_ai_summaries_hidden')?.status,
+      'pass'
+    );
+    assert.equal(res.checks.find((c) => c.id === 'search_shorts_hidden')?.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'search_refinement_hidden')?.status,
+      'pass'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'search_results_preserved')?.status,
+      'pass'
+    );
+  });
+
+  it('fails search_ai_summaries_hidden when an AI summary remains visible', () => {
+    const search = {
+      gridShelves: [],
+      reelShelfCount: 0,
+      refinementCards: [],
+      aiSummaryCount: 1,
+      aiSummaryVisible: true,
+    };
+    const baseline = makeSearchSnapshot(search);
+    const active = makeSearchSnapshot(search, { htmlAttributes: SEARCH_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'search',
+      presetId: 'search-zen',
+      settings: YOUTUBE_PRESETS['search-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { searchResultCount: 5 },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'search_ai_summaries_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('skips search_ai_summaries_hidden when no AI summary is visible in baseline', () => {
+    const search = {
+      gridShelves: [],
+      reelShelfCount: 0,
+      refinementCards: [],
+      aiSummaryCount: 0,
+      aiSummaryVisible: false,
+    };
+    const baseline = makeSearchSnapshot(search);
+    const active = makeSearchSnapshot(search, { htmlAttributes: SEARCH_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'search',
+      presetId: 'search-zen',
+      settings: YOUTUBE_PRESETS['search-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { searchResultCount: 5 },
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'search_ai_summaries_hidden')?.status,
+      'skip'
+    );
+  });
+
+  function makeWatchSnapshot(watch, overrides = {}) {
+    const baseDom = makeSnapshot().dom;
+    return makeSnapshot({ ...overrides, dom: { ...baseDom, watch } });
+  }
+
+  const WATCH_ZEN_ATTRS = [
+    'data-zm-site=youtube',
+    'data-zm-yt_video_hidetitle=true',
+    'data-zm-yt_video_hidesubscriberscount=true',
+    'data-zm-yt_video_hidejoinbutton=true',
+    'data-zm-yt_video_hidesubscribebutton=true',
+    'data-zm-yt_video_hidelikesdislikesbutton=true',
+    'data-zm-yt_video_hidesharebutton=true',
+    'data-zm-yt_video_hideaskbutton=true',
+    'data-zm-yt_video_hidesavebutton=true',
+    'data-zm-yt_video_hidedescription=true',
+    'data-zm-yt_video_hidecomments=true',
+    'data-zm-yt_video_hideadpanel=true',
+    'data-zm-yt_video_hidesuggestedvideostabs=true',
+    'data-zm-yt_video_hidesuggestedvideos=true',
+    'data-zm-yt_video_hideambientmode=true',
+    'data-zm-yt_video_hidemostreplayed=true',
+    'data-zm-yt_video_hideautoplaytoggle=true',
+    'data-zm-yt_video_hidechapters=true',
+    'data-zm-yt_video_hidecommentinput=true',
+    'data-zm-yt_video_hidepaidpromotion=true',
+  ];
+
+  const WATCH_BASELINE = {
+    titleDisplay: 'block',
+    subCountDisplay: 'block',
+    sponsorDisplay: 'block',
+    subBtnDisplay: 'block',
+    likeDislikeDisplay: 'block',
+    descDisplay: 'block',
+    commentsDisplay: 'block',
+    secondaryResultsDisplay: 'block',
+    actionButtons: [
+      {
+        parent: 'top-level-buttons-computed',
+        tag: 'yt-button-view-model',
+        id: null,
+        display: 'block',
+        svg: 'M10 3.158V7.51c-5.428.22',
+      },
+      {
+        parent: 'flexible-item-buttons',
+        tag: 'yt-button-view-model',
+        id: null,
+        display: 'inline-block',
+        svg: 'M19 2H5a2 2 0 00-2 2v16.',
+      },
+      {
+        parent: 'ytd-menu-renderer',
+        tag: 'yt-button-shape',
+        id: 'button-shape',
+        display: 'flex',
+        svg: 'M6 10a2 2 0 100 4 2 2 0 ',
+      },
+    ],
+    engagementPanels: [],
+    secondaryAds: [],
+    secondaryChips: [
+      { tag: 'yt-related-chip-cloud-renderer', display: 'block' },
+      { tag: 'ytd-feed-filter-chip-bar-renderer', display: 'block' },
+    ],
+    playerUi: {
+      cinematicsDisplay: 'none',
+      autoplayDisplay: 'block',
+      chaptersDisplay: 'block',
+      heatMapDisplay: 'block',
+      paidPromoDisplay: 'none',
+      commentInputDisplay: 'block',
+    },
+  };
+
+  function fullyZenWatch(watch) {
+    return {
+      ...watch,
+      titleDisplay: 'none',
+      subCountDisplay: 'none',
+      sponsorDisplay: 'none',
+      subBtnDisplay: 'none',
+      likeDislikeDisplay: 'none',
+      descDisplay: 'none',
+      commentsDisplay: 'none',
+      secondaryResultsDisplay: 'none',
+      // Keep untoggled overflow menu visible to verify watch_action_buttons_hidden ignores untoggled buttons.
+      actionButtons: watch.actionButtons.map((b) =>
+        b.parent === 'ytd-menu-renderer' ? b : { ...b, display: 'none' }
+      ),
+      secondaryChips: watch.secondaryChips.map((c) => ({ ...c, display: 'none' })),
+      playerUi: Object.fromEntries(
+        Object.keys(watch.playerUi).map((k) => [k, 'none'])
+      ),
+    };
+  }
+
+  it('passes all watch-zen checks including metadata, action buttons, suggested tabs, and player UI', () => {
+    const baseline = makeWatchSnapshot(WATCH_BASELINE);
+    const active = makeWatchSnapshot(fullyZenWatch(WATCH_BASELINE), {
+      htmlAttributes: WATCH_ZEN_ATTRS,
+    });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'watch',
+      presetId: 'watch-zen',
+      settings: YOUTUBE_PRESETS['watch-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { playerVisible: true },
+    });
+
+    assert.equal(res.status, 'pass');
+    for (const id of [
+      'watch_comments_hidden',
+      'watch_suggested_hidden',
+      'watch_join_hidden',
+      'watch_player_preserved',
+      'watch_metadata_hidden',
+      'watch_action_buttons_hidden',
+      'watch_suggested_tabs_hidden',
+      'watch_player_ui_hidden',
+    ]) {
+      assert.equal(res.checks.find((c) => c.id === id)?.status, 'pass', `${id} should pass`);
+    }
+  });
+
+  it('fails watch metadata, action buttons, suggested tabs, and player UI when any remain visible', () => {
+    const baseline = makeWatchSnapshot(WATCH_BASELINE);
+    const zen = fullyZenWatch(WATCH_BASELINE);
+    // Leak: title, first action button, first suggested chip, and autoplay toggle stay visible.
+    const active = makeWatchSnapshot(
+      {
+        ...zen,
+        titleDisplay: 'block',
+        actionButtons: zen.actionButtons.map((b, idx) =>
+          idx === 0 ? { ...b, display: 'block' } : b
+        ),
+        secondaryChips: zen.secondaryChips.map((c, idx) =>
+          idx === 0 ? { ...c, display: 'block' } : c
+        ),
+        playerUi: { ...zen.playerUi, autoplayDisplay: 'block' },
+      },
+      { htmlAttributes: WATCH_ZEN_ATTRS }
+    );
+
+    const res = evaluateYouTubeCase({
+      routeId: 'watch',
+      presetId: 'watch-zen',
+      settings: YOUTUBE_PRESETS['watch-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { playerVisible: true },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'watch_metadata_hidden')?.status,
+      'fail'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'watch_action_buttons_hidden')?.status,
+      'fail'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'watch_suggested_tabs_hidden')?.status,
+      'fail'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'watch_player_ui_hidden')?.status,
+      'fail'
+    );
+  });
+
+  it('skips the new watch checks when nothing is visible in baseline', () => {
+    const emptyWatch = {
+      titleDisplay: null,
+      subCountDisplay: null,
+      sponsorDisplay: null,
+      subBtnDisplay: null,
+      likeDislikeDisplay: null,
+      descDisplay: null,
+      commentsDisplay: null,
+      secondaryResultsDisplay: null,
+      actionButtons: [],
+      engagementPanels: [],
+      secondaryAds: [],
+      secondaryChips: [],
+      playerUi: {
+        cinematicsDisplay: 'none',
+        autoplayDisplay: 'none',
+        chaptersDisplay: 'none',
+        heatMapDisplay: 'none',
+        paidPromoDisplay: 'none',
+        commentInputDisplay: 'none',
+      },
+    };
+    const baseline = makeWatchSnapshot(emptyWatch);
+    const active = makeWatchSnapshot(emptyWatch, { htmlAttributes: WATCH_ZEN_ATTRS });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'watch',
+      presetId: 'watch-zen',
+      settings: YOUTUBE_PRESETS['watch-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { playerVisible: true },
+    });
+
+    assert.equal(res.status, 'pass');
+    for (const id of [
+      'watch_metadata_hidden',
+      'watch_action_buttons_hidden',
+      'watch_suggested_tabs_hidden',
+      'watch_player_ui_hidden',
+    ]) {
+      assert.equal(res.checks.find((c) => c.id === id)?.status, 'skip', `${id} should skip`);
+    }
+  });
+
+  it('diffs layout fingerprints across sessions to surface A/B sidebar differences', () => {
+    const classicSnap = makeSnapshot();
+    const unifiedSnap = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        sidebar: {
+          drawerOpened: true,
+          drawerDisplay: 'block',
+          footerDisplay: 'block',
+          sections: [
+            {
+              tag: 'ytd-guide-section-renderer',
+              display: 'block',
+              items: [
+                { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+                { tag: 'collapsible', display: 'block', entryCount: 3, entries: [] },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const diffs = diffSessionSnapshots([
+      { sessionKey: 'chrome:guest', routeId: 'home', presetId: 'baseline', snapshot: classicSnap },
+      { sessionKey: 'firefox:premium', routeId: 'home', presetId: 'baseline', snapshot: unifiedSnap },
+    ]);
+
+    assert.equal(diffs.length, 1);
+    assert.equal(diffs[0].routeId, 'home');
+    assert.equal(diffs[0].presetId, 'baseline');
+    assert.ok(diffs[0].differences.some((d) => d.field === 'sidebarLayout'));
+  });
+});
+
+describe('html matrix report generation', () => {
+  let tmpReportRoot;
+
+  beforeEach(() => {
+    tmpReportRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-report-test-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpReportRoot, { recursive: true, force: true });
+  });
+
+  it('writes index.html, results.json, escapes dynamic content, and updates latest symlink', () => {
+    const runDir = path.join(tmpReportRoot, '2026-12-20T09-30-00Z');
+    fs.mkdirSync(runDir, { recursive: true });
+
+    const out = writeMatrixReport({
+      reportsRoot: tmpReportRoot,
+      runDir,
+      startedAt: '2026-12-20T09:30:00.000Z',
+      sessions: [
+        { browser: 'chrome', profile: 'guest' },
+        { browser: 'firefox', profile: 'free-user' },
+      ],
+      cases: [
+        {
+          sessionKey: 'chrome:guest',
+          browser: 'chrome',
+          profile: 'guest',
+          routeId: 'home',
+          presetId: 'baseline',
+          status: 'pass',
+          screenshotRelPath: 'screenshots/chrome__guest__home__baseline.png',
+          checks: [{ id: 'extension_loaded', status: 'pass', detail: 'OK <script>alert(1)</script>' }],
+          snapshot: { schema: 'zenmode-debug/v1', site: 'youtube', pathname: '/' },
+        },
+        {
+          sessionKey: 'firefox:free-user',
+          browser: 'firefox',
+          profile: 'free-user',
+          routeId: 'home',
+          presetId: 'baseline',
+          status: 'fail',
+          screenshotRelPath: 'screenshots/firefox__free-user__home__baseline.png',
+          checks: [{ id: 'sidebar_other_sections_preserved', status: 'fail', detail: '0 visible' }],
+          snapshot: { schema: 'zenmode-debug/v1', site: 'youtube', pathname: '/' },
+        },
+      ],
+      diffs: [
+        {
+          routeId: 'home',
+          presetId: 'baseline',
+          differences: [
+            { field: 'sidebarLayout', values: { 'chrome:guest': 'classic', 'firefox:free-user': 'unified-collapsible' } },
+          ],
+        },
+      ],
+    });
+
+    assert.ok(fs.existsSync(out.htmlPath));
+    assert.ok(fs.existsSync(out.jsonPath));
+    assert.equal(fs.realpathSync(path.join(tmpReportRoot, 'latest')), fs.realpathSync(runDir));
+
+    const html = fs.readFileSync(out.htmlPath, 'utf8');
+    assert.match(html, /chrome:guest/);
+    assert.match(html, /firefox:free-user/);
+    assert.match(html, /unified-collapsible/);
+    assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+    assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  });
+});
+
+describe('browser driver helpers', () => {
+  it('builds a temporary test extension copy with bridge script without modifying repo manifest', () => {
+    const repoRoot = path.resolve('.');
+    const originalManifest = fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf8');
+    const built = buildTestExtensionDir({ repoRoot, token: 'tok123' });
+
+    try {
+      assert.notEqual(built.extDir, repoRoot);
+      assert.ok(fs.existsSync(path.join(built.extDir, 'zm-test-bridge.js')));
+      const patchedManifest = JSON.parse(
+        fs.readFileSync(path.join(built.extDir, 'manifest.json'), 'utf8')
+      );
+      for (const cs of patchedManifest.content_scripts) {
+        assert.equal(cs.js.at(-1), 'zm-test-bridge.js');
+      }
+      assert.equal(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf8'), originalManifest);
+    } finally {
+      built.cleanup();
+    }
+    assert.equal(fs.existsSync(built.extDir), false);
+  });
+
+  it('resolves explicit override binaries without requiring host-installed browsers', () => {
+    const tmpBinDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-bin-test-'));
+    try {
+      const fakeChrome = path.join(tmpBinDir, 'fake-chrome');
+      const fakeFirefox = path.join(tmpBinDir, 'fake-firefox');
+      fs.writeFileSync(fakeChrome, '');
+      fs.writeFileSync(fakeFirefox, '');
+      assert.equal(
+        resolveBrowserExecutable({ browser: 'chrome', overrideBin: fakeChrome }),
+        fakeChrome
+      );
+      assert.equal(
+        resolveBrowserExecutable({ browser: 'firefox', overrideBin: fakeFirefox }),
+        fakeFirefox
+      );
+    } finally {
+      fs.rmSync(tmpBinDir, { recursive: true, force: true });
+    }
+  });
+
+  it('runs async tasks with bounded concurrency and preserves order', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const results = await runWithConcurrency([1, 2, 3, 4, 5], 2, async (n) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active -= 1;
+      return n * 10;
+    });
+    assert.equal(maxActive, 2);
+    assert.deepEqual(results, [10, 20, 30, 40, 50]);
+  });
+
+  it('auto-detects Wayland and X11 display env vars when omitted by terminal runner', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-gui-env-'));
+    const runtimeDir = path.join(tmpDir, 'runtime');
+    const x11Dir = path.join(tmpDir, 'x11');
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    fs.mkdirSync(x11Dir, { recursive: true });
+    fs.writeFileSync(path.join(runtimeDir, 'wayland-1'), '');
+    fs.writeFileSync(path.join(runtimeDir, 'wayland-1.lock'), '');
+    fs.writeFileSync(path.join(x11Dir, 'X0'), '');
+    fs.writeFileSync(path.join(x11Dir, 'X0_'), '');
+
+    try {
+      const detected = resolveGuiEnv({
+        baseEnv: { PATH: '/usr/bin' },
+        runtimeDir,
+        x11Dir,
+      });
+      assert.equal(detected.XDG_RUNTIME_DIR, runtimeDir);
+      assert.equal(detected.WAYLAND_DISPLAY, 'wayland-1');
+      assert.equal(detected.DISPLAY, ':0');
+      assert.equal(detected.MOZ_ENABLE_WAYLAND, '1');
+
+      const preserved = resolveGuiEnv({
+        baseEnv: { DISPLAY: ':99', WAYLAND_DISPLAY: 'wayland-9', XDG_RUNTIME_DIR: '/custom' },
+        runtimeDir,
+        x11Dir,
+      });
+      assert.equal(preserved.DISPLAY, ':99');
+      assert.equal(preserved.WAYLAND_DISPLAY, 'wayland-9');
+      assert.equal(preserved.XDG_RUNTIME_DIR, '/custom');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('waitForYouTubeHydration openGuide race handling', () => {
+  function createGuideSim(opts = {}) {
+    const {
+      drawerExists = true,
+      drawerOpened = false,
+      sections = 0,
+      openOnGuideClick = false,
+      autoOpenAfterMs = null,
+    } = opts;
+    const state = { drawerOpened, sections };
+    const sim = {
+      clicks: 0,
+      state,
+      openOnGuideClick,
+      document() {
+        const drawer = drawerExists
+          ? { hasAttribute: (name) => name === 'opened' && state.drawerOpened }
+          : null;
+        return {
+          documentElement: {
+            getAttribute: (name) => (name === 'data-zm-site' ? 'youtube' : null),
+          },
+          querySelector: (sel) => {
+            if (sel === 'tp-yt-app-drawer#guide') return drawer;
+            if (sel.includes('#guide-button')) return { click() {} };
+            if (sel === 'ytd-browse[page-subtype="home"]:not([hidden])') return {};
+            if (sel === 'ytd-guide-renderer #sections > *') {
+              return state.sections > 0 ? {} : null;
+            }
+            return null;
+          },
+          querySelectorAll: (sel) => {
+            if (sel === 'ytd-guide-renderer #sections > *') {
+              return Array.from({ length: state.sections }, () => ({}));
+            }
+            return [];
+          },
+        };
+      },
+    };
+    if (autoOpenAfterMs !== null) {
+      const timer = setTimeout(() => {
+        state.drawerOpened = true;
+        state.sections = Math.max(state.sections, 5);
+      }, autoOpenAfterMs);
+      timer.unref?.();
+      sim.stop = () => clearTimeout(timer);
+    }
+    return sim;
+  }
+
+  function createMockPage(sim) {
+    return {
+      async waitForFunction(fn, opts = {}, ...args) {
+        const deadline = Date.now() + (opts.timeout ?? 1000);
+        for (;;) {
+          globalThis.document = sim.document();
+          let ok = false;
+          try {
+            ok = Boolean(fn(...args));
+          } catch {
+            ok = false;
+          }
+          if (ok) return;
+          if (Date.now() >= deadline) throw new Error('waitForFunction timed out');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      },
+      async waitForSelector() {},
+      async evaluate(fn, ...args) {
+        if (String(fn).includes('requestAnimationFrame')) return undefined;
+        globalThis.document = sim.document();
+        return fn(...args);
+      },
+      async $(sel) {
+        if (sel.includes('guide-button')) {
+          return {
+            click: async () => {
+              sim.clicks += 1;
+              if (sim.openOnGuideClick) {
+                sim.state.drawerOpened = true;
+                sim.state.sections = Math.max(sim.state.sections, 5);
+              }
+            },
+          };
+        }
+        return null;
+      },
+    };
+  }
+
+  const homeRoute = {
+    id: 'home',
+    url: 'https://www.youtube.com/',
+    readySelector: 'ytd-app',
+    openGuide: true,
+  };
+  const fastOpts = { guideWaitMs: 60, guideRetryWaitMs: 60 };
+
+  afterEach(() => {
+    delete globalThis.document;
+  });
+
+  it('does not click the guide button when the persistent drawer is already opened', async () => {
+    const sim = createGuideSim({ drawerOpened: true, sections: 3 });
+    const page = createMockPage(sim);
+    await waitForYouTubeHydration(page, homeRoute, fastOpts);
+    assert.equal(sim.clicks, 0);
+  });
+
+  it('waits for sections to populate and skips the click when YouTube auto-opens the drawer late', async () => {
+    const sim = createGuideSim({
+      drawerOpened: false,
+      sections: 0,
+      autoOpenAfterMs: 30,
+    });
+    const page = createMockPage(sim);
+    try {
+      await waitForYouTubeHydration(page, homeRoute, fastOpts);
+    } finally {
+      sim.stop?.();
+    }
+    assert.equal(sim.clicks, 0);
+    assert.equal(sim.state.drawerOpened, true);
+  });
+
+  it('clicks once when the drawer exists closed and opens after the click', async () => {
+    const sim = createGuideSim({
+      drawerOpened: false,
+      sections: 0,
+      openOnGuideClick: true,
+    });
+    const page = createMockPage(sim);
+    await waitForYouTubeHydration(page, homeRoute, fastOpts);
+    assert.equal(sim.clicks, 1);
+    assert.equal(sim.state.drawerOpened, true);
+  });
+
+  it('caps retries at two extra clicks when the drawer never opens', async () => {
+    const sim = createGuideSim({
+      drawerOpened: false,
+      sections: 0,
+      openOnGuideClick: false,
+    });
+    const page = createMockPage(sim);
+    await waitForYouTubeHydration(page, homeRoute, fastOpts);
+    assert.equal(sim.clicks, 3);
+  });
+
+  it('breaks immediately when no guide drawer element exists', async () => {
+    const sim = createGuideSim({ drawerExists: false, sections: 0 });
+    const page = createMockPage(sim);
+    await waitForYouTubeHydration(page, homeRoute, fastOpts);
+    assert.equal(sim.clicks, 0);
+  });
+});
+
+describe('live-matrix CLI argument parsing', () => {
+  it('parses run options including comma-separated lists and boolean flags', () => {
+    const parsed = parseCliArgs([
+      'run',
+      '--browser',
+      'chrome,firefox',
+      '--profile',
+      'guest,acc1',
+      '--route',
+      'home,watch',
+      '--concurrency',
+      '6',
+      '--headed',
+      '--no-screenshots',
+    ]);
+    assert.equal(parsed.command, 'run');
+    assert.deepEqual(parsed.browsers, ['chrome', 'firefox']);
+    assert.deepEqual(parsed.profiles, ['guest', 'acc1']);
+    assert.deepEqual(parsed.routes, ['home', 'watch']);
+    assert.equal(parsed.concurrency, 6);
+    assert.equal(parsed.headed, true);
+    assert.equal(parsed.screenshots, false);
+  });
+
+  it('parses login command arguments and normalizes chromium alias', () => {
+    const parsed = parseCliArgs([
+      'login',
+      '--browser',
+      'chromium',
+      '--profile',
+      'premium',
+      '--chromium-bin',
+      '/usr/bin/chromium',
+    ]);
+    assert.equal(parsed.command, 'login');
+    assert.deepEqual(parsed.browsers, ['chrome']);
+    assert.deepEqual(parsed.profiles, ['premium']);
+    assert.equal(parsed.chromeBin, '/usr/bin/chromium');
+  });
+});
+
+
+
+
+
