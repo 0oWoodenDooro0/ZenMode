@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  getProfilesRoot,
+  listProfiles,
+  normalizeBrowser,
+} from './lib/profiles.mjs';
+import { buildRunPlan, YOUTUBE_PRESETS, YOUTUBE_ROUTES } from './lib/youtube-matrix.mjs';
+import { diffSessionSnapshots } from './lib/youtube-assertions.mjs';
+import {
+  launchLoginBrowser,
+  resolveBrowserExecutable,
+  runSessionRoutes,
+  runWithConcurrency,
+} from './lib/browser-driver.mjs';
+import { writeMatrixReport } from './lib/report-html.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+function splitCsv(raw) {
+  return String(raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function parseCliArgs(argv) {
+  const args = [...argv];
+  const command = args[0] && !args[0].startsWith('-') ? args.shift() : 'help';
+
+  const parsed = {
+    command,
+    browsers: null,
+    profiles: null,
+    routes: null,
+    presets: null,
+    concurrency: 4,
+    headed: false,
+    screenshots: true,
+    profilesDir: null,
+    chromeBin: null,
+    firefoxBin: null,
+    url: 'https://www.youtube.com/',
+    watchUrl: null,
+    reportsDir: path.join(REPO_ROOT, 'reports'),
+  };
+
+  for (let i = 0; i < args.length; i += 1) {
+    const flag = args[i];
+    const next = () => {
+      if (i + 1 >= args.length) {
+        throw new Error(`Missing value for ${flag}`);
+      }
+      i += 1;
+      return args[i];
+    };
+
+    switch (flag) {
+      case '--browser':
+      case '--browsers':
+        parsed.browsers = Array.from(new Set(splitCsv(next()).map(normalizeBrowser)));
+        break;
+      case '--profile':
+      case '--profiles':
+        parsed.profiles = splitCsv(next());
+        break;
+      case '--route':
+      case '--routes':
+        parsed.routes = splitCsv(next());
+        break;
+      case '--preset':
+      case '--presets':
+        parsed.presets = splitCsv(next());
+        break;
+      case '--concurrency':
+        parsed.concurrency = Math.max(1, Number.parseInt(next(), 10) || 1);
+        break;
+      case '--headed':
+        parsed.headed = true;
+        break;
+      case '--headless':
+        parsed.headed = false;
+        break;
+      case '--no-screenshots':
+        parsed.screenshots = false;
+        break;
+      case '--profiles-dir':
+        parsed.profilesDir = path.resolve(next());
+        break;
+      case '--chrome-bin':
+      case '--chromium-bin':
+        parsed.chromeBin = path.resolve(next());
+        break;
+      case '--firefox-bin':
+        parsed.firefoxBin = path.resolve(next());
+        break;
+      case '--url':
+        parsed.url = next();
+        break;
+      case '--watch-url':
+        parsed.watchUrl = next();
+        break;
+      case '--reports-dir':
+        parsed.reportsDir = path.resolve(next());
+        break;
+      case '-h':
+      case '--help':
+        parsed.command = 'help';
+        break;
+      default:
+        throw new Error(`Unknown argument: ${flag}`);
+    }
+  }
+
+  return parsed;
+}
+
+function printHelp() {
+  console.log(`ZenMode Multi-Session YouTube Browser Matrix
+
+Usage:
+  node scripts/live-matrix.mjs profiles [--profiles-dir <dir>]
+  node scripts/live-matrix.mjs login --browser <chromium|firefox> --profile <name> [--url <url>]
+  node scripts/live-matrix.mjs run [options]
+
+Run options:
+  --browser <list>       Comma-separated: chromium,firefox (chrome alias supported; default: chrome,firefox)
+  --profile <list>       Comma-separated profile names (default: all saved profiles + guest)
+  --route <list>         ${YOUTUBE_ROUTES.map((r) => r.id).join(',')}
+  --preset <list>        ${Object.keys(YOUTUBE_PRESETS).join(',')}
+  --watch-url <url>      Override the default watch route URL
+  --concurrency <n>      Max parallel browser sessions (default: 4)
+  --headed               Show browser windows during test run (default: headless)
+  --no-screenshots       Disable screenshot capture for faster runs
+  --profiles-dir <dir>   Override profile storage root (default: ~/.cache/zenmode-test-profiles)
+  --chromium-bin <path>  Override Chromium / Chrome for Testing executable (alias: --chrome-bin)
+  --firefox-bin <path>   Override Firefox Developer Edition executable
+  --reports-dir <dir>    Override report output root (default: ./reports)
+`);
+}
+
+async function cmdProfiles(opts) {
+  const root = getProfilesRoot(opts.profilesDir);
+  console.log(`Profiles root: ${root}`);
+  for (const browser of ['chrome', 'firefox']) {
+    let binText = '(not found)';
+    try {
+      binText = resolveBrowserExecutable({
+        browser,
+        overrideBin: browser === 'chrome' ? opts.chromeBin : opts.firefoxBin,
+      });
+    } catch (err) {
+      binText = `(unavailable: ${err.message})`;
+    }
+    const profiles = listProfiles({ rootDir: opts.profilesDir, browser });
+    console.log(`\n[${browser}]`);
+    console.log(`  binary:   ${binText}`);
+    console.log(`  profiles: ${profiles.join(', ')}`);
+  }
+}
+
+async function cmdLogin(opts) {
+  const browser = opts.browsers?.[0];
+  const profile = opts.profiles?.[0];
+  if (!browser || !profile) {
+    throw new Error(
+      'login requires both --browser <chromium|firefox> and --profile <name>.\n' +
+        'Example: node scripts/live-matrix.mjs login --browser chromium --profile free-user'
+    );
+  }
+  const normalizedBrowser = normalizeBrowser(browser);
+  console.log(`Launching clean ${normalizedBrowser} window for profile "${profile}"...`);
+  console.log('Sign in to YouTube manually, then close the browser window to save the session.');
+  const res = await launchLoginBrowser({
+    browser: normalizedBrowser,
+    profile,
+    rootDir: opts.profilesDir,
+    startUrl: opts.url,
+    overrideBin: normalizedBrowser === 'chrome' ? opts.chromeBin : opts.firefoxBin,
+  });
+  if (res.exitCode !== 0) {
+    throw new Error(
+      `${normalizedBrowser} exited with code ${res.exitCode}. ` +
+        `If running from a detached terminal, verify WAYLAND_DISPLAY / DISPLAY is available.`
+    );
+  }
+  console.log(`Saved profile at ${res.profileDir}.`);
+}
+
+async function cmdRun(opts) {
+  const browsers = opts.browsers && opts.browsers.length > 0 ? opts.browsers : ['chrome', 'firefox'];
+  for (const b of browsers) normalizeBrowser(b);
+
+  const profilesByBrowser = {};
+  for (const b of browsers) {
+    profilesByBrowser[b] =
+      opts.profiles && opts.profiles.length > 0
+        ? opts.profiles
+        : listProfiles({ rootDir: opts.profilesDir, browser: b });
+  }
+
+  const plan = buildRunPlan({
+    browsers,
+    profilesByBrowser,
+    routeFilter: opts.routes,
+    presetFilter: opts.presets,
+    watchUrl: opts.watchUrl,
+  });
+
+  if (plan.sessions.length === 0) {
+    throw new Error('No browser/profile sessions selected.');
+  }
+  if (plan.routes.length === 0) {
+    throw new Error('No routes matched the given route/preset filters.');
+  }
+
+  const startedAt = new Date().toISOString();
+  const stamp = startedAt.replace(/[:.]/g, '-');
+  const runDir = path.join(opts.reportsDir, stamp);
+  const screenshotsDir = opts.screenshots ? path.join(runDir, 'screenshots') : null;
+  fs.mkdirSync(runDir, { recursive: true });
+
+  console.log(
+    `Running ${plan.sessions.length} session(s) in parallel (concurrency=${opts.concurrency}): ` +
+      plan.sessions.map((s) => `${s.browser}:${s.profile}`).join(', ')
+  );
+  console.log(
+    `Routes: ${plan.routes.map((r) => `${r.id}[${r.presets.map((p) => p.id).join(',')}]`).join(' | ')}`
+  );
+
+  const sessionOutputs = await runWithConcurrency(
+    plan.sessions,
+    opts.concurrency,
+    async (session) => {
+      const overrideBin = session.browser === 'chrome' ? opts.chromeBin : opts.firefoxBin;
+      try {
+        return await runSessionRoutes({
+          repoRoot: REPO_ROOT,
+          browser: session.browser,
+          profile: session.profile,
+          routes: plan.routes,
+          rootDir: opts.profilesDir,
+          screenshotsDir,
+          headless: !opts.headed,
+          overrideBin,
+          onProgress: ({ sessionKey, routeId, presetId }) => {
+            console.log(`  [${sessionKey}] ${routeId} -> ${presetId}`);
+          },
+        });
+      } catch (err) {
+        return plan.routes.flatMap((route) =>
+          route.presets.map((preset) => ({
+            sessionKey: `${session.browser}:${session.profile}`,
+            browser: session.browser,
+            profile: session.profile,
+            routeId: route.id,
+            presetId: preset.id,
+            status: 'fail',
+            error: `Session startup failed: ${String(err?.stack || err)}`,
+            checks: [],
+            snapshot: null,
+            screenshotRelPath: null,
+          }))
+        );
+      }
+    }
+  );
+
+  const cases = sessionOutputs.flat();
+  const diffs = diffSessionSnapshots(cases);
+  const report = writeMatrixReport({
+    reportsRoot: opts.reportsDir,
+    runDir,
+    startedAt,
+    sessions: plan.sessions,
+    cases,
+    diffs,
+  });
+
+  console.log('');
+  console.log(`Summary: ${report.passCount}/${cases.length} passed, ${report.failCount} failed`);
+  console.log(`Cross-session layout diffs: ${diffs.length}`);
+  console.log(`HTML Report: ${report.htmlPath}`);
+  console.log(`JSON Data:   ${report.jsonPath}`);
+
+  if (report.failCount > 0) {
+    process.exitCode = 1;
+  }
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  if (opts.command === 'help') {
+    printHelp();
+    return;
+  }
+  if (opts.command === 'profiles') {
+    await cmdProfiles(opts);
+    return;
+  }
+  if (opts.command === 'login') {
+    await cmdLogin(opts);
+    return;
+  }
+  if (opts.command === 'run') {
+    await cmdRun(opts);
+    return;
+  }
+  throw new Error(`Unknown command "${opts.command}". Run with --help for usage.`);
+}
+
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  main().catch((err) => {
+    console.error(err?.message || err);
+    process.exit(1);
+  });
+}

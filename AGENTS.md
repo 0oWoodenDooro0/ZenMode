@@ -9,12 +9,27 @@ Manifest V3 browser extension providing customizable UI toggles for YouTube, Twi
 - `popup/{popup.html,popup.css,popup.js}` — Extension popup UI defining `siteConfig` (option IDs must match `sites/<site>/styles.css` 1-to-1) and a `Copy Debug` button exporting a privacy-redacted DOM snapshot (`zenmode-debug/v1`).
 - `sites/youtube/{main.js,styles.css}` — YouTube CSS rules, `GridFixer` (`is-in-first-column` alignment for rich grids), and `DebugSnapshot` collector.
 - `tests/youtube-zen.test.mjs` — Zero-dependency Chromium CDP regression suite (`node:test`).
+- `scripts/live-matrix.mjs` + `scripts/lib/*` — Multi-session Chromium (`/usr/bin/chromium` preferred, Chrome for Testing fallback) + Firefox (WebDriver BiDi) live YouTube test matrix with Copy-on-Run profiles, deterministic assertions, cross-session A/B snapshot diff, and HTML report generator.
+- `tests/live-matrix.test.mjs` — Unit tests for profile management, matrix planning, assertions/diffing, driver helpers, and HTML report generation.
 
 ## Commands
 
 - Run YouTube browser regression tests (uses local Chrome/Chromium via CDP):
   ```bash
   node --test tests/youtube-zen.test.mjs
+  ```
+- Run live-matrix unit tests:
+  ```bash
+  node --test tests/live-matrix.test.mjs
+  ```
+- Create/sign in a persistent test profile (clean non-automated browser window):
+  ```bash
+  node scripts/live-matrix.mjs login --browser chromium --profile free-user
+  node scripts/live-matrix.mjs login --browser firefox --profile free-user
+  ```
+- Run the parallel multi-session Chromium + Firefox YouTube matrix:
+  ```bash
+  node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 4
   ```
 
 ## Guardrails

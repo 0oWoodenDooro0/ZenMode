@@ -2,6 +2,9 @@
 .gemini/
 gha-creds-*.json
 .todos/
+node_modules/
+reports/
+.test-profiles/
 
 # Sidecar worktree state files
 .sidecar/
