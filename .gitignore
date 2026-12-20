@@ -3,6 +3,7 @@
 gha-creds-*.json
 .todos/
 node_modules/
+dist/
 reports/
 .test-profiles/
 
