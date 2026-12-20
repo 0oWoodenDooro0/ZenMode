@@ -1622,6 +1622,68 @@ describe('YouTube ZenMode browser behavior', () => {
     });
   });
 
+  it('all Home, Subscriptions, and Search CSS selectors are scoped to their own page containers', async () => {
+    const splitTopLevelSelectors = (selectorText) => {
+      const parts = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < selectorText.length; i += 1) {
+        const ch = selectorText[i];
+        if (ch === '(' || ch === '[') depth += 1;
+        else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+        else if (ch === ',' && depth === 0) {
+          parts.push(selectorText.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      parts.push(selectorText.slice(start).trim());
+      return parts.filter(Boolean);
+    };
+
+    const PAGE_SCOPE_RULES = [
+      { attrRe: /data-zm-yt_home_/i, requiredScope: 'ytd-browse[page-subtype="home"]' },
+      { attrRe: /data-zm-yt_subscriptions_/i, requiredScope: 'ytd-browse[page-subtype="subscriptions"]' },
+      { attrRe: /data-zm-yt_search_/i, requiredScope: 'ytd-search' },
+    ];
+
+    const findUnscopedSelectors = (selectorTexts) => {
+      const violations = [];
+      for (const raw of selectorTexts) {
+        for (const sel of splitTopLevelSelectors(raw)) {
+          for (const rule of PAGE_SCOPE_RULES) {
+            if (rule.attrRe.test(sel) && !sel.includes(rule.requiredScope)) {
+              violations.push({ selector: sel, missingScope: rule.requiredScope });
+            }
+          }
+        }
+      }
+      return violations;
+    };
+
+    // Sanity check: confirm validator catches an unscoped Home selector (non-tautological guard).
+    assert.equal(
+      findUnscopedSelectors(['html[data-zm-yt_home_hideWatchedProgress] yt-thumbnail-overlay-progress-bar-view-model']).length,
+      1
+    );
+
+    await withFixturePage('<div></div>', async ({ evalPage }) => {
+      const selectorTexts = await evalPage(`(() => {
+        const sheet = document.styleSheets[0];
+        const flatten = (rules) => Array.from(rules).flatMap((r) =>
+          r.cssRules && r.cssRules.length > 0 ? flatten(r.cssRules) : (r.selectorText ? [r.selectorText] : [])
+        );
+        return flatten(sheet.cssRules);
+      })()`);
+
+      assert.ok(selectorTexts.length >= 80, `expected >= 80 parsed CSS rules, got ${selectorTexts.length}`);
+      assert.deepEqual(
+        findUnscopedSelectors(selectorTexts),
+        [],
+        'Found page-specific YouTube CSS selectors missing their required page scope'
+      );
+    });
+  });
+
   it('classic signed-in and signed-out sidebars keep Home Panel and You Panel properly separated', async () => {
     await withFixturePage(
       `<ytd-guide-renderer>
