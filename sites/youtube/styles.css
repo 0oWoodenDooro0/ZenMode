@@ -361,7 +361,7 @@ html[data-zm-yt_video_hideShareButton] #top-level-buttons-computed yt-button-vie
 html[data-zm-yt_video_hideShareButton] #flexible-item-buttons yt-button-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], button[aria-label*="Share"], button[aria-label*="分享"]),
 html[data-zm-yt_video_hideShareButton] ytd-menu-service-item-renderer:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label*="Share"], [aria-label*="分享"]),
 html[data-zm-yt_video_hideShareButton] #top-level-buttons-computed ytd-button-renderer:has(path[d^="M10 3.158"], path[d^="M15 5.63"]),
-html[data-zm-yt_video_hideShareButton] yt-list-item-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label*="Share"], button[aria-label*="分享"]) {
+html[data-zm-yt_video_hideShareButton] yt-list-item-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label*="Share"], [aria-label*="分享"]) {
   display: none !important;
 }
 
@@ -378,7 +378,7 @@ html[data-zm-yt_video_hideAskButton] yt-list-item-view-model:has(path[d^="M480-8
 html[data-zm-yt_video_hideSaveButton] #flexible-item-buttons yt-button-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], button[aria-label*="Save" i], button[aria-label*="儲存"]),
 html[data-zm-yt_video_hideSaveButton] #top-level-buttons-computed yt-button-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], button[aria-label*="Save" i], button[aria-label*="儲存"]),
 html[data-zm-yt_video_hideSaveButton] ytd-menu-service-item-renderer:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label*="Save" i], [aria-label*="儲存"]),
-html[data-zm-yt_video_hideSaveButton] yt-list-item-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label*="Save" i], button[aria-label*="儲存"]) {
+html[data-zm-yt_video_hideSaveButton] yt-list-item-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label*="Save" i], [aria-label*="儲存"]) {
   display: none !important;
 }
 
@@ -386,7 +386,7 @@ html[data-zm-yt_video_hideSaveButton] yt-list-item-view-model:has(path[d^="M19 2
 html[data-zm-yt_video_hideThanksButton] #flexible-item-buttons yt-button-view-model:has(path[d^="M16.25 2A6.7"], button[aria-label*="Thanks" i], button[aria-label*="超級感謝"]),
 html[data-zm-yt_video_hideThanksButton] #top-level-buttons-computed yt-button-view-model:has(path[d^="M16.25 2A6.7"], button[aria-label*="Thanks" i], button[aria-label*="超級感謝"]),
 html[data-zm-yt_video_hideThanksButton] ytd-menu-service-item-renderer:has(path[d^="M16.25 2A6.7"], [aria-label*="Thanks" i], [aria-label*="超級感謝"]),
-html[data-zm-yt_video_hideThanksButton] yt-list-item-view-model:has(path[d^="M16.25 2A6.7"], [aria-label*="Thanks" i], button[aria-label*="超級感謝"]) {
+html[data-zm-yt_video_hideThanksButton] yt-list-item-view-model:has(path[d^="M16.25 2A6.7"], [aria-label*="Thanks" i], [aria-label*="超級感謝"]) {
   display: none !important;
 }
 
@@ -395,7 +395,7 @@ html[data-zm-yt_video_hideDownloadButton] ytd-download-button-renderer,
 html[data-zm-yt_video_hideDownloadButton] #flexible-item-buttons yt-button-view-model:has(path[d^="M12 2a1 1"], button[aria-label*="Download" i], button[aria-label*="下載"]),
 html[data-zm-yt_video_hideDownloadButton] #top-level-buttons-computed yt-button-view-model:has(path[d^="M12 2a1 1"], button[aria-label*="Download" i], button[aria-label*="下載"]),
 html[data-zm-yt_video_hideDownloadButton] ytd-menu-service-item-download-renderer,
-html[data-zm-yt_video_hideDownloadButton] yt-list-item-view-model:has(path[d^="M12 2a1 1"], [aria-label*="Download" i], button[aria-label*="下載"]) {
+html[data-zm-yt_video_hideDownloadButton] yt-list-item-view-model:has(path[d^="M12 2a1 1"], [aria-label*="Download" i], [aria-label*="下載"]) {
   display: none !important;
 }
 
@@ -403,13 +403,13 @@ html[data-zm-yt_video_hideDownloadButton] yt-list-item-view-model:has(path[d^="M
 html[data-zm-yt_video_hideClipButton] #flexible-item-buttons yt-button-view-model:has(path[d^="M6 2.002a4 4"], button[aria-label*="Clip" i], button[aria-label*="剪輯"]),
 html[data-zm-yt_video_hideClipButton] #top-level-buttons-computed yt-button-view-model:has(path[d^="M6 2.002a4 4"], button[aria-label*="Clip" i], button[aria-label*="剪輯"]),
 html[data-zm-yt_video_hideClipButton] ytd-menu-service-item-renderer:has(path[d^="M6 2.002a4 4"], [aria-label*="Clip" i], [aria-label*="剪輯"]),
-html[data-zm-yt_video_hideClipButton] yt-list-item-view-model:has(path[d^="M6 2.002a4 4"], [aria-label*="Clip" i], button[aria-label*="剪輯"]) {
+html[data-zm-yt_video_hideClipButton] yt-list-item-view-model:has(path[d^="M6 2.002a4 4"], [aria-label*="Clip" i], [aria-label*="剪輯"]) {
   display: none !important;
 }
 
 /* Hide Report Button */
 html[data-zm-yt_video_hideReportButton] ytd-menu-service-item-renderer:has(path[d^="m4 2.999"], [aria-label*="Report" i], [aria-label*="檢舉"]),
-html[data-zm-yt_video_hideReportButton] yt-list-item-view-model:has(path[d^="m4 2.999"], [aria-label*="Report" i], button[aria-label*="檢舉"]) {
+html[data-zm-yt_video_hideReportButton] yt-list-item-view-model:has(path[d^="m4 2.999"], [aria-label*="Report" i], [aria-label*="檢舉"]) {
   display: none !important;
 }
 
@@ -531,14 +531,14 @@ html[data-zm-yt_subscriptions_hideShorts] ytd-browse[page-subtype="subscriptions
    ============================================================ */
 
 /* Home: Hide Watch Progress */
-html[data-zm-yt_home_hideWatchedProgress] yt-thumbnail-overlay-progress-bar-view-model,
-html[data-zm-yt_home_hideWatchedProgress] ytd-thumbnail-overlay-resume-playback-renderer {
+html[data-zm-yt_home_hideWatchedProgress] ytd-browse[page-subtype="home"] yt-thumbnail-overlay-progress-bar-view-model,
+html[data-zm-yt_home_hideWatchedProgress] ytd-browse[page-subtype="home"] ytd-thumbnail-overlay-resume-playback-renderer {
   display: none !important;
 }
 
 /* Home: Hide Feed Shelves (non-Shorts shelf sections only; no nested :has()) */
-html[data-zm-yt_home_hideFeedShelves] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer:not([is-shorts])):not(:has(a[href*="/shorts"])):not(:has(ytd-ad-slot-renderer)),
-html[data-zm-yt_home_hideFeedShelves] ytd-rich-section-renderer:has(grid-shelf-view-model):not(:has(a[href*="/shorts"])):not(:has(ytd-ad-slot-renderer)) {
+html[data-zm-yt_home_hideFeedShelves] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer:not([is-shorts])):not(:has(a[href*="/shorts"])):not(:has(ytd-ad-slot-renderer)),
+html[data-zm-yt_home_hideFeedShelves] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(grid-shelf-view-model):not(:has(a[href*="/shorts"])):not(:has(ytd-ad-slot-renderer)) {
   display: none !important;
 }
 

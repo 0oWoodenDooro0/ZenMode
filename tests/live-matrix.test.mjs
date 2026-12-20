@@ -1701,6 +1701,66 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     assert.equal(res.status, 'fail');
   });
 
+  it('evaluates sidebar_your_channel_hidden accurately on unified A/B Section 0 collapsibles', () => {
+    const makeUnified = ({ youHandleDisp = 'block', subsHandleDisp = 'block' } = {}) => ({
+      drawerOpened: true,
+      drawerDisplay: 'block',
+      footerDisplay: 'block',
+      miniEntries: [],
+      sections: [
+        {
+          tag: 'ytd-guide-section-renderer',
+          display: 'block',
+          items: [
+            { tag: 'ytd-guide-entry-renderer', display: 'block', href: '/' },
+            {
+              tag: 'collapsible',
+              display: 'block',
+              entryCount: 2,
+              entries: [
+                { inHeader: true, display: 'block', href: '/feed/you' },
+                { inHeader: false, display: youHandleDisp, href: '/@<handle>' },
+              ],
+            },
+            {
+              tag: 'collapsible',
+              display: 'block',
+              entryCount: 2,
+              entries: [
+                { inHeader: true, display: 'block', href: '/feed/subscriptions' },
+                { inHeader: false, display: subsHandleDisp, href: '/@<handle>' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const baseline = makeSidebarSnapshot(makeUnified());
+    const passActive = makeSidebarSnapshot(makeUnified({ youHandleDisp: 'none', subsHandleDisp: 'block' }));
+    const passRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: passActive,
+    });
+    const passCheck = passRes.checks.find((c) => c.id === 'sidebar_your_channel_hidden');
+    assert.equal(passCheck.status, 'pass');
+    assert.match(passCheck.detail, /You-section handles: 1 -> 0/);
+    assert.match(passCheck.detail, /Subscriptions handles preserved: 1\/1/);
+
+    const leakActive = makeSidebarSnapshot(makeUnified({ youHandleDisp: 'block', subsHandleDisp: 'block' }));
+    const leakRes = evaluateYouTubeCase({
+      routeId: 'home',
+      presetId: 'sidebar-you-subs',
+      settings: {},
+      baselineSnapshot: baseline,
+      activeSnapshot: leakActive,
+    });
+    assert.equal(leakRes.checks.find((c) => c.id === 'sidebar_your_channel_hidden').status, 'fail');
+  });
+
   it('skips sidebar-you-subs checks when the baseline lacks You/promo entries', () => {
     const plainSidebar = {
       drawerOpened: true,

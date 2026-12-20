@@ -997,6 +997,22 @@ describe('YouTube ZenMode browser behavior', () => {
             </div>
           </ytd-rich-grid-renderer>
         </div>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer>
+          <yt-thumbnail-overlay-progress-bar-view-model id="channel-progress-vm"></yt-thumbnail-overlay-progress-bar-view-model>
+        </ytd-rich-item-renderer>
+        <ytd-rich-section-renderer id="channel-shelf-section">
+          <ytd-rich-shelf-renderer><a href="/watch?v=ch1">Channel shelf</a></ytd-rich-shelf-renderer>
+        </ytd-rich-section-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer>
+          <ytd-thumbnail-overlay-resume-playback-renderer id="subs-progress-renderer"></ytd-thumbnail-overlay-resume-playback-renderer>
+        </ytd-rich-item-renderer>
+        <ytd-rich-section-renderer id="subs-most-relevant-section">
+          <ytd-rich-shelf-renderer><a href="/watch?v=sub1">Most relevant</a></ytd-rich-shelf-renderer>
+        </ytd-rich-section-renderer>
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
@@ -1020,18 +1036,35 @@ describe('YouTube ZenMode browser behavior', () => {
               progressVm: vis('#progress-vm'),
               progressRenderer: vis('#progress-renderer'),
               regularItemVisible: vis('#regular-thumb'),
+              channelProgressPreserved: vis('#channel-progress-vm'),
+              subsProgressPreserved: vis('#subs-progress-renderer'),
             })),
             feedShelves: toggle('data-zm-yt_home_hideFeedShelves', () => ({
               shelfSection: vis('#shelf-section'),
               gridShelfSection: vis('#gridshelf-section'),
               shortsSection: vis('#shorts-section'),
               adSection: vis('#ad-section'),
+              channelShelfPreserved: vis('#channel-shelf-section'),
+              subsShelfPreserved: vis('#subs-most-relevant-section'),
             })),
           };
         })()`);
 
-        assert.deepEqual(res.watchedProgress, { progressVm: false, progressRenderer: false, regularItemVisible: true });
-        assert.deepEqual(res.feedShelves, { shelfSection: false, gridShelfSection: false, shortsSection: true, adSection: true });
+        assert.deepEqual(res.watchedProgress, {
+          progressVm: false,
+          progressRenderer: false,
+          regularItemVisible: true,
+          channelProgressPreserved: true,
+          subsProgressPreserved: true,
+        });
+        assert.deepEqual(res.feedShelves, {
+          shelfSection: false,
+          gridShelfSection: false,
+          shortsSection: true,
+          adSection: true,
+          channelShelfPreserved: true,
+          subsShelfPreserved: true,
+        });
       }
     );
   });
@@ -1863,6 +1896,76 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.ok(Array.isArray(dom.subscriptions.sections), 'subscriptions.sections must be an array');
         assert.equal(dom.subscriptions.sections.length, 1);
         assert.equal(dom.subscriptions.sections[0].hasRichShelf, true);
+      }
+    );
+  });
+
+  it('yt-list-item-view-model hides Chinese non-button aria-labels, SYSTEM_CHANNELS preserves public Explore IDs, and subscriptions.hasRichShelf excludes grid-shelf-view-model', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <yt-list-item-view-model id="li-share-zh"><div aria-label="分享">分享</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-save-zh"><div aria-label="儲存">儲存</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-thanks-zh"><div aria-label="超級感謝">超級感謝</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-dl-zh"><div aria-label="下載">下載</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-clip-zh"><div aria-label="剪輯">剪輯</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-report-zh"><div aria-label="檢舉">檢舉</div></yt-list-item-view-model>
+        <ytd-guide-renderer>
+          <div id="sections">
+            <ytd-guide-section-renderer>
+              <div id="items">
+                <ytd-guide-entry-renderer><a href="/channel/UCEgdi0XIXXZ-qJOFPf4JSKw">Sports</a></ytd-guide-entry-renderer>
+                <ytd-guide-entry-renderer><a href="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw">News</a></ytd-guide-entry-renderer>
+                <ytd-guide-entry-renderer><a href="/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ">Fashion</a></ytd-guide-entry-renderer>
+                <ytd-guide-entry-renderer><a href="/channel/UCkYQyvc_i9hXEo4xic9Hh2g">Shopping</a></ytd-guide-entry-renderer>
+                <ytd-guide-entry-renderer><a href="/channel/UCPrivateSecretChannel88">Private</a></ytd-guide-entry-renderer>
+              </div>
+            </ytd-guide-section-renderer>
+          </div>
+        </ytd-guide-renderer>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-section-renderer id="sub-rich"><ytd-rich-shelf-renderer></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+          <ytd-rich-section-renderer id="sub-grid"><grid-shelf-view-model></grid-shelf-view-model></ytd-rich-section-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const zhRes = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+          const check = (attr, sel) => {
+            document.documentElement.setAttribute(attr, 'true');
+            const hidden = !vis(sel);
+            document.documentElement.removeAttribute(attr);
+            return hidden;
+          };
+          return {
+            share: check('data-zm-yt_video_hideShareButton', '#li-share-zh'),
+            save: check('data-zm-yt_video_hideSaveButton', '#li-save-zh'),
+            thanks: check('data-zm-yt_video_hideThanksButton', '#li-thanks-zh'),
+            download: check('data-zm-yt_video_hideDownloadButton', '#li-dl-zh'),
+            clip: check('data-zm-yt_video_hideClipButton', '#li-clip-zh'),
+            report: check('data-zm-yt_video_hideReportButton', '#li-report-zh'),
+          };
+        })()`);
+        assert.deepEqual(zhRes, {
+          share: true,
+          save: true,
+          thanks: true,
+          download: true,
+          clip: true,
+          report: true,
+        });
+
+        await evalPage(`window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`);
+        const snap = await evalPage(`window.ZenEngine.debugCollector()`);
+        const hrefs = snap.sidebar.sections[0].items.map((i) => i.href);
+        assert.deepEqual(hrefs, [
+          '/channel/UCEgdi0XIXXZ-qJOFPf4JSKw',
+          '/channel/UCYfdidRxbB8Qhf0Nx7ioOYw',
+          '/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ',
+          '/channel/UCkYQyvc_i9hXEo4xic9Hh2g',
+          '/channel/<id>',
+        ]);
+        assert.equal(snap.subscriptions.sections[0].hasRichShelf, true);
+        assert.equal(snap.subscriptions.sections[1].hasRichShelf, false);
       }
     );
   });

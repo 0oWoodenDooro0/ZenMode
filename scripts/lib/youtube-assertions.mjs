@@ -57,12 +57,36 @@ function sectionItemHrefs(section) {
 function collectSectionHandles(sidebar, { you = false, subs = false } = {}) {
   const out = [];
   for (const section of sidebar?.sections || []) {
+    if (!isVisible(section.display)) continue;
     const markers = sectionItemHrefs(section);
-    const isYou = markers.includes('/feed/you') && !markers.includes('/');
-    const isSubs = markers.includes('/feed/subscriptions');
+    const isUnifiedHomeSection = markers.includes('/');
+
+    if (isUnifiedHomeSection) {
+      // Unified A/B Section 0 folds Home, You, and Subscriptions collapsibles together;
+      // classify each collapsible entry individually.
+      for (const item of section.items || []) {
+        if (item.tag !== 'collapsible' || !isVisible(item.display)) continue;
+        const subHrefs = (item.entries || []).map((e) => e.href).filter(Boolean);
+        const itemIsYou = subHrefs.includes('/feed/you');
+        const itemIsSubs =
+          (subHrefs.includes('/feed/subscriptions') || subHrefs.includes('/feed/channels')) &&
+          !itemIsYou;
+        if (you && !itemIsYou) continue;
+        if (subs && !itemIsSubs) continue;
+        for (const sub of item.entries || []) {
+          if (String(sub.href || '').startsWith('/@') && isVisible(sub.display)) {
+            out.push(sub);
+          }
+        }
+      }
+      continue;
+    }
+
+    const isYou = markers.includes('/feed/you');
+    const isSubs =
+      (markers.includes('/feed/subscriptions') || markers.includes('/feed/channels')) && !isYou;
     if (you && !isYou) continue;
     if (subs && !isSubs) continue;
-    if (!isVisible(section.display)) continue;
     for (const item of section.items || []) {
       const itemHidden = !isVisible(item.display);
       if (item.tag === 'collapsible') {

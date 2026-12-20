@@ -15,7 +15,11 @@
   const DebugSnapshot = {
     SYSTEM_CHANNELS: new Set([
       '/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
-      '/channel/UC4R8DWoMoI7CAwX8_LjQHig'
+      '/channel/UC4R8DWoMoI7CAwX8_LjQHig',
+      '/channel/UCEgdi0XIXXZ-qJOFPf4JSKw',
+      '/channel/UCYfdidRxbB8Qhf0Nx7ioOYw',
+      '/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ',
+      '/channel/UCkYQyvc_i9hXEo4xic9Hh2g'
     ]),
 
     displayOf(el) {
@@ -225,7 +229,6 @@
         sections: Array.from(subsBrowse.querySelectorAll('ytd-rich-section-renderer')).slice(0, 10).map(sec => ({
           display: this.displayOf(sec),
           hasRichShelf: !!sec.querySelector('ytd-rich-shelf-renderer'),
-          hasRichShelf: !!sec.querySelector('ytd-rich-shelf-renderer, grid-shelf-view-model'),
           isShortsAttr: !!sec.querySelector('ytd-rich-shelf-renderer[is-shorts]'),
           hasShortsLink: !!sec.querySelector('a[href*="/shorts"]'),
           hasAdSlot: !!sec.querySelector('ytd-ad-slot-renderer')
