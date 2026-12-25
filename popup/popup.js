@@ -13,6 +13,11 @@ const siteConfig = [
           { id: "hideAds", label: "Hide Ads", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
           { id: "hideFeedShelves", label: "Hide Feed Shelves", default: false },
+          { id: "hideMixes", label: "Hide Mixes", default: false },
+          { id: "hideLiveVideos", label: "Hide Live Videos", default: false },
+          { id: "hideVideoBadges", label: "Hide Video Badges", default: false },
+          { id: "hideThumbnailPreview", label: "Hide Hover Preview", default: false },
+          { id: "hideFeedNudge", label: "Hide Feed Nudge", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
           { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3 },
         ]

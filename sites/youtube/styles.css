@@ -36,6 +36,41 @@ html[data-zm-yt_home_hideAds] ytd-browse[page-subtype="home"] ytd-statement-bann
   display: none !important;
 }
 
+/* Hide Mixes / Radio Playlists */
+html[data-zm-yt_home_hideMixes] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(a[href*="&list=RD"], a[href*="?list=RD"], a[href*="start_radio=1"], yt-collection-thumbnail-view-model) {
+  display: none !important;
+}
+
+/* Hide Live & Upcoming Videos */
+html[data-zm-yt_home_hideLiveVideos] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"]) {
+  display: none !important;
+}
+
+/* Hide Video Card Badges (promotional/status chips; preserves thumbnail duration & verified channel checkmarks) */
+html[data-zm-yt_home_hideVideoBadges] ytd-browse[page-subtype="home"] ytd-rich-item-renderer yt-lockup-metadata-view-model yt-badge-view-model,
+html[data-zm-yt_home_hideVideoBadges] ytd-browse[page-subtype="home"] ytd-rich-item-renderer yt-content-metadata-view-model yt-badge-view-model,
+html[data-zm-yt_home_hideVideoBadges] ytd-browse[page-subtype="home"] ytd-rich-item-renderer #details yt-badge-view-model,
+html[data-zm-yt_home_hideVideoBadges] ytd-browse[page-subtype="home"] ytd-rich-item-renderer #meta > ytd-badge-supported-renderer,
+html[data-zm-yt_home_hideVideoBadges] ytd-browse[page-subtype="home"] ytd-rich-item-renderer #details ytd-badge-supported-renderer:not(.ytd-channel-name):not(:has(.badge-style-type-verified, .badge-style-type-verified-artist)) {
+  display: none !important;
+}
+
+/* Hide Hover Thumbnails (App-level preview when Home is active + In-card preview overlays) */
+html[data-zm-yt_home_hideThumbnailPreview] ytd-app:has(ytd-browse[page-subtype="home"]:not([hidden])) #video-preview,
+html[data-zm-yt_home_hideThumbnailPreview] ytd-app:has(ytd-browse[page-subtype="home"]:not([hidden])) ytd-video-preview,
+html[data-zm-yt_home_hideThumbnailPreview] ytd-browse[page-subtype="home"] ytd-video-preview,
+html[data-zm-yt_home_hideThumbnailPreview] ytd-browse[page-subtype="home"] ytd-moving-thumbnail-renderer,
+html[data-zm-yt_home_hideThumbnailPreview] ytd-browse[page-subtype="home"] yt-animated-thumbnail-overlay-view-model,
+html[data-zm-yt_home_hideThumbnailPreview] ytd-browse[page-subtype="home"] ytd-thumbnail #mouseover-overlay {
+  display: none !important;
+}
+
+/* Hide Feed Nudge / Empty-State Prompt */
+html[data-zm-yt_home_hideFeedNudge] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-feed-nudge-renderer),
+html[data-zm-yt_home_hideFeedNudge] ytd-browse[page-subtype="home"] ytd-feed-nudge-renderer {
+  display: none !important;
+}
+
 /* Videos Per Row Auto */
 html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
     --ytd-rich-grid-items-per-row: 1 !important;

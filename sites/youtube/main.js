@@ -296,6 +296,9 @@
             attr === 'data-zm-yt_home_hideads' ||
             attr === 'data-zm-yt_home_hideshorts' ||
             attr === 'data-zm-yt_home_hidefeedshelves' ||
+            attr === 'data-zm-yt_home_hidemixes' ||
+            attr === 'data-zm-yt_home_hidelivevideos' ||
+            attr === 'data-zm-yt_home_hidefeednudge' ||
             attr === 'data-zm-yt_subscriptions_hideshorts' ||
             attr === 'data-zm-yt_subscriptions_hidemostrelevant'
           ) {
