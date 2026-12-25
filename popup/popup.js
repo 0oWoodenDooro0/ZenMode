@@ -66,6 +66,8 @@ const siteConfig = [
           { id: "hideShorts", label: "Hide Shorts", default: false },
           { id: "hidePeopleAlsoSearchFor", label: "Hide People Also Search For", default: false },
           { id: "hideAiSummaries", label: "Hide AI Summaries", default: false },
+          { id: "hideChapters", label: "Hide Chapters", default: false },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
         ]
       },
       {
@@ -103,6 +105,7 @@ const siteConfig = [
           { id: "hideChapters", label: "Hide Chapters", default: false },
           { id: "hideCommentInput", label: "Hide Comment Input", default: false },
           { id: "hidePaidPromotion", label: "Hide Paid Promotion", default: false },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
         ]
       },
       {
@@ -110,6 +113,17 @@ const siteConfig = [
         options: [
           { id: "hideShorts", label: "Hide Shorts", default: false },
           { id: "hideMostRelevant", label: "Hide Most Relevant", default: false },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
+          { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
+          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
+        ]
+      },
+      {
+        name: "Channel",
+        options: [
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
+          { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
+          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
         ]
       },
     ]
@@ -393,21 +407,21 @@ async function renderOptions(siteKey, config, container) {
 }
 
 function updateUiState(siteKey, config) {
-  const autoCheckboxId = `${config.prefix}_home_videosPerRowAuto`;
-  const sliderId = `${config.prefix}_home_videosPerRow`;
+  config.categories.forEach(category => {
+    const catKey = category.name.toLowerCase();
+    const autoCheckbox = document.getElementById(`${config.prefix}_${catKey}_videosPerRowAuto`);
+    const sliderInput = document.getElementById(`${config.prefix}_${catKey}_videosPerRow`);
 
-  const autoCheckbox = document.getElementById(autoCheckboxId);
-  const sliderInput = document.getElementById(sliderId);
-
-  if (autoCheckbox && sliderInput) {
-    if (autoCheckbox.checked) {
-      sliderInput.disabled = true;
-      sliderInput.style.opacity = '0.5';
-    } else {
-      sliderInput.disabled = false;
-      sliderInput.style.opacity = '1';
+    if (autoCheckbox && sliderInput) {
+      if (autoCheckbox.checked) {
+        sliderInput.disabled = true;
+        sliderInput.style.opacity = '0.5';
+      } else {
+        sliderInput.disabled = false;
+        sliderInput.style.opacity = '1';
+      }
     }
-  }
+  });
 }
 
 async function saveSetting(siteKey, fullId, value) {
@@ -434,11 +448,17 @@ async function saveSetting(siteKey, fullId, value) {
 async function resetSettings(siteKey, config) {
   const storageKey = `zm_settings_${siteKey}`;
   const defaultSettings = {};
+  const messageSettings = {};
 
   config.categories.forEach(cat => {
     cat.options.forEach(opt => {
       const fullId = `${config.prefix}_${cat.name.toLowerCase()}_${opt.id}`;
-      defaultSettings[fullId] = opt.default;
+      if (opt.clearOnReset) {
+        messageSettings[fullId] = false;
+      } else {
+        defaultSettings[fullId] = opt.default;
+        messageSettings[fullId] = opt.default;
+      }
     });
   });
 
@@ -452,7 +472,7 @@ async function resetSettings(siteKey, config) {
     if (tab?.id) {
       chrome.tabs.sendMessage(tab.id, {
         type: "UPDATE_SETTINGS",
-        settings: defaultSettings
+        settings: messageSettings
       });
     }
   } catch (err) {

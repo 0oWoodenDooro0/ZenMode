@@ -1101,12 +1101,34 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>
       <ytd-search>
         <ytd-video-renderer id="search-ai-video">
-          <ytd-expandable-metadata-renderer id="ai-meta-collapsed"><span id="prominent-collapsed-label">AI summary</span></ytd-expandable-metadata-renderer>
+          <ytd-expandable-metadata-renderer show-prominent-label has-video-summary id="ai-meta-collapsed">
+            <div id="prominent-collapsed-label">Summary</div>
+            <video-summary-content-view-model></video-summary-content-view-model>
+          </ytd-expandable-metadata-renderer>
         </ytd-video-renderer>
         <ytd-video-renderer id="search-ai-video-2">
           <ytd-expandable-metadata-renderer is-ai-summary id="ai-meta-flag"></ytd-expandable-metadata-renderer>
         </ytd-video-renderer>
         <yt-expandable-metadata-view-model id="ai-vm"></yt-expandable-metadata-view-model>
+        <ytd-video-renderer id="search-chapters-video">
+          <ytd-expandable-metadata-renderer show-prominent-label id="chapters-meta-collapsed">
+            <div id="prominent-collapsed-label">30 chapters</div>
+            <ytd-horizontal-card-list-renderer>
+              <ytd-macro-markers-list-item-renderer></ytd-macro-markers-list-item-renderer>
+            </ytd-horizontal-card-list-renderer>
+          </ytd-expandable-metadata-renderer>
+        </ytd-video-renderer>
+        <ytd-video-renderer id="search-chapters-vm-video">
+          <yt-expandable-metadata-view-model id="chapters-vm-cardlist">
+            <ytd-horizontal-card-list-renderer></ytd-horizontal-card-list-renderer>
+          </yt-expandable-metadata-view-model>
+        </ytd-video-renderer>
+        <ytd-video-renderer id="search-ai-unflagged-cardlist">
+          <ytd-expandable-metadata-renderer show-prominent-label id="ai-unflagged-with-cardlist">
+            <video-summary-content-view-model></video-summary-content-view-model>
+            <ytd-horizontal-card-list-renderer></ytd-horizontal-card-list-renderer>
+          </ytd-expandable-metadata-renderer>
+        </ytd-video-renderer>
         <ytd-video-renderer id="search-regular-video">
           <ytd-video-metadata-renderer id="regular-meta">Regular metadata</ytd-video-metadata-renderer>
         </ytd-video-renderer>
@@ -1114,6 +1136,11 @@ describe('YouTube ZenMode browser behavior', () => {
       <ytd-browse page-subtype="home">
         <ytd-video-renderer id="home-ai-video">
           <yt-expandable-metadata-view-model id="home-ai-vm"></yt-expandable-metadata-view-model>
+          <ytd-expandable-metadata-renderer show-prominent-label id="home-chapters-meta">
+            <ytd-horizontal-card-list-renderer>
+              <ytd-macro-markers-list-item-renderer></ytd-macro-markers-list-item-renderer>
+            </ytd-horizontal-card-list-renderer>
+          </ytd-expandable-metadata-renderer>
         </ytd-video-renderer>
       </ytd-browse>`,
       async ({ evalPage }) => {
@@ -1146,15 +1173,45 @@ describe('YouTube ZenMode browser behavior', () => {
               collapsedLabel: vis('#ai-meta-collapsed'),
               aiSummaryFlag: vis('#ai-meta-flag'),
               viewModel: vis('#ai-vm'),
+              aiUnflaggedCardlist: vis('#ai-unflagged-with-cardlist'),
+              chaptersPreserved: vis('#chapters-meta-collapsed'),
+              chaptersVmCardlistPreserved: vis('#chapters-vm-cardlist'),
               regularMeta: vis('#regular-meta'),
               homeBleed: vis('#home-ai-vm'),
+            })),
+            searchChapters: toggle('data-zm-yt_search_hideChapters', () => ({
+              chaptersHidden: vis('#chapters-meta-collapsed'),
+              chaptersVmHidden: vis('#chapters-vm-cardlist'),
+              aiSummaryPreserved: vis('#ai-meta-collapsed'),
+              aiFlagPreserved: vis('#ai-meta-flag'),
+              aiUnflaggedCardlistPreserved: vis('#ai-unflagged-with-cardlist'),
+              regularMeta: vis('#regular-meta'),
+              homeBleed: vis('#home-chapters-meta'),
             })),
           };
         })()`);
 
         assert.deepEqual(res.yourChannel, { youChannel: false, youHistory: true, youCollabChannel: false, subsChannel1: true, subsChannel2: true });
         assert.equal(res.signInPromo, false);
-        assert.deepEqual(res.aiSummaries, { collapsedLabel: false, aiSummaryFlag: false, viewModel: false, regularMeta: true, homeBleed: true });
+        assert.deepEqual(res.aiSummaries, {
+          collapsedLabel: false,
+          aiSummaryFlag: false,
+          viewModel: false,
+          aiUnflaggedCardlist: false,
+          chaptersPreserved: true,
+          chaptersVmCardlistPreserved: true,
+          regularMeta: true,
+          homeBleed: true,
+        });
+        assert.deepEqual(res.searchChapters, {
+          chaptersHidden: false,
+          chaptersVmHidden: false,
+          aiSummaryPreserved: true,
+          aiFlagPreserved: true,
+          aiUnflaggedCardlistPreserved: true,
+          regularMeta: true,
+          homeBleed: true,
+        });
       }
     );
   });
@@ -1165,7 +1222,11 @@ describe('YouTube ZenMode browser behavior', () => {
         <div id="player">
           <div id="cinematics"></div>
           <div class="ytp-heat-map" id="heat-map"><div class="ytp-heat-map-container" id="heat-map-inner"></div></div>
-          <button class="ytp-autonav-toggle-button" id="autoplay-toggle"></button>
+          <button class="ytp-button ytp-autonav-toggle delhi-fast-follow-autonav-toggle" id="autoplay-outer">
+            <div class="ytp-autonav-toggle-button-container">
+              <div class="ytp-autonav-toggle-button" id="autoplay-toggle"></div>
+            </div>
+          </button>
           <div class="ytp-chapter-container" id="chapter-container"></div>
           <div class="ytp-paid-content-overlay" id="paid-overlay"></div>
         </div>
@@ -1211,7 +1272,10 @@ describe('YouTube ZenMode browser behavior', () => {
               heatMap: vis('#heat-map'),
               heatMapInner: vis('#heat-map-inner'),
             })),
-            autoplay: toggle('data-zm-yt_video_hideAutoplayToggle', () => vis('#autoplay-toggle')),
+            autoplay: toggle('data-zm-yt_video_hideAutoplayToggle', () => ({
+              outer: vis('#autoplay-outer'),
+              inner: vis('#autoplay-toggle'),
+            })),
             chapters: toggle('data-zm-yt_video_hideChapters', () => ({
               chapterContainer: vis('#chapter-container'),
               chapterItem: vis('#chapter-item'),
@@ -1234,7 +1298,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
         assert.equal(res.ambient, false);
         assert.deepEqual(res.mostReplayed, { heatMap: false, heatMapInner: false });
-        assert.equal(res.autoplay, false);
+        assert.deepEqual(res.autoplay, { outer: false, inner: false });
         assert.deepEqual(res.chapters, { chapterContainer: false, chapterItem: false, chaptersPanel: false, descriptionIntact: true });
         assert.deepEqual(res.commentInput, { input: false, commentsIntact: true, threadIntact: true });
         assert.equal(res.paidPromotion, false);
@@ -1425,6 +1489,10 @@ describe('YouTube ZenMode browser behavior', () => {
                 <yt-list-item-view-model id="li-clip"><button aria-label="Clip"><svg><path d="M6 2.002a4 4 0 00-4 4"></path></svg></button></yt-list-item-view-model>
                 <yt-list-item-view-model id="li-report"><button aria-label="Report"><svg><path d="m4 2.999 8-2v18l-8-2"></path></svg></button></yt-list-item-view-model>
                 <yt-list-item-view-model id="li-ask"><button aria-label="Ask"><svg><path d="M480-80q0-83"></path></svg></button></yt-list-item-view-model>
+                <yt-button-view-model id="btn-shop-en"><button aria-label="Shop">Shop</button></yt-button-view-model>
+                <yt-button-view-model id="btn-shop-zh"><button aria-label="購物">購物</button></yt-button-view-model>
+                <yt-button-view-model id="btn-workshop-keep"><button aria-label="Workshop">Workshop</button></yt-button-view-model>
+                <yt-button-view-model id="btn-save-keep"><button aria-label="Save">Save</button></yt-button-view-model>
                 <ytd-engagement-panel-section-list-renderer id="payou-chat" target-id="PAyouchat"></ytd-engagement-panel-section-list-renderer>
               </div>
               <subscribe-button-view-model id="sub-vm">
@@ -1453,7 +1521,11 @@ describe('YouTube ZenMode browser behavior', () => {
             <ytd-compact-video-renderer id="suggested-regular"><a href="/watch?v=xyz">Regular video</a></ytd-compact-video-renderer>
           </ytd-watch-next-secondary-results-renderer>
         </div>
-      </ytd-watch-flexy>`,
+      </ytd-watch-flexy>
+      <ytd-popup-container>
+        <yt-list-item-view-model id="li-shop-zh"><div aria-label="購物">購物</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-photoshop-playlist"><div aria-label="Photoshop Tutorials">Photoshop Tutorials</div></yt-list-item-view-model>
+      </ytd-popup-container>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const vis = (sel) => {
@@ -1485,6 +1557,12 @@ describe('YouTube ZenMode browser behavior', () => {
               productDetails: vis('#product-details'),
               shoppingShelf: vis('#shopping-shelf'),
               shoppingPanel: vis('#panel-shopping'),
+              shopBtnEn: vis('#btn-shop-en'),
+              shopBtnZh: vis('#btn-shop-zh'),
+              shopListItemZh: vis('#li-shop-zh'),
+              workshopBtnPreserved: vis('#btn-workshop-keep'),
+              photoshopPlaylistPreserved: vis('#li-photoshop-playlist'),
+              saveBtnPreserved: vis('#btn-save-keep'),
             })),
             endscreen: toggle('data-zm-yt_video_hideEndscreenCards', () => ({
               endscreen: vis('#endscreen'),
@@ -1511,7 +1589,17 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.deepEqual(res.ask, { listItem: false, payou: false });
         assert.equal(res.bizChat, false);
         assert.equal(res.subscribe, false);
-        assert.deepEqual(res.store, { productDetails: false, shoppingShelf: false, shoppingPanel: false });
+        assert.deepEqual(res.store, {
+          productDetails: false,
+          shoppingShelf: false,
+          shoppingPanel: false,
+          shopBtnEn: false,
+          shopBtnZh: false,
+          shopListItemZh: false,
+          workshopBtnPreserved: true,
+          photoshopPlaylistPreserved: true,
+          saveBtnPreserved: true,
+        });
         assert.deepEqual(res.endscreen, { endscreen: false, classic: false, modern: false });
         assert.deepEqual(res.suggestedShorts, { shortsLockup: false, regularKept: true });
         assert.deepEqual(res.description, { metadataDesc: false, innerDesc: false });
@@ -1643,6 +1731,7 @@ describe('YouTube ZenMode browser behavior', () => {
     const PAGE_SCOPE_RULES = [
       { attrRe: /data-zm-yt_home_/i, requiredScope: 'ytd-browse[page-subtype="home"]' },
       { attrRe: /data-zm-yt_subscriptions_/i, requiredScope: 'ytd-browse[page-subtype="subscriptions"]' },
+      { attrRe: /data-zm-yt_channel_/i, requiredScope: 'ytd-browse[page-subtype="channels"]' },
       { attrRe: /data-zm-yt_search_/i, requiredScope: 'ytd-search' },
     ];
 
@@ -1881,28 +1970,52 @@ describe('YouTube ZenMode browser behavior', () => {
         <ytd-search>
           <ytd-video-renderer>
             <ytd-expandable-metadata-renderer is-ai-summary id="ai-meta"></ytd-expandable-metadata-renderer>
+            <ytd-expandable-metadata-renderer show-prominent-label id="ch-meta">
+              <ytd-horizontal-card-list-renderer><ytd-macro-markers-list-item-renderer></ytd-macro-markers-list-item-renderer></ytd-horizontal-card-list-renderer>
+            </ytd-expandable-metadata-renderer>
+            <yt-thumbnail-overlay-progress-bar-view-model id="search-prog"></yt-thumbnail-overlay-progress-bar-view-model>
           </ytd-video-renderer>
           <yt-expandable-metadata-view-model id="ai-vm2"></yt-expandable-metadata-view-model>
         </ytd-search>
         <ytd-watch-flexy>
           <div id="cinematics"></div>
-          <button class="ytp-autonav-toggle-button" id="autoplay-btn"></button>
+          <button class="ytp-button ytp-autonav-toggle" id="autoplay-outer-snap">
+            <div class="ytp-autonav-toggle-button" id="autoplay-btn" style="display:none"></div>
+          </button>
           <div class="ytp-chapter-container" id="chapter-ctr"></div>
           <div class="ytp-heat-map" id="heatmap"></div>
           <div class="ytp-paid-content-overlay" id="paid-ov"></div>
           <ytd-watch-metadata>
+            <div id="flexible-item-buttons">
+              <yt-button-view-model id="snap-shop-btn"><button aria-label="Shop">Shop</button></yt-button-view-model>
+            </div>
             <div id="above-the-fold">
               <div id="description">Description text</div>
             </div>
           </ytd-watch-metadata>
+          <ytd-watch-next-secondary-results-renderer>
+            <yt-thumbnail-overlay-progress-bar-view-model id="watch-prog"></yt-thumbnail-overlay-progress-bar-view-model>
+          </ytd-watch-next-secondary-results-renderer>
           <ytd-comments id="comments">
             <ytd-comment-simplebox-renderer id="comment-box"></ytd-comment-simplebox-renderer>
           </ytd-comments>
         </ytd-watch-flexy>
         <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-grid-renderer>
+            <ytd-rich-item-renderer>
+              <yt-thumbnail-overlay-progress-bar-view-model id="subs-prog"></yt-thumbnail-overlay-progress-bar-view-model>
+            </ytd-rich-item-renderer>
+          </ytd-rich-grid-renderer>
           <ytd-rich-section-renderer id="subs-sec">
             <ytd-rich-shelf-renderer id="subs-shelf"><a href="/watch?v=abc">shelf</a></ytd-rich-shelf-renderer>
           </ytd-rich-section-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-rich-grid-renderer>
+            <ytd-rich-item-renderer>
+              <yt-thumbnail-overlay-progress-bar-view-model id="chan-prog"></yt-thumbnail-overlay-progress-bar-view-model>
+            </ytd-rich-item-renderer>
+          </ytd-rich-grid-renderer>
         </ytd-browse>
       </ytd-app>`,
       async ({ evalPage }) => {
@@ -1943,21 +2056,32 @@ describe('YouTube ZenMode browser behavior', () => {
         // home.watchedProgressVisible
         assert.equal(dom.home.watchedProgressVisible, true);
 
-        // search AI summary fields
+        // search AI summary, chapters, and watched progress fields
         assert.equal(dom.search.aiSummaryCount, 2);
         assert.equal(dom.search.aiSummaryVisible, true);
+        assert.equal(dom.search.chaptersCount, 1);
+        assert.equal(dom.search.chaptersVisible, true);
+        assert.equal(dom.search.watchedProgressVisible, true);
 
-        // watch.playerUi displays
+        // watch.playerUi displays (autoplayDisplay must prefer outer .ytp-autonav-toggle even when inner is hidden)
         assert.ok(dom.watch.playerUi, 'watch.playerUi must exist');
         for (const key of ['cinematicsDisplay', 'autoplayDisplay', 'chaptersDisplay', 'heatMapDisplay', 'paidPromoDisplay', 'commentInputDisplay']) {
           assert.equal(typeof dom.watch.playerUi[key], 'string', `playerUi.${key} must be a display string`);
         }
+        assert.notEqual(dom.watch.playerUi.autoplayDisplay, 'none', 'autoplayDisplay must reflect visible outer .ytp-autonav-toggle');
         assert.ok(dom.watch.descDisplay, 'descDisplay must resolve via #above-the-fold #description');
+        assert.equal(typeof dom.watch.shopButtonDisplay, 'string');
+        assert.notEqual(dom.watch.shopButtonDisplay, 'none');
+        assert.equal(dom.watch.watchedProgressVisible, true);
 
-        // subscriptions.sections with hasRichShelf
+        // subscriptions & channel fields
         assert.ok(Array.isArray(dom.subscriptions.sections), 'subscriptions.sections must be an array');
         assert.equal(dom.subscriptions.sections.length, 1);
         assert.equal(dom.subscriptions.sections[0].hasRichShelf, true);
+        assert.equal(dom.subscriptions.richItemCount, 1);
+        assert.equal(dom.subscriptions.watchedProgressVisible, true);
+        assert.equal(dom.channel.richItemCount, 1);
+        assert.equal(dom.channel.watchedProgressVisible, true);
       }
     );
   });
@@ -2083,6 +2207,197 @@ describe('YouTube ZenMode browser behavior', () => {
           gi1: document.querySelector('#gi1').hasAttribute('is-in-first-column'),
         })`);
         assert.deepEqual(after, { gi0: false, gi1: true });
+      }
+    );
+  });
+
+  it('F4 cross-page hideWatchedProgress and videosPerRow work on Subscriptions, Channel, Search, and Watch without cross-page bleed', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home" hidden>
+          <ytd-rich-grid-renderer id="home-grid">
+            <div id="contents">
+              <ytd-rich-item-renderer>
+                <yt-thumbnail-overlay-progress-bar-view-model id="home-prog"></yt-thumbnail-overlay-progress-bar-view-model>
+              </ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-grid-renderer id="subs-grid">
+            <div id="contents">
+              <ytd-rich-item-renderer id="s0"><yt-thumbnail-overlay-progress-bar-view-model id="subs-prog-vm"></yt-thumbnail-overlay-progress-bar-view-model></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="s1"><ytd-thumbnail-overlay-resume-playback-renderer id="subs-prog-old"></ytd-thumbnail-overlay-resume-playback-renderer></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="s2"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="s3"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="s4"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-rich-grid-renderer id="chan-grid">
+            <div id="contents">
+              <ytd-rich-item-renderer id="c0"><yt-thumbnail-overlay-progress-bar-view-model id="chan-prog-vm"></yt-thumbnail-overlay-progress-bar-view-model></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="c1"><ytd-thumbnail-overlay-resume-playback-renderer id="chan-prog-old"></ytd-thumbnail-overlay-resume-playback-renderer></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="c2"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="c3"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="c4"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-search>
+          <ytd-video-renderer>
+            <yt-thumbnail-overlay-progress-bar-view-model id="search-prog-vm"></yt-thumbnail-overlay-progress-bar-view-model>
+            <ytd-thumbnail-overlay-resume-playback-renderer id="search-prog-old"></ytd-thumbnail-overlay-resume-playback-renderer>
+          </ytd-video-renderer>
+        </ytd-search>
+        <ytd-watch-flexy>
+          <ytd-watch-next-secondary-results-renderer>
+            <yt-thumbnail-overlay-progress-bar-view-model id="watch-prog-vm"></yt-thumbnail-overlay-progress-bar-view-model>
+            <ytd-thumbnail-overlay-resume-playback-renderer id="watch-prog-old"></ytd-thumbnail-overlay-resume-playback-renderer>
+          </ytd-watch-next-secondary-results-renderer>
+        </ytd-watch-flexy>
+      </ytd-app>`,
+      async ({ evalPage, getExceptions }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+          const cols = (sel) => getComputedStyle(document.querySelector(sel)).getPropertyValue('--ytd-rich-grid-items-per-row').trim();
+          const toggle = (attr, fn, val = 'true') => {
+            document.documentElement.setAttribute(attr, val);
+            const out = fn();
+            document.documentElement.removeAttribute(attr);
+            return out;
+          };
+
+          const baselineCols = { subs: cols('#subs-grid'), chan: cols('#chan-grid') };
+
+          const subsProg = toggle('data-zm-yt_subscriptions_hideWatchedProgress', () => ({
+            subsVm: vis('#subs-prog-vm'),
+            subsOld: vis('#subs-prog-old'),
+            chanKept: vis('#chan-prog-vm'),
+            searchKept: vis('#search-prog-vm'),
+            watchKept: vis('#watch-prog-vm'),
+          }));
+
+          const chanProg = toggle('data-zm-yt_channel_hideWatchedProgress', () => ({
+            chanVm: vis('#chan-prog-vm'),
+            chanOld: vis('#chan-prog-old'),
+            subsKept: vis('#subs-prog-vm'),
+            searchKept: vis('#search-prog-vm'),
+            watchKept: vis('#watch-prog-vm'),
+          }));
+
+          const searchProg = toggle('data-zm-yt_search_hideWatchedProgress', () => ({
+            searchVm: vis('#search-prog-vm'),
+            searchOld: vis('#search-prog-old'),
+            subsKept: vis('#subs-prog-vm'),
+            chanKept: vis('#chan-prog-vm'),
+            watchKept: vis('#watch-prog-vm'),
+          }));
+
+          const watchProg = toggle('data-zm-yt_video_hideWatchedProgress', () => ({
+            watchVm: vis('#watch-prog-vm'),
+            watchOld: vis('#watch-prog-old'),
+            subsKept: vis('#subs-prog-vm'),
+            chanKept: vis('#chan-prog-vm'),
+            searchKept: vis('#search-prog-vm'),
+          }));
+
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_videosPerRow', '5');
+          document.documentElement.style.setProperty('--zm-yt_subscriptions_videosPerRow', '5');
+          const subsManual = { subs: cols('#subs-grid'), chan: cols('#chan-grid') };
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_videosPerRowAuto', 'true');
+          const subsAuto = { subs: cols('#subs-grid'), chan: cols('#chan-grid') };
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_videosPerRowAuto');
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_videosPerRow');
+          document.documentElement.style.removeProperty('--zm-yt_subscriptions_videosPerRow');
+
+          document.documentElement.setAttribute('data-zm-yt_channel_videosPerRow', '6');
+          document.documentElement.style.setProperty('--zm-yt_channel_videosPerRow', '6');
+          const chanManual = { subs: cols('#subs-grid'), chan: cols('#chan-grid') };
+          document.documentElement.setAttribute('data-zm-yt_channel_videosPerRowAuto', 'true');
+          const chanAuto = { subs: cols('#subs-grid'), chan: cols('#chan-grid') };
+          document.documentElement.removeAttribute('data-zm-yt_channel_videosPerRowAuto');
+          document.documentElement.removeAttribute('data-zm-yt_channel_videosPerRow');
+          document.documentElement.style.removeProperty('--zm-yt_channel_videosPerRow');
+
+          return { baselineCols, subsProg, chanProg, searchProg, watchProg, subsManual, subsAuto, chanManual, chanAuto };
+        })()`);
+
+        // Untouched subscriptions/channel grids must not be forced to 3 in baseline
+        assert.deepEqual(res.baselineCols, { subs: '', chan: '' });
+        assert.deepEqual(res.subsProg, { subsVm: false, subsOld: false, chanKept: true, searchKept: true, watchKept: true });
+        assert.deepEqual(res.chanProg, { chanVm: false, chanOld: false, subsKept: true, searchKept: true, watchKept: true });
+        assert.deepEqual(res.searchProg, { searchVm: false, searchOld: false, subsKept: true, chanKept: true, watchKept: true });
+        assert.deepEqual(res.watchProg, { watchVm: false, watchOld: false, subsKept: true, chanKept: true, searchKept: true });
+        assert.deepEqual(res.subsManual, { subs: '5', chan: '' });
+        // Window width is 1440px -> auto breakpoint >= 1300px -> 4 cols
+        assert.deepEqual(res.subsAuto, { subs: '4', chan: '' });
+        assert.deepEqual(res.chanManual, { subs: '', chan: '6' });
+        assert.deepEqual(res.chanAuto, { subs: '', chan: '4' });
+
+        // Verify GridFixer reacts to data-zm-yt_subscriptions_videosPerRow changes on visible Subscriptions grid
+        await evalPage(`new Promise(r => setTimeout(r, 650))`);
+        await evalPage(`new Promise(r => {
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_videosPerRow', '4');
+          document.documentElement.style.setProperty('--zm-yt_subscriptions_videosPerRow', '4');
+          setTimeout(r, 200);
+        })`);
+        const subsFirstCol = await evalPage(`
+          Array.from(document.querySelectorAll('#subs-grid ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+        `);
+        assert.deepEqual(getExceptions(), []);
+        assert.deepEqual(subsFirstCol, ['s0', 's4']);
+      },
+      { injectMainJs: true }
+    );
+  });
+
+  it('popup resetSettings clears opt-in Subscriptions and Channel videosPerRow keys so grids revert to native layout', async () => {
+    await withFixturePage(
+      `<div id="site-name"></div><div id="options-container"></div><footer><button id="copy-debug-btn"></button><button id="reset-btn"></button></footer>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(async () => {
+          const store = {
+            zm_settings_youtube: {
+              yt_subscriptions_videosPerRow: '5',
+              yt_channel_videosPerRow: '6',
+              yt_home_hideAds: true,
+            },
+          };
+          const sentMessages = [];
+          window.chrome = {
+            tabs: {
+              query: async () => [{ id: 1, url: 'https://www.youtube.com/' }],
+              sendMessage: (id, msg) => { sentMessages.push(msg); },
+            },
+            storage: {
+              local: {
+                get: async (key) => ({ [key]: store[key] }),
+                set: async (obj) => { Object.assign(store, obj); },
+              },
+            },
+          };
+          ${POPUP_JS}
+          const ytConfig = siteConfig.find((c) => c.siteKey === 'youtube');
+          await resetSettings('youtube', ytConfig);
+          const lastMsg = sentMessages[sentMessages.length - 1];
+          return {
+            hasSubsInStorage: Object.prototype.hasOwnProperty.call(store.zm_settings_youtube, 'yt_subscriptions_videosPerRow'),
+            hasChanInStorage: Object.prototype.hasOwnProperty.call(store.zm_settings_youtube, 'yt_channel_videosPerRow'),
+            subsMsgVal: lastMsg?.settings?.yt_subscriptions_videosPerRow,
+            chanMsgVal: lastMsg?.settings?.yt_channel_videosPerRow,
+            homeAdsInStorage: store.zm_settings_youtube.yt_home_hideAds,
+          };
+        })()`);
+
+        assert.deepEqual(res, {
+          hasSubsInStorage: false,
+          hasChanInStorage: false,
+          subsMsgVal: false,
+          chanMsgVal: false,
+          homeAdsInStorage: false,
+        });
       }
     );
   });

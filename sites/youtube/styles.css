@@ -449,7 +449,11 @@ html[data-zm-yt_video_hideStore] ytd-merch-shelf-renderer,
 html[data-zm-yt_video_hideStore] #below ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] yt-shopping-shelf-view-model,
-html[data-zm-yt_video_hideStore] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-shopping"] {
+html[data-zm-yt_video_hideStore] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-shopping"],
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
   display: none !important;
 }
 
@@ -553,10 +557,19 @@ html[data-zm-yt_sidebar_hideSignInPromo] ytd-guide-signin-promo-renderer {
   display: none !important;
 }
 
-/* Search: Hide AI Summaries (Search-scoped only) */
-html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:has(#prominent-collapsed-label),
+/* Search: Hide AI Summaries (Search-scoped only; excludes chapter expanders) */
+html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer[has-video-summary],
 html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer[is-ai-summary],
-html[data-zm-yt_search_hideAiSummaries] ytd-search yt-expandable-metadata-view-model {
+html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:has(video-summary-content-view-model),
+html[data-zm-yt_search_hideAiSummaries] ytd-search yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer)):not(:has(ytd-horizontal-card-list-renderer)) {
+  display: none !important;
+}
+
+/* Search: Hide Chapters (Search-scoped chapter expanders only; excludes AI summaries) */
+html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer) {
   display: none !important;
 }
 
@@ -573,6 +586,7 @@ html[data-zm-yt_video_hideMostReplayed] .ytp-heat-map-container {
 }
 
 /* Video: Hide Autoplay Toggle */
+html[data-zm-yt_video_hideAutoplayToggle] .ytp-autonav-toggle,
 html[data-zm-yt_video_hideAutoplayToggle] .ytp-autonav-toggle-button {
   display: none !important;
 }
@@ -597,4 +611,98 @@ html[data-zm-yt_video_hidePaidPromotion] .ytp-paid-content-overlay {
 /* Subscriptions: Hide Most Relevant (non-Shorts rich shelves only) */
 html[data-zm-yt_subscriptions_hideMostRelevant] ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer:not([is-shorts])):not(:has(a[href*="/shorts"])) {
   display: none !important;
+}
+
+/* Search: Hide Watch Progress */
+html[data-zm-yt_search_hideWatchedProgress] ytd-search yt-thumbnail-overlay-progress-bar-view-model,
+html[data-zm-yt_search_hideWatchedProgress] ytd-search ytd-thumbnail-overlay-resume-playback-renderer {
+  display: none !important;
+}
+
+/* Video: Hide Watch Progress */
+html[data-zm-yt_video_hideWatchedProgress] ytd-watch-flexy yt-thumbnail-overlay-progress-bar-view-model,
+html[data-zm-yt_video_hideWatchedProgress] ytd-watch-flexy ytd-thumbnail-overlay-resume-playback-renderer {
+  display: none !important;
+}
+
+/* Subscriptions: Hide Watch Progress */
+html[data-zm-yt_subscriptions_hideWatchedProgress] ytd-browse[page-subtype="subscriptions"] yt-thumbnail-overlay-progress-bar-view-model,
+html[data-zm-yt_subscriptions_hideWatchedProgress] ytd-browse[page-subtype="subscriptions"] ytd-thumbnail-overlay-resume-playback-renderer {
+  display: none !important;
+}
+
+/* Subscriptions: Videos Per Row Auto */
+html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: 1 !important;
+}
+@media (min-width: 600px) {
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 2 !important;
+  }
+}
+@media (min-width: 950px) {
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 3 !important;
+  }
+}
+@media (min-width: 1300px) {
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 4 !important;
+  }
+}
+@media (min-width: 1650px) {
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 5 !important;
+  }
+}
+@media (min-width: 2000px) {
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 6 !important;
+  }
+}
+
+/* Subscriptions: Videos Per Row */
+html[data-zm-yt_subscriptions_videosPerRow]:not([data-zm-yt_subscriptions_videosPerRowAuto]) ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: var(--zm-yt_subscriptions_videosPerRow, 3) !important;
+}
+
+/* Channel: Hide Watch Progress */
+html[data-zm-yt_channel_hideWatchedProgress] ytd-browse[page-subtype="channels"] yt-thumbnail-overlay-progress-bar-view-model,
+html[data-zm-yt_channel_hideWatchedProgress] ytd-browse[page-subtype="channels"] ytd-thumbnail-overlay-resume-playback-renderer {
+  display: none !important;
+}
+
+/* Channel: Videos Per Row Auto */
+html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: 1 !important;
+}
+@media (min-width: 600px) {
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 2 !important;
+  }
+}
+@media (min-width: 950px) {
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 3 !important;
+  }
+}
+@media (min-width: 1300px) {
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 4 !important;
+  }
+}
+@media (min-width: 1650px) {
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 5 !important;
+  }
+}
+@media (min-width: 2000px) {
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 6 !important;
+  }
+}
+
+/* Channel: Videos Per Row */
+html[data-zm-yt_channel_videosPerRow]:not([data-zm-yt_channel_videosPerRowAuto]) ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: var(--zm-yt_channel_videosPerRow, 3) !important;
 }
