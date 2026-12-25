@@ -163,6 +163,10 @@ describe('youtube matrix planning', () => {
       yt_search_hideShorts: true,
       yt_search_hidePeopleAlsoSearchFor: true,
       yt_search_hideAiSummaries: true,
+      yt_search_hideWatchedProgress: true,
+    },
+    'search-chapters': {
+      yt_search_hideChapters: true,
     },
     'watch-zen': {
       yt_video_hideTitle: true,
@@ -174,6 +178,7 @@ describe('youtube matrix planning', () => {
       yt_video_hideAskButton: true,
       yt_video_hideSaveButton: true,
       yt_video_hideDescription: true,
+      yt_video_hideStore: true,
       yt_video_hideComments: true,
       yt_video_hideAdPanel: true,
       yt_video_hideSuggestedVideosTabs: true,
@@ -184,10 +189,19 @@ describe('youtube matrix planning', () => {
       yt_video_hideChapters: true,
       yt_video_hideCommentInput: true,
       yt_video_hidePaidPromotion: true,
+      yt_video_hideWatchedProgress: true,
     },
     'subscriptions-zen': {
       yt_subscriptions_hideShorts: true,
       yt_subscriptions_hideMostRelevant: true,
+      yt_subscriptions_hideWatchedProgress: true,
+      yt_subscriptions_videosPerRowAuto: false,
+      yt_subscriptions_videosPerRow: '5',
+    },
+    'channel-zen': {
+      yt_channel_hideWatchedProgress: true,
+      yt_channel_videosPerRowAuto: false,
+      yt_channel_videosPerRow: '5',
     },
   };
 
@@ -200,10 +214,10 @@ describe('youtube matrix planning', () => {
       'sidebar-you-subs',
       'sidebar-explore-footer',
     ],
-    search: ['baseline', 'search-zen'],
+    search: ['baseline', 'search-zen', 'search-chapters'],
     watch: ['baseline', 'watch-zen'],
     subscriptions: ['baseline', 'subscriptions-zen'],
-    channel: ['baseline', 'home-zen'],
+    channel: ['baseline', 'home-zen', 'channel-zen'],
   };
 
   it('defines the full preset catalogue with exact settings for every toggle group', () => {
@@ -947,6 +961,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
         'data-zm-site=youtube',
         'data-zm-yt_subscriptions_hideshorts=true',
         'data-zm-yt_subscriptions_hidemostrelevant=true',
+        'data-zm-yt_subscriptions_hidewatchedprogress=true',
+        'data-zm-yt_subscriptions_videosperrow=5',
       ],
     });
     const passRes = evaluateYouTubeCase({
@@ -986,6 +1002,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     'data-zm-site=youtube',
     'data-zm-yt_subscriptions_hideshorts=true',
     'data-zm-yt_subscriptions_hidemostrelevant=true',
+    'data-zm-yt_subscriptions_hidewatchedprogress=true',
+    'data-zm-yt_subscriptions_videosperrow=5',
   ];
 
   const SUBS_SECTIONS = [
@@ -1808,15 +1826,19 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     'data-zm-yt_search_hideshorts=true',
     'data-zm-yt_search_hidepeoplealsosearchfor=true',
     'data-zm-yt_search_hideaisummaries=true',
+    'data-zm-yt_search_hidewatchedprogress=true',
   ];
 
-  it('passes search_ai_summaries_hidden when AI summaries hide while results stay', () => {
+  it('passes search_ai_summaries_hidden, search_chapters_preserved, and search_watched_progress_hidden under search-zen', () => {
     const search = {
       gridShelves: [{ display: 'block', hasShortsLink: true }],
       reelShelfCount: 0,
       refinementCards: [{ display: 'block' }],
       aiSummaryCount: 2,
       aiSummaryVisible: true,
+      chaptersCount: 3,
+      chaptersVisible: true,
+      watchedProgressVisible: true,
     };
     const baseline = makeSearchSnapshot(search);
     const active = makeSearchSnapshot(
@@ -1825,6 +1847,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
         gridShelves: search.gridShelves.map((s) => ({ ...s, display: 'none' })),
         refinementCards: search.refinementCards.map((c) => ({ ...c, display: 'none' })),
         aiSummaryVisible: false,
+        chaptersVisible: true,
+        watchedProgressVisible: false,
       },
       { htmlAttributes: SEARCH_ZEN_ATTRS }
     );
@@ -1840,19 +1864,60 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     });
 
     assert.equal(res.status, 'pass');
-    assert.equal(
-      res.checks.find((c) => c.id === 'search_ai_summaries_hidden')?.status,
-      'pass'
-    );
+    assert.equal(res.checks.find((c) => c.id === 'search_ai_summaries_hidden')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'search_chapters_preserved')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'search_watched_progress_hidden')?.status, 'pass');
     assert.equal(res.checks.find((c) => c.id === 'search_shorts_hidden')?.status, 'pass');
-    assert.equal(
-      res.checks.find((c) => c.id === 'search_refinement_hidden')?.status,
-      'pass'
+    assert.equal(res.checks.find((c) => c.id === 'search_refinement_hidden')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'search_results_preserved')?.status, 'pass');
+  });
+
+  it('fails search_chapters_preserved when hideAiSummaries accidentally hides search chapters, and verifies search-chapters preset', () => {
+    const search = {
+      gridShelves: [],
+      reelShelfCount: 0,
+      refinementCards: [],
+      aiSummaryCount: 1,
+      aiSummaryVisible: true,
+      chaptersCount: 2,
+      chaptersVisible: true,
+      watchedProgressVisible: true,
+    };
+    const baseline = makeSearchSnapshot(search);
+    const brokenActive = makeSearchSnapshot(
+      { ...search, aiSummaryVisible: false, chaptersVisible: false, watchedProgressVisible: true },
+      { htmlAttributes: SEARCH_ZEN_ATTRS }
     );
-    assert.equal(
-      res.checks.find((c) => c.id === 'search_results_preserved')?.status,
-      'pass'
+
+    const failRes = evaluateYouTubeCase({
+      routeId: 'search',
+      presetId: 'search-zen',
+      settings: YOUTUBE_PRESETS['search-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: brokenActive,
+      pageErrors: [],
+      domMetrics: { searchResultCount: 5 },
+    });
+    assert.equal(failRes.status, 'fail');
+    assert.equal(failRes.checks.find((c) => c.id === 'search_chapters_preserved')?.status, 'fail');
+    assert.equal(failRes.checks.find((c) => c.id === 'search_watched_progress_hidden')?.status, 'fail');
+
+    const chaptersPassActive = makeSearchSnapshot(
+      { ...search, aiSummaryVisible: true, chaptersVisible: false },
+      { htmlAttributes: ['data-zm-site=youtube', 'data-zm-yt_search_hidechapters=true'] }
     );
+    const chaptersRes = evaluateYouTubeCase({
+      routeId: 'search',
+      presetId: 'search-chapters',
+      settings: YOUTUBE_PRESETS['search-chapters'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: chaptersPassActive,
+      pageErrors: [],
+      domMetrics: { searchResultCount: 5 },
+    });
+    assert.equal(chaptersRes.status, 'pass');
+    assert.equal(chaptersRes.checks.find((c) => c.id === 'search_chapters_hidden')?.status, 'pass');
+    assert.equal(chaptersRes.checks.find((c) => c.id === 'search_ai_summaries_preserved')?.status, 'pass');
   });
 
   it('fails search_ai_summaries_hidden when an AI summary remains visible', () => {
@@ -1927,6 +1992,7 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     'data-zm-yt_video_hideaskbutton=true',
     'data-zm-yt_video_hidesavebutton=true',
     'data-zm-yt_video_hidedescription=true',
+    'data-zm-yt_video_hidestore=true',
     'data-zm-yt_video_hidecomments=true',
     'data-zm-yt_video_hideadpanel=true',
     'data-zm-yt_video_hidesuggestedvideostabs=true',
@@ -1937,6 +2003,7 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     'data-zm-yt_video_hidechapters=true',
     'data-zm-yt_video_hidecommentinput=true',
     'data-zm-yt_video_hidepaidpromotion=true',
+    'data-zm-yt_video_hidewatchedprogress=true',
   ];
 
   const WATCH_BASELINE = {
@@ -1948,6 +2015,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     descDisplay: 'block',
     commentsDisplay: 'block',
     secondaryResultsDisplay: 'block',
+    shopButtonDisplay: 'inline-block',
+    watchedProgressVisible: true,
     actionButtons: [
       {
         parent: 'top-level-buttons-computed',
@@ -1998,6 +2067,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
       descDisplay: 'none',
       commentsDisplay: 'none',
       secondaryResultsDisplay: 'none',
+      shopButtonDisplay: 'none',
+      watchedProgressVisible: false,
       // Keep untoggled overflow menu visible to verify watch_action_buttons_hidden ignores untoggled buttons.
       actionButtons: watch.actionButtons.map((b) =>
         b.parent === 'ytd-menu-renderer' ? b : { ...b, display: 'none' }
@@ -2035,6 +2106,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
       'watch_action_buttons_hidden',
       'watch_suggested_tabs_hidden',
       'watch_player_ui_hidden',
+      'watch_shop_button_hidden',
+      'watch_watched_progress_hidden',
     ]) {
       assert.equal(res.checks.find((c) => c.id === id)?.status, 'pass', `${id} should pass`);
     }
@@ -2088,6 +2161,122 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     );
   });
 
+  it('fails watch_shop_button_hidden and watch_watched_progress_hidden when Shop button or watched progress remains visible', () => {
+    const baseline = makeWatchSnapshot(WATCH_BASELINE);
+    const zen = fullyZenWatch(WATCH_BASELINE);
+    const active = makeWatchSnapshot(
+      { ...zen, shopButtonDisplay: 'inline-block', watchedProgressVisible: true },
+      { htmlAttributes: WATCH_ZEN_ATTRS }
+    );
+    const res = evaluateYouTubeCase({
+      routeId: 'watch',
+      presetId: 'watch-zen',
+      settings: YOUTUBE_PRESETS['watch-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { playerVisible: true },
+    });
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'watch_shop_button_hidden')?.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'watch_watched_progress_hidden')?.status, 'fail');
+  });
+
+  it('evaluates subscriptions-zen and channel-zen watched progress and grid column assertions', () => {
+    const subsBase = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        subscriptions: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          watchedProgressVisible: true,
+          sections: [],
+        },
+      },
+    });
+    const subsActivePass = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_subscriptions_hideshorts=true',
+        'data-zm-yt_subscriptions_hidemostrelevant=true',
+        'data-zm-yt_subscriptions_hidewatchedprogress=true',
+        'data-zm-yt_subscriptions_videosperrow=5',
+      ],
+      dom: {
+        ...subsBase.dom,
+        subscriptions: {
+          gridItemsPerRowVar: '5',
+          richItemCount: 12,
+          watchedProgressVisible: false,
+          sections: [],
+        },
+      },
+    });
+    const subsPass = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: YOUTUBE_PRESETS['subscriptions-zen'].settings,
+      baselineSnapshot: subsBase,
+      activeSnapshot: subsActivePass,
+      pageErrors: [],
+    });
+    assert.equal(subsPass.status, 'pass');
+    assert.equal(subsPass.checks.find((c) => c.id === 'subscriptions_watched_progress_hidden')?.status, 'pass');
+    assert.equal(subsPass.checks.find((c) => c.id === 'subscriptions_grid_columns')?.status, 'pass');
+
+    const chanBase = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        channel: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          watchedProgressVisible: true,
+        },
+      },
+    });
+    const chanActivePass = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_channel_hidewatchedprogress=true',
+        'data-zm-yt_channel_videosperrow=5',
+      ],
+      dom: {
+        ...chanBase.dom,
+        channel: {
+          gridItemsPerRowVar: '5',
+          richItemCount: 12,
+          watchedProgressVisible: false,
+        },
+      },
+    });
+    const chanPass = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'channel-zen',
+      settings: YOUTUBE_PRESETS['channel-zen'].settings,
+      baselineSnapshot: chanBase,
+      activeSnapshot: chanActivePass,
+      pageErrors: [],
+    });
+    assert.equal(chanPass.status, 'pass');
+    assert.equal(chanPass.checks.find((c) => c.id === 'channel_watched_progress_hidden')?.status, 'pass');
+    assert.equal(chanPass.checks.find((c) => c.id === 'channel_grid_columns')?.status, 'pass');
+
+    const chanFail = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'channel-zen',
+      settings: YOUTUBE_PRESETS['channel-zen'].settings,
+      baselineSnapshot: chanBase,
+      activeSnapshot: makeSnapshot({
+        htmlAttributes: chanActivePass.htmlAttributes,
+        dom: chanBase.dom,
+      }),
+      pageErrors: [],
+    });
+    assert.equal(chanFail.status, 'fail');
+    assert.equal(chanFail.checks.find((c) => c.id === 'channel_watched_progress_hidden')?.status, 'fail');
+    assert.equal(chanFail.checks.find((c) => c.id === 'channel_grid_columns')?.status, 'fail');
+  });
+
   it('skips the new watch checks when nothing is visible in baseline', () => {
     const emptyWatch = {
       titleDisplay: null,
@@ -2130,6 +2319,8 @@ describe('youtube deterministic assertions and snapshot diff', () => {
       'watch_action_buttons_hidden',
       'watch_suggested_tabs_hidden',
       'watch_player_ui_hidden',
+      'watch_shop_button_hidden',
+      'watch_watched_progress_hidden',
     ]) {
       assert.equal(res.checks.find((c) => c.id === id)?.status, 'skip', `${id} should skip`);
     }

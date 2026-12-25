@@ -58,16 +58,24 @@ export const YOUTUBE_PRESETS = {
   },
   'search-zen': {
     id: 'search-zen',
-    label: 'Search Zen (shorts + people also search + AI summaries)',
+    label: 'Search Zen (shorts + people also search + AI summaries + watch progress)',
     settings: {
       yt_search_hideShorts: true,
       yt_search_hidePeopleAlsoSearchFor: true,
       yt_search_hideAiSummaries: true,
+      yt_search_hideWatchedProgress: true,
+    },
+  },
+  'search-chapters': {
+    id: 'search-chapters',
+    label: 'Search Hide Chapters (preserves AI summaries)',
+    settings: {
+      yt_search_hideChapters: true,
     },
   },
   'watch-zen': {
     id: 'watch-zen',
-    label: 'Watch Zen (metadata/actions/comments/suggested/player UI)',
+    label: 'Watch Zen (metadata/actions/store/comments/suggested/player UI/progress)',
     settings: {
       yt_video_hideTitle: true,
       yt_video_hideSubscribersCount: true,
@@ -78,6 +86,7 @@ export const YOUTUBE_PRESETS = {
       yt_video_hideAskButton: true,
       yt_video_hideSaveButton: true,
       yt_video_hideDescription: true,
+      yt_video_hideStore: true,
       yt_video_hideComments: true,
       yt_video_hideAdPanel: true,
       yt_video_hideSuggestedVideosTabs: true,
@@ -88,14 +97,27 @@ export const YOUTUBE_PRESETS = {
       yt_video_hideChapters: true,
       yt_video_hideCommentInput: true,
       yt_video_hidePaidPromotion: true,
+      yt_video_hideWatchedProgress: true,
     },
   },
   'subscriptions-zen': {
     id: 'subscriptions-zen',
-    label: 'Subscriptions Zen (hide shorts + most relevant)',
+    label: 'Subscriptions Zen (hide shorts + most relevant + progress + 5 cols)',
     settings: {
       yt_subscriptions_hideShorts: true,
       yt_subscriptions_hideMostRelevant: true,
+      yt_subscriptions_hideWatchedProgress: true,
+      yt_subscriptions_videosPerRowAuto: false,
+      yt_subscriptions_videosPerRow: '5',
+    },
+  },
+  'channel-zen': {
+    id: 'channel-zen',
+    label: 'Channel Zen (hide watched progress + 5 cols)',
+    settings: {
+      yt_channel_hideWatchedProgress: true,
+      yt_channel_videosPerRowAuto: false,
+      yt_channel_videosPerRow: '5',
     },
   },
 };
@@ -122,7 +144,7 @@ export const YOUTUBE_ROUTES = [
     url: 'https://www.youtube.com/results?search_query=lofi+hip+hop',
     readySelector: 'ytd-search',
     openGuide: false,
-    presets: ['baseline', 'search-zen'],
+    presets: ['baseline', 'search-zen', 'search-chapters'],
   },
   {
     id: 'watch',
@@ -142,11 +164,11 @@ export const YOUTUBE_ROUTES = [
   },
   {
     id: 'channel',
-    label: 'Channel (bleed check)',
+    label: 'Channel (bleed check + channel zen)',
     url: 'https://www.youtube.com/@YouTube/videos',
     readySelector: 'ytd-browse',
     openGuide: false,
-    presets: ['baseline', 'home-zen'],
+    presets: ['baseline', 'home-zen', 'channel-zen'],
   },
 ];
 

@@ -168,6 +168,8 @@
       } : null;
 
       const searchPage = document.querySelector('ytd-search:not([hidden])');
+      const searchAiSummarySelector = 'ytd-expandable-metadata-renderer[has-video-summary], ytd-expandable-metadata-renderer[is-ai-summary], ytd-expandable-metadata-renderer:has(video-summary-content-view-model), yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer))';
+      const searchChaptersSelector = 'ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-macro-markers-list-item-renderer), ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-horizontal-card-list-renderer), yt-expandable-metadata-view-model:has(ytd-macro-markers-list-item-renderer)';
       const search = searchPage ? {
         gridShelves: Array.from(searchPage.querySelectorAll('grid-shelf-view-model')).slice(0, 10).map(el => ({
           display: this.displayOf(el),
@@ -177,8 +179,11 @@
         refinementCards: Array.from(searchPage.querySelectorAll('ytd-horizontal-card-list-renderer:has(ytd-search-refinement-card-renderer)')).map(el => ({
           display: this.displayOf(el)
         })),
-        aiSummaryCount: searchPage.querySelectorAll('ytd-expandable-metadata-renderer[is-ai-summary], ytd-expandable-metadata-renderer:has(#prominent-collapsed-label), yt-expandable-metadata-view-model').length,
-        aiSummaryVisible: Array.from(searchPage.querySelectorAll('ytd-expandable-metadata-renderer[is-ai-summary], ytd-expandable-metadata-renderer:has(#prominent-collapsed-label), yt-expandable-metadata-view-model')).some((el) => getComputedStyle(el).display !== 'none')
+        aiSummaryCount: searchPage.querySelectorAll(searchAiSummarySelector).length,
+        aiSummaryVisible: Array.from(searchPage.querySelectorAll(searchAiSummarySelector)).some((el) => getComputedStyle(el).display !== 'none'),
+        chaptersCount: searchPage.querySelectorAll(searchChaptersSelector).length,
+        chaptersVisible: Array.from(searchPage.querySelectorAll(searchChaptersSelector)).some((el) => getComputedStyle(el).display !== 'none'),
+        watchedProgressVisible: Array.from(searchPage.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none')
       } : null;
 
       const watchPage = document.querySelector('ytd-watch-flexy:not([hidden])');
@@ -191,6 +196,10 @@
         descDisplay: this.displayOf(watchPage.querySelector('#above-the-fold #description, ytd-watch-metadata #description')),
         commentsDisplay: this.displayOf(watchPage.querySelector('#comments')),
         secondaryResultsDisplay: this.displayOf(watchPage.querySelector('ytd-watch-next-secondary-results-renderer')),
+        shopButtonDisplay: this.displayOf(watchPage.querySelector(
+          '#flexible-item-buttons yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"]), #top-level-buttons-computed yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"])'
+        )),
+        watchedProgressVisible: Array.from(watchPage.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
         actionButtons: Array.from(watchPage.querySelectorAll('ytd-watch-metadata #top-level-buttons-computed > *, ytd-watch-metadata #flexible-item-buttons > *, ytd-watch-metadata #actions ytd-menu-renderer > yt-button-shape')).map(el => ({
           parent: el.parentElement?.id || el.parentElement?.tagName.toLowerCase(),
           tag: el.tagName.toLowerCase(),
@@ -216,7 +225,10 @@
         })),
         playerUi: {
           cinematicsDisplay: this.displayOf(watchPage.querySelector('#cinematics')),
-          autoplayDisplay: this.displayOf(watchPage.querySelector('.ytp-autonav-toggle-button')),
+          autoplayDisplay: this.displayOf(
+            watchPage.querySelector('.ytp-autonav-toggle') ||
+            watchPage.querySelector('.ytp-autonav-toggle-button')
+          ),
           chaptersDisplay: this.displayOf(watchPage.querySelector('.ytp-chapter-container')),
           heatMapDisplay: this.displayOf(watchPage.querySelector('.ytp-heat-map, .ytp-heat-map-container')),
           paidPromoDisplay: this.displayOf(watchPage.querySelector('.ytp-paid-content-overlay')),
@@ -225,7 +237,11 @@
       } : null;
 
       const subsBrowse = document.querySelector('ytd-browse[page-subtype="subscriptions"]:not([hidden])');
+      const subsGrid = subsBrowse?.querySelector('ytd-rich-grid-renderer');
       const subscriptions = subsBrowse ? {
+        gridItemsPerRowVar: subsGrid ? getComputedStyle(subsGrid).getPropertyValue('--ytd-rich-grid-items-per-row').trim() : null,
+        richItemCount: subsBrowse.querySelectorAll('ytd-rich-item-renderer').length,
+        watchedProgressVisible: Array.from(subsBrowse.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
         sections: Array.from(subsBrowse.querySelectorAll('ytd-rich-section-renderer')).slice(0, 10).map(sec => ({
           display: this.displayOf(sec),
           hasRichShelf: !!sec.querySelector('ytd-rich-shelf-renderer'),
@@ -235,7 +251,15 @@
         }))
       } : null;
 
-      return { browsePages, header, sidebar, home, search, watch, subscriptions };
+      const chanBrowse = document.querySelector('ytd-browse[page-subtype="channels"]:not([hidden])');
+      const chanGrid = chanBrowse?.querySelector('ytd-rich-grid-renderer');
+      const channel = chanBrowse ? {
+        gridItemsPerRowVar: chanGrid ? getComputedStyle(chanGrid).getPropertyValue('--ytd-rich-grid-items-per-row').trim() : null,
+        richItemCount: chanBrowse.querySelectorAll('ytd-rich-item-renderer').length,
+        watchedProgressVisible: Array.from(chanBrowse.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none')
+      } : null;
+
+      return { browsePages, header, sidebar, home, search, watch, subscriptions, channel };
     }
   };
 
@@ -267,9 +291,13 @@
           const attr = m.attributeName ? m.attributeName.toLowerCase() : '';
           if (
             attr.startsWith('data-zm-yt_home_videosperrow') ||
+            attr.startsWith('data-zm-yt_subscriptions_videosperrow') ||
+            attr.startsWith('data-zm-yt_channel_videosperrow') ||
             attr === 'data-zm-yt_home_hideads' ||
             attr === 'data-zm-yt_home_hideshorts' ||
-            attr === 'data-zm-yt_home_hidefeedshelves'
+            attr === 'data-zm-yt_home_hidefeedshelves' ||
+            attr === 'data-zm-yt_subscriptions_hideshorts' ||
+            attr === 'data-zm-yt_subscriptions_hidemostrelevant'
           ) {
             this.scheduleUpdate();
             break;

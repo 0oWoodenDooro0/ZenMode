@@ -801,6 +801,80 @@ export function evaluateYouTubeCase({
       );
     }
 
+    if (baseDom.search?.chaptersVisible && !settings.yt_search_hideChapters) {
+      const preserved = activeDom.search?.chaptersVisible === true;
+      addCheck(
+        checks,
+        'search_chapters_preserved',
+        preserved ? 'pass' : 'fail',
+        `chaptersVisible: ${baseDom.search.chaptersVisible} -> ${activeDom.search?.chaptersVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'search_chapters_preserved',
+        'skip',
+        'No chapter expanders visible in baseline (or hideChapters enabled)'
+      );
+    }
+
+    if (baseDom.search?.watchedProgressVisible === true && settings.yt_search_hideWatchedProgress) {
+      const hidden = activeDom.search?.watchedProgressVisible === false;
+      addCheck(
+        checks,
+        'search_watched_progress_hidden',
+        hidden ? 'pass' : 'fail',
+        `watchedProgressVisible: ${baseDom.search.watchedProgressVisible} -> ${activeDom.search?.watchedProgressVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'search_watched_progress_hidden',
+        'skip',
+        'No watched progress indicator in baseline search results'
+      );
+    }
+
+    if (typeof domMetrics.searchResultCount === 'number') {
+      addCheck(
+        checks,
+        'search_results_preserved',
+        domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
+        `Visible search video renderers: ${domMetrics.searchResultCount}`
+      );
+    }
+  }
+
+  if (routeId === 'search' && presetId === 'search-chapters') {
+    if (baseDom.search?.chaptersVisible) {
+      const hidden = !activeDom.search?.chaptersVisible;
+      addCheck(
+        checks,
+        'search_chapters_hidden',
+        hidden ? 'pass' : 'fail',
+        `chaptersVisible: ${baseDom.search.chaptersVisible} -> ${activeDom.search?.chaptersVisible}`
+      );
+    } else {
+      addCheck(checks, 'search_chapters_hidden', 'skip', 'No chapter expanders visible in baseline');
+    }
+
+    if (baseDom.search?.aiSummaryVisible && !settings.yt_search_hideAiSummaries) {
+      const preserved = activeDom.search?.aiSummaryVisible === true;
+      addCheck(
+        checks,
+        'search_ai_summaries_preserved',
+        preserved ? 'pass' : 'fail',
+        `aiSummaryVisible: ${baseDom.search.aiSummaryVisible} -> ${activeDom.search?.aiSummaryVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'search_ai_summaries_preserved',
+        'skip',
+        'No AI summary visible in baseline (or hideAiSummaries enabled)'
+      );
+    }
+
     if (typeof domMetrics.searchResultCount === 'number') {
       addCheck(
         checks,
@@ -1007,6 +1081,42 @@ export function evaluateYouTubeCase({
           : `Still visible player UI: ${stillVisible.join(', ')}`
       );
     }
+
+    // watch_shop_button_hidden: action-bar Shop button must hide when hideStore is enabled.
+    if (isVisible(baseWatch?.shopButtonDisplay) && settings.yt_video_hideStore) {
+      const hidden = !isVisible(activeWatch?.shopButtonDisplay);
+      addCheck(
+        checks,
+        'watch_shop_button_hidden',
+        hidden ? 'pass' : 'fail',
+        `shopButtonDisplay: ${baseWatch.shopButtonDisplay} -> ${activeWatch?.shopButtonDisplay}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'watch_shop_button_hidden',
+        'skip',
+        'No visible Shop action button in baseline'
+      );
+    }
+
+    // watch_watched_progress_hidden: suggested/watch thumbnail progress bars must hide.
+    if (baseWatch?.watchedProgressVisible === true && settings.yt_video_hideWatchedProgress) {
+      const hidden = activeWatch?.watchedProgressVisible === false;
+      addCheck(
+        checks,
+        'watch_watched_progress_hidden',
+        hidden ? 'pass' : 'fail',
+        `watchedProgressVisible: ${baseWatch.watchedProgressVisible} -> ${activeWatch?.watchedProgressVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'watch_watched_progress_hidden',
+        'skip',
+        'No watched progress indicator in baseline watch page'
+      );
+    }
   }
 
   if (routeId === 'channel' && presetId === 'home-zen') {
@@ -1024,6 +1134,41 @@ export function evaluateYouTubeCase({
         'skip',
         'channelContentsVisible metric unavailable'
       );
+    }
+  }
+
+  if (routeId === 'channel' && presetId === 'channel-zen') {
+    const baseChan = baseDom.channel;
+    const activeChan = activeDom.channel;
+
+    if (baseChan?.watchedProgressVisible === true && settings.yt_channel_hideWatchedProgress) {
+      const hidden = activeChan?.watchedProgressVisible === false;
+      addCheck(
+        checks,
+        'channel_watched_progress_hidden',
+        hidden ? 'pass' : 'fail',
+        `watchedProgressVisible: ${baseChan.watchedProgressVisible} -> ${activeChan?.watchedProgressVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'channel_watched_progress_hidden',
+        'skip',
+        'No watched progress indicator in baseline channel grid'
+      );
+    }
+
+    if (baseChan && baseChan.richItemCount > 0 && settings.yt_channel_videosPerRow) {
+      const expectedCols = String(settings.yt_channel_videosPerRow);
+      const actualCols = activeChan?.gridItemsPerRowVar;
+      addCheck(
+        checks,
+        'channel_grid_columns',
+        actualCols === expectedCols ? 'pass' : 'fail',
+        `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
+      );
+    } else {
+      addCheck(checks, 'channel_grid_columns', 'skip', 'No rich items in baseline channel grid');
     }
   }
 
@@ -1084,6 +1229,38 @@ export function evaluateYouTubeCase({
         passed ? 'pass' : 'fail',
         `Visible most-relevant shelves: ${baseMostRelevant.length} -> ${activeMostRelevant.length}; plain sections lost: ${plainLost.length}`
       );
+    }
+
+    const baseSubs = baseDom.subscriptions;
+    const activeSubs = activeDom.subscriptions;
+    if (baseSubs?.watchedProgressVisible === true && settings.yt_subscriptions_hideWatchedProgress) {
+      const hidden = activeSubs?.watchedProgressVisible === false;
+      addCheck(
+        checks,
+        'subscriptions_watched_progress_hidden',
+        hidden ? 'pass' : 'fail',
+        `watchedProgressVisible: ${baseSubs.watchedProgressVisible} -> ${activeSubs?.watchedProgressVisible}`
+      );
+    } else {
+      addCheck(
+        checks,
+        'subscriptions_watched_progress_hidden',
+        'skip',
+        'No watched progress indicator in baseline subscriptions feed'
+      );
+    }
+
+    if (baseSubs && baseSubs.richItemCount > 0 && settings.yt_subscriptions_videosPerRow) {
+      const expectedCols = String(settings.yt_subscriptions_videosPerRow);
+      const actualCols = activeSubs?.gridItemsPerRowVar;
+      addCheck(
+        checks,
+        'subscriptions_grid_columns',
+        actualCols === expectedCols ? 'pass' : 'fail',
+        `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
+      );
+    } else {
+      addCheck(checks, 'subscriptions_grid_columns', 'skip', 'No rich items in baseline subscriptions grid');
     }
   }
 
