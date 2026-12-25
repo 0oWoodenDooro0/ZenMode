@@ -168,8 +168,8 @@
       } : null;
 
       const searchPage = document.querySelector('ytd-search:not([hidden])');
-      const searchAiSummarySelector = 'ytd-expandable-metadata-renderer[has-video-summary], ytd-expandable-metadata-renderer[is-ai-summary], ytd-expandable-metadata-renderer:has(video-summary-content-view-model), yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer))';
-      const searchChaptersSelector = 'ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-macro-markers-list-item-renderer), ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-horizontal-card-list-renderer), yt-expandable-metadata-view-model:has(ytd-macro-markers-list-item-renderer)';
+      const searchAiSummarySelector = 'ytd-expandable-metadata-renderer[has-video-summary], ytd-expandable-metadata-renderer[is-ai-summary], ytd-expandable-metadata-renderer:has(video-summary-content-view-model), yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer)):not(:has(ytd-horizontal-card-list-renderer))';
+      const searchChaptersSelector = 'ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer), ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer), yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer), yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer)';
       const search = searchPage ? {
         gridShelves: Array.from(searchPage.querySelectorAll('grid-shelf-view-model')).slice(0, 10).map(el => ({
           display: this.displayOf(el),
@@ -197,7 +197,7 @@
         commentsDisplay: this.displayOf(watchPage.querySelector('#comments')),
         secondaryResultsDisplay: this.displayOf(watchPage.querySelector('ytd-watch-next-secondary-results-renderer')),
         shopButtonDisplay: this.displayOf(watchPage.querySelector(
-          '#flexible-item-buttons yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"]), #top-level-buttons-computed yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"])'
+          '#flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]), #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"])'
         )),
         watchedProgressVisible: Array.from(watchPage.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
         actionButtons: Array.from(watchPage.querySelectorAll('ytd-watch-metadata #top-level-buttons-computed > *, ytd-watch-metadata #flexible-item-buttons > *, ytd-watch-metadata #actions ytd-menu-renderer > yt-button-shape')).map(el => ({

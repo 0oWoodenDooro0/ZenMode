@@ -450,10 +450,10 @@ html[data-zm-yt_video_hideStore] #below ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] yt-shopping-shelf-view-model,
 html[data-zm-yt_video_hideStore] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-shopping"],
-html[data-zm-yt_video_hideStore] #flexible-item-buttons yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"]),
-html[data-zm-yt_video_hideStore] #top-level-buttons-computed yt-button-view-model:has(button[aria-label*="Shop" i], button[aria-label*="購物"], button[aria-label*="商店"]),
-html[data-zm-yt_video_hideStore] ytd-menu-service-item-renderer:has([aria-label*="Shop" i], [aria-label*="購物"], [aria-label*="商店"]),
-html[data-zm-yt_video_hideStore] yt-list-item-view-model:has([aria-label*="Shop" i], [aria-label*="購物"], [aria-label*="商店"]) {
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
   display: none !important;
 }
 
@@ -561,14 +561,15 @@ html[data-zm-yt_sidebar_hideSignInPromo] ytd-guide-signin-promo-renderer {
 html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer[has-video-summary],
 html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer[is-ai-summary],
 html[data-zm-yt_search_hideAiSummaries] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:has(video-summary-content-view-model),
-html[data-zm-yt_search_hideAiSummaries] ytd-search yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer)) {
+html[data-zm-yt_search_hideAiSummaries] ytd-search yt-expandable-metadata-view-model:not(:has(ytd-macro-markers-list-item-renderer)):not(:has(ytd-horizontal-card-list-renderer)) {
   display: none !important;
 }
 
 /* Search: Hide Chapters (Search-scoped chapter expanders only; excludes AI summaries) */
-html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-macro-markers-list-item-renderer),
-html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):has(ytd-horizontal-card-list-renderer),
-html[data-zm-yt_search_hideChapters] ytd-search yt-expandable-metadata-view-model:has(ytd-macro-markers-list-item-renderer) {
+html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search ytd-video-renderer ytd-expandable-metadata-renderer:not([has-video-summary]):not([is-ai-summary]):not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-macro-markers-list-item-renderer),
+html[data-zm-yt_search_hideChapters] ytd-search yt-expandable-metadata-view-model:not(:has(video-summary-content-view-model)):has(ytd-horizontal-card-list-renderer) {
   display: none !important;
 }
 

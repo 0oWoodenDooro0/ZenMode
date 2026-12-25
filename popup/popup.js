@@ -115,7 +115,7 @@ const siteConfig = [
           { id: "hideMostRelevant", label: "Hide Most Relevant", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
-          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3 },
+          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
         ]
       },
       {
@@ -123,7 +123,7 @@ const siteConfig = [
         options: [
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
-          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3 },
+          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
         ]
       },
     ]
@@ -448,11 +448,17 @@ async function saveSetting(siteKey, fullId, value) {
 async function resetSettings(siteKey, config) {
   const storageKey = `zm_settings_${siteKey}`;
   const defaultSettings = {};
+  const messageSettings = {};
 
   config.categories.forEach(cat => {
     cat.options.forEach(opt => {
       const fullId = `${config.prefix}_${cat.name.toLowerCase()}_${opt.id}`;
-      defaultSettings[fullId] = opt.default;
+      if (opt.clearOnReset) {
+        messageSettings[fullId] = false;
+      } else {
+        defaultSettings[fullId] = opt.default;
+        messageSettings[fullId] = opt.default;
+      }
     });
   });
 
@@ -466,7 +472,7 @@ async function resetSettings(siteKey, config) {
     if (tab?.id) {
       chrome.tabs.sendMessage(tab.id, {
         type: "UPDATE_SETTINGS",
-        settings: defaultSettings
+        settings: messageSettings
       });
     }
   } catch (err) {

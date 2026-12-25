@@ -1118,6 +1118,17 @@ describe('YouTube ZenMode browser behavior', () => {
             </ytd-horizontal-card-list-renderer>
           </ytd-expandable-metadata-renderer>
         </ytd-video-renderer>
+        <ytd-video-renderer id="search-chapters-vm-video">
+          <yt-expandable-metadata-view-model id="chapters-vm-cardlist">
+            <ytd-horizontal-card-list-renderer></ytd-horizontal-card-list-renderer>
+          </yt-expandable-metadata-view-model>
+        </ytd-video-renderer>
+        <ytd-video-renderer id="search-ai-unflagged-cardlist">
+          <ytd-expandable-metadata-renderer show-prominent-label id="ai-unflagged-with-cardlist">
+            <video-summary-content-view-model></video-summary-content-view-model>
+            <ytd-horizontal-card-list-renderer></ytd-horizontal-card-list-renderer>
+          </ytd-expandable-metadata-renderer>
+        </ytd-video-renderer>
         <ytd-video-renderer id="search-regular-video">
           <ytd-video-metadata-renderer id="regular-meta">Regular metadata</ytd-video-metadata-renderer>
         </ytd-video-renderer>
@@ -1162,14 +1173,18 @@ describe('YouTube ZenMode browser behavior', () => {
               collapsedLabel: vis('#ai-meta-collapsed'),
               aiSummaryFlag: vis('#ai-meta-flag'),
               viewModel: vis('#ai-vm'),
+              aiUnflaggedCardlist: vis('#ai-unflagged-with-cardlist'),
               chaptersPreserved: vis('#chapters-meta-collapsed'),
+              chaptersVmCardlistPreserved: vis('#chapters-vm-cardlist'),
               regularMeta: vis('#regular-meta'),
               homeBleed: vis('#home-ai-vm'),
             })),
             searchChapters: toggle('data-zm-yt_search_hideChapters', () => ({
               chaptersHidden: vis('#chapters-meta-collapsed'),
+              chaptersVmHidden: vis('#chapters-vm-cardlist'),
               aiSummaryPreserved: vis('#ai-meta-collapsed'),
               aiFlagPreserved: vis('#ai-meta-flag'),
+              aiUnflaggedCardlistPreserved: vis('#ai-unflagged-with-cardlist'),
               regularMeta: vis('#regular-meta'),
               homeBleed: vis('#home-chapters-meta'),
             })),
@@ -1182,14 +1197,18 @@ describe('YouTube ZenMode browser behavior', () => {
           collapsedLabel: false,
           aiSummaryFlag: false,
           viewModel: false,
+          aiUnflaggedCardlist: false,
           chaptersPreserved: true,
+          chaptersVmCardlistPreserved: true,
           regularMeta: true,
           homeBleed: true,
         });
         assert.deepEqual(res.searchChapters, {
           chaptersHidden: false,
+          chaptersVmHidden: false,
           aiSummaryPreserved: true,
           aiFlagPreserved: true,
+          aiUnflaggedCardlistPreserved: true,
           regularMeta: true,
           homeBleed: true,
         });
@@ -1472,8 +1491,8 @@ describe('YouTube ZenMode browser behavior', () => {
                 <yt-list-item-view-model id="li-ask"><button aria-label="Ask"><svg><path d="M480-80q0-83"></path></svg></button></yt-list-item-view-model>
                 <yt-button-view-model id="btn-shop-en"><button aria-label="Shop">Shop</button></yt-button-view-model>
                 <yt-button-view-model id="btn-shop-zh"><button aria-label="購物">購物</button></yt-button-view-model>
+                <yt-button-view-model id="btn-workshop-keep"><button aria-label="Workshop">Workshop</button></yt-button-view-model>
                 <yt-button-view-model id="btn-save-keep"><button aria-label="Save">Save</button></yt-button-view-model>
-                <yt-list-item-view-model id="li-shop-zh"><div aria-label="購物">購物</div></yt-list-item-view-model>
                 <ytd-engagement-panel-section-list-renderer id="payou-chat" target-id="PAyouchat"></ytd-engagement-panel-section-list-renderer>
               </div>
               <subscribe-button-view-model id="sub-vm">
@@ -1502,7 +1521,11 @@ describe('YouTube ZenMode browser behavior', () => {
             <ytd-compact-video-renderer id="suggested-regular"><a href="/watch?v=xyz">Regular video</a></ytd-compact-video-renderer>
           </ytd-watch-next-secondary-results-renderer>
         </div>
-      </ytd-watch-flexy>`,
+      </ytd-watch-flexy>
+      <ytd-popup-container>
+        <yt-list-item-view-model id="li-shop-zh"><div aria-label="購物">購物</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-photoshop-playlist"><div aria-label="Photoshop Tutorials">Photoshop Tutorials</div></yt-list-item-view-model>
+      </ytd-popup-container>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const vis = (sel) => {
@@ -1537,6 +1560,8 @@ describe('YouTube ZenMode browser behavior', () => {
               shopBtnEn: vis('#btn-shop-en'),
               shopBtnZh: vis('#btn-shop-zh'),
               shopListItemZh: vis('#li-shop-zh'),
+              workshopBtnPreserved: vis('#btn-workshop-keep'),
+              photoshopPlaylistPreserved: vis('#li-photoshop-playlist'),
               saveBtnPreserved: vis('#btn-save-keep'),
             })),
             endscreen: toggle('data-zm-yt_video_hideEndscreenCards', () => ({
@@ -1571,6 +1596,8 @@ describe('YouTube ZenMode browser behavior', () => {
           shopBtnEn: false,
           shopBtnZh: false,
           shopListItemZh: false,
+          workshopBtnPreserved: true,
+          photoshopPlaylistPreserved: true,
           saveBtnPreserved: true,
         });
         assert.deepEqual(res.endscreen, { endscreen: false, classic: false, modern: false });
@@ -2323,6 +2350,55 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.deepEqual(subsFirstCol, ['s0', 's4']);
       },
       { injectMainJs: true }
+    );
+  });
+
+  it('popup resetSettings clears opt-in Subscriptions and Channel videosPerRow keys so grids revert to native layout', async () => {
+    await withFixturePage(
+      `<div id="site-name"></div><div id="options-container"></div><footer><button id="copy-debug-btn"></button><button id="reset-btn"></button></footer>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(async () => {
+          const store = {
+            zm_settings_youtube: {
+              yt_subscriptions_videosPerRow: '5',
+              yt_channel_videosPerRow: '6',
+              yt_home_hideAds: true,
+            },
+          };
+          const sentMessages = [];
+          window.chrome = {
+            tabs: {
+              query: async () => [{ id: 1, url: 'https://www.youtube.com/' }],
+              sendMessage: (id, msg) => { sentMessages.push(msg); },
+            },
+            storage: {
+              local: {
+                get: async (key) => ({ [key]: store[key] }),
+                set: async (obj) => { Object.assign(store, obj); },
+              },
+            },
+          };
+          ${POPUP_JS}
+          const ytConfig = siteConfig.find((c) => c.siteKey === 'youtube');
+          await resetSettings('youtube', ytConfig);
+          const lastMsg = sentMessages[sentMessages.length - 1];
+          return {
+            hasSubsInStorage: Object.prototype.hasOwnProperty.call(store.zm_settings_youtube, 'yt_subscriptions_videosPerRow'),
+            hasChanInStorage: Object.prototype.hasOwnProperty.call(store.zm_settings_youtube, 'yt_channel_videosPerRow'),
+            subsMsgVal: lastMsg?.settings?.yt_subscriptions_videosPerRow,
+            chanMsgVal: lastMsg?.settings?.yt_channel_videosPerRow,
+            homeAdsInStorage: store.zm_settings_youtube.yt_home_hideAds,
+          };
+        })()`);
+
+        assert.deepEqual(res, {
+          hasSubsInStorage: false,
+          hasChanInStorage: false,
+          subsMsgVal: false,
+          chanMsgVal: false,
+          homeAdsInStorage: false,
+        });
+      }
     );
   });
 });
