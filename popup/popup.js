@@ -22,11 +22,16 @@ const siteConfig = [
         options: [
           { id: "hideSidebar", label: "Hide Sidebar", default: false },
           { id: "hideYoutubeLogo", label: "Hide Youtube Logo", default: false },
+          { id: "hideCountryCode", label: "Hide Country Code", default: false },
+          { id: "hideLogoDoodle", label: "Hide Logo Doodle", default: false },
           { id: "hideSearchBar", label: "Hide Search Bar", default: false },
+          { id: "hideSearchSuggestions", label: "Hide Search Suggestions", default: false },
           { id: "hideMircophoneSearchIcon", label: "Hide Mircophone Search Icon", default: false },
           { id: "hideCreateIcon", label: "Hide Create Icon", default: false },
           { id: "hideNotificationsIcon", label: "Hide Notifications Icon", default: false },
-          { id: "hideAccountIcon", label: "Hide Account Icon", default: false }
+          { id: "hideNotificationsBadge", label: "Hide Notifications Badge", default: false },
+          { id: "hideAccountIcon", label: "Hide Account Icon", default: false },
+          { id: "hideSignInButton", label: "Hide Sign In Button", default: false }
         ]
       },
       {
