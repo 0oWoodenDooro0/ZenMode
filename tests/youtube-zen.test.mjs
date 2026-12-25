@@ -13,6 +13,17 @@ const YT_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/styles.css'),
 const CORE_CONTENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/content.js'), 'utf8');
 const YT_MAIN_JS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/main.js'), 'utf8');
 const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8');
+const POPUP_CSS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.css'), 'utf8');
+const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'utf8');
+
+// Real popup markup (script/style tags stripped; popup.js + popup.css are injected separately)
+function popupBodyHtml() {
+  return POPUP_HTML
+    .replace(/<link[^>]*>/g, '')
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')
+    .replace(/^[\s\S]*?<body[^>]*>/, '')
+    .replace(/<\/body>[\s\S]*$/, '');
+}
 
 function extractYouTubePopupOptionIds() {
   const ytStart = POPUP_JS.indexOf('siteKey: "youtube"');
@@ -138,7 +149,7 @@ describe('YouTube ZenMode browser behavior', () => {
     if (userDataDir) fs.rmSync(userDataDir, { recursive: true, force: true });
   });
 
-  async function withFixturePage(bodyHtml, fn, { injectMainJs = false } = {}) {
+  async function withFixturePage(bodyHtml, fn, { injectMainJs = false, css = YT_CSS } = {}) {
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Page.enable', {}, sessionId);
@@ -147,7 +158,7 @@ describe('YouTube ZenMode browser behavior', () => {
     const startEventIdx = cdp.events.length;
 
     const { frameTree } = await cdp.send('Page.getFrameTree', {}, sessionId);
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${YT_CSS}</style></head><body>${bodyHtml}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${bodyHtml}</body></html>`;
     await cdp.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, sessionId);
 
     if (injectMainJs) {
@@ -180,6 +191,31 @@ describe('YouTube ZenMode browser behavior', () => {
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
     }
+  }
+
+  // Mocked chrome.* + real popup.js against the real popup.html/popup.css fixture.
+  async function withPopupPage(fn, { settings = {} } = {}) {
+    return withFixturePage(popupBodyHtml(), async (ctx) => {
+      const { evalPage } = ctx;
+      await evalPage(`(() => {
+        window.__store = ${JSON.stringify({ zm_settings_youtube: settings })};
+        window.__messages = [];
+        window.chrome = {
+          tabs: {
+            query: async () => [{ id: 7, url: 'https://www.youtube.com/' }],
+            sendMessage: (id, msg) => { window.__messages.push(msg); },
+          },
+          storage: {
+            local: {
+              get: async (key) => ({ [key]: window.__store[key] }),
+              set: async (obj) => { Object.assign(window.__store, obj); },
+            },
+          },
+        };
+      })()`);
+      await evalPage(POPUP_JS);
+      return fn(ctx);
+    }, { css: POPUP_CSS });
   }
 
   it('GridFixer does not throw uncaught TypeErrors on non-grid pages such as /watch', async () => {
@@ -3034,7 +3070,9 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 139, `expected >= 139 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 141, `expected >= 141 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.includes('yt_global_hideAllShorts'), 'missing yt_global_hideAllShorts in popup option ids');
+    assert.ok(popupKeys.includes('yt_global_hideAllAds'), 'missing yt_global_hideAllAds in popup option ids');
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
@@ -5117,5 +5155,830 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(variantAfter.channel.postsShelfVisible, false);
       assert.equal(variantAfter.channel.storeShelfVisible, false);
     });
+  });
+  // ---------------------------------------------------------------------------
+  // Issue #35 Slice 1: Global toggles (hideAllShorts, hideAllAds) + Master Pause
+  // ---------------------------------------------------------------------------
+
+  const GLOBAL_VIS_JS = `
+    const vis = (sel) => {
+      const nodes = document.querySelectorAll(sel);
+      if (!nodes.length) return 'missing';
+      return Array.from(nodes).every((el) => {
+        for (let n = el; n; n = n.parentElement) {
+          if (getComputedStyle(n).display === 'none') return false;
+        }
+        return true;
+      });
+    };
+  `;
+
+  it('Global hideAllShorts hides Shorts on Home, Sidebar, Mini-guide, Search, Watch, Subscriptions, and Channel while preserving regular content', async () => {
+    await withFixturePage(`<ytd-app>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer><div id="contents">
+          <ytd-rich-item-renderer id="home-video"><a href="/watch?v=abc"></a></ytd-rich-item-renderer>
+          <ytd-rich-section-renderer id="home-shelf-section">
+            <ytd-rich-shelf-renderer is-shorts id="home-shorts-shelf"><a href="/shorts"></a></ytd-rich-shelf-renderer>
+          </ytd-rich-section-renderer>
+          <ytd-rich-section-renderer id="home-grid-shorts-section">
+            <grid-shelf-view-model id="home-grid-shorts-shelf">
+              <div id="home-grid-shorts-header">Shorts</div>
+              <a href="/shorts/grid1"></a>
+            </grid-shelf-view-model>
+          </ytd-rich-section-renderer>
+          <ytd-rich-section-renderer id="home-link-shorts-section">
+            <ytd-rich-shelf-renderer id="home-link-shorts-shelf">
+              <div id="home-link-shorts-header">Shorts</div>
+              <a href="/shorts/link1"></a>
+            </ytd-rich-shelf-renderer>
+          </ytd-rich-section-renderer>
+          <ytd-rich-section-renderer id="home-regular-section">
+            <ytd-rich-shelf-renderer id="home-regular-shelf"><a href="/playlist?list=PLregular"></a></ytd-rich-shelf-renderer>
+          </ytd-rich-section-renderer>
+          <ytd-rich-item-renderer id="home-shorts-item"><a href="/shorts/abc123"></a></ytd-rich-item-renderer>
+        </div></ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-guide-renderer>
+        <ytd-mini-guide-renderer>
+          <ytd-mini-guide-entry-renderer id="mini-shorts"><a href="/shorts" title="Shorts"></a></ytd-mini-guide-entry-renderer>
+          <ytd-mini-guide-entry-renderer id="mini-shorts-svg"><svg viewBox="0 0 24 24"><path d="m13.467 1.19 6 10h-4v10l-8-16h6z"></path></svg></ytd-mini-guide-entry-renderer>
+          <ytd-mini-guide-entry-renderer id="mini-history"><a href="/feed/history"></a></ytd-mini-guide-entry-renderer>
+        </ytd-mini-guide-renderer>
+        <ytd-guide-section-renderer id="guide-section">
+          <ytd-guide-entry-renderer id="guide-shorts"><a href="/shorts"></a></ytd-guide-entry-renderer>
+          <ytd-guide-entry-renderer id="guide-subs"><a href="/feed/subscriptions"></a></ytd-guide-entry-renderer>
+        </ytd-guide-section-renderer>
+      </ytd-guide-renderer>
+      <ytd-search>
+        <grid-shelf-view-model id="search-shorts-shelf"><a href="/shorts"></a></grid-shelf-view-model>
+        <ytd-shelf-renderer id="search-reel-wrap"><ytd-reel-shelf-renderer id="search-reel"></ytd-reel-shelf-renderer></ytd-shelf-renderer>
+        <ytd-video-renderer id="search-video"><a href="/watch?v=xyz"></a></ytd-video-renderer>
+        <ytd-video-renderer id="search-shorts-video"><a href="/shorts/def456"></a></ytd-video-renderer>
+      </ytd-search>
+      <ytd-watch-flexy>
+        <div id="secondary">
+          <ytd-watch-next-secondary-results-renderer>
+            <ytd-reel-shelf-renderer id="watch-reel"></ytd-reel-shelf-renderer>
+            <yt-lockup-view-model id="watch-lockup-short"><a href="/shorts/ghi789"></a></yt-lockup-view-model>
+            <ytd-compact-video-renderer id="watch-compact"><a href="/watch?v=norm"></a></ytd-compact-video-renderer>
+          </ytd-watch-next-secondary-results-renderer>
+        </div>
+      </ytd-watch-flexy>
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-section-renderer id="subs-shorts-section"><ytd-rich-shelf-renderer is-shorts></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+        <ytd-rich-item-renderer id="subs-video"><a href="/watch?v=sub1"></a></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="subs-shorts-item"><a href="/shorts/jkl012"></a></ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <yt-tab-shape tab-title="Home" id="chan-tab-home"></yt-tab-shape>
+        <yt-tab-shape tab-title="Shorts" id="chan-tab-shorts"></yt-tab-shape>
+        <tp-yt-paper-tab aria-label="Shorts" id="chan-paper-shorts"></tp-yt-paper-tab>
+        <ytd-item-section-renderer id="chan-videos"><ytd-rich-shelf-renderer><a href="/playlist?list=PLchan"></a></ytd-rich-shelf-renderer></ytd-item-section-renderer>
+        <ytd-item-section-renderer id="chan-short-section"><ytm-shorts-lockup-view-model id="chan-lockup"></ytm-shorts-lockup-view-model></ytd-item-section-renderer>
+        <ytd-item-section-renderer id="chan-rich-short-item-section"><ytd-rich-shelf-renderer is-shorts></ytd-rich-shelf-renderer></ytd-item-section-renderer>
+        <ytd-rich-section-renderer id="chan-grid-short-section"><grid-shelf-view-model><a href="/shorts/cg1"></a></grid-shelf-view-model></ytd-rich-section-renderer>
+        <ytd-rich-item-renderer id="chan-short-item"><a href="/shorts/mno345"></a></ytd-rich-item-renderer>
+      </ytd-browse>
+    </ytd-app>`, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {
+        ${GLOBAL_VIS_JS}
+        const hiddenTargets = ['home-shelf-section', 'home-shorts-shelf', 'home-grid-shorts-section', 'home-grid-shorts-header',
+          'home-link-shorts-section', 'home-link-shorts-header', 'home-shorts-item', 'guide-shorts', 'mini-shorts', 'mini-shorts-svg',
+          'search-shorts-shelf', 'search-reel-wrap', 'search-shorts-video', 'watch-reel', 'watch-lockup-short',
+          'subs-shorts-section', 'subs-shorts-item', 'chan-tab-shorts', 'chan-paper-shorts', 'chan-short-section',
+          'chan-rich-short-item-section', 'chan-grid-short-section', 'chan-short-item'];
+        const keepTargets = ['home-video', 'home-regular-section', 'guide-subs', 'mini-history', 'search-video',
+          'watch-compact', 'subs-video', 'chan-tab-home', 'chan-videos'];
+        const report = () => Object.fromEntries([...hiddenTargets, ...keepTargets].map((id) => [id, vis('#' + id)]));
+        const before = report();
+        document.documentElement.setAttribute('data-zm-yt_global_hideAllShorts', 'true');
+        const on = report();
+        document.documentElement.removeAttribute('data-zm-yt_global_hideAllShorts');
+        const after = report();
+        return { before, on, after };
+      })()`);
+
+      for (const [id, v] of Object.entries(res.before)) {
+        assert.equal(v, true, `${id} should be visible before the toggle`);
+      }
+      for (const id of ['home-shelf-section', 'home-shorts-shelf', 'home-grid-shorts-section', 'home-grid-shorts-header',
+        'home-link-shorts-section', 'home-link-shorts-header', 'home-shorts-item', 'guide-shorts', 'mini-shorts', 'mini-shorts-svg',
+        'search-shorts-shelf', 'search-reel-wrap', 'search-shorts-video', 'watch-reel', 'watch-lockup-short',
+        'subs-shorts-section', 'subs-shorts-item', 'chan-tab-shorts', 'chan-paper-shorts', 'chan-short-section',
+        'chan-rich-short-item-section', 'chan-grid-short-section', 'chan-short-item']) {
+        assert.equal(res.on[id], false, `hideAllShorts must hide ${id}`);
+      }
+      for (const id of ['home-video', 'home-regular-section', 'guide-subs', 'mini-history', 'search-video',
+        'watch-compact', 'subs-video', 'chan-tab-home', 'chan-videos']) {
+        assert.equal(res.on[id], true, `hideAllShorts must preserve ${id}`);
+      }
+      for (const [id, v] of Object.entries(res.after)) {
+        assert.equal(v, true, `${id} must be restored after removing the toggle`);
+      }
+    });
+  });
+
+  it('Global hideAllAds hides Home/Search/Watch ads and promo overlays while preserving regular videos and non-promo dialogs', async () => {
+    await withFixturePage(`<ytd-app>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer><div id="contents">
+          <ytd-rich-item-renderer id="home-ad"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer id="home-infeed-ad"><ytd-in-feed-ad-layout-renderer></ytd-in-feed-ad-layout-renderer></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer id="home-sparkle"><ytd-promoted-sparkles-web-renderer></ytd-promoted-sparkles-web-renderer></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer id="home-video"><a href="/watch?v=abc"></a></ytd-rich-item-renderer>
+        </div></ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-search>
+        <ytd-ad-slot-renderer id="search-ad"></ytd-ad-slot-renderer>
+        <ytd-search-pyv-renderer id="search-pyv"></ytd-search-pyv-renderer>
+        <ytd-promoted-sparkles-text-search-renderer id="search-sparkles-text"></ytd-promoted-sparkles-text-search-renderer>
+        <ytd-in-feed-ad-layout-renderer id="search-infeed"></ytd-in-feed-ad-layout-renderer>
+        <ytd-promoted-video-renderer id="search-promoted-video"></ytd-promoted-video-renderer>
+        <ytd-video-renderer id="search-video"><a href="/watch?v=xyz"></a></ytd-video-renderer>
+      </ytd-search>
+      <ytd-watch-flexy>
+        <div id="secondary">
+          <div id="player-ads"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></div>
+          <ytd-player-legacy-desktop-watch-ads-renderer id="watch-legacy-ads"></ytd-player-legacy-desktop-watch-ads-renderer>
+          <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-ads" id="watch-ads-panel"></ytd-engagement-panel-section-list-renderer>
+          <ytd-companion-slot-renderer id="watch-companion"></ytd-companion-slot-renderer>
+          <ytd-in-feed-ad-layout-renderer id="watch-infeed"></ytd-in-feed-ad-layout-renderer>
+          <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-ads-business-agent-chat" id="watch-biz-chat"></ytd-engagement-panel-section-list-renderer>
+          <ytd-watch-metadata id="watch-meta"><h1>Regular Video</h1></ytd-watch-metadata>
+        </div>
+      </ytd-watch-flexy>
+      <ytd-popup-container>
+        <tp-yt-paper-dialog id="dialog-mealbar"><ytd-mealbar-promo-renderer></ytd-mealbar-promo-renderer></tp-yt-paper-dialog>
+        <tp-yt-paper-dialog id="dialog-save"><div>Save to playlist</div></tp-yt-paper-dialog>
+      </ytd-popup-container>
+      <ytd-mealbar-promo-renderer id="global-mealbar"></ytd-mealbar-promo-renderer>
+      <yt-mealbar-promo-renderer id="global-mealbar-alt"></yt-mealbar-promo-renderer>
+      <ytd-enforcement-message-view-model id="global-enforcement"></ytd-enforcement-message-view-model>
+      <ytd-primetime-promo-renderer id="global-primetime"></ytd-primetime-promo-renderer>
+      <ytd-banner-promo-renderer id="global-banner-promo"></ytd-banner-promo-renderer>
+      <ytd-statement-banner-renderer id="global-statement"></ytd-statement-banner-renderer>
+      <ytd-brand-video-shelf-renderer id="global-brand-shelf"></ytd-brand-video-shelf-renderer>
+      <ytd-brand-video-singleton-renderer id="global-brand-singleton"></ytd-brand-video-singleton-renderer>
+    </ytd-app>`, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {
+        ${GLOBAL_VIS_JS}
+        const hiddenTargets = ['home-ad', 'home-infeed-ad', 'home-sparkle',
+          'search-ad', 'search-pyv', 'search-sparkles-text', 'search-infeed', 'search-promoted-video',
+          'player-ads', 'watch-legacy-ads', 'watch-ads-panel', 'watch-companion', 'watch-infeed', 'watch-biz-chat',
+          'dialog-mealbar', 'global-mealbar', 'global-mealbar-alt', 'global-enforcement', 'global-primetime',
+          'global-banner-promo', 'global-statement', 'global-brand-shelf', 'global-brand-singleton'];
+        const keepTargets = ['home-video', 'search-video', 'watch-meta', 'dialog-save'];
+        const report = () => Object.fromEntries([...hiddenTargets, ...keepTargets].map((id) => [id, vis('#' + id)]));
+        const before = report();
+        document.documentElement.setAttribute('data-zm-yt_global_hideAllAds', 'true');
+        const on = report();
+        document.documentElement.removeAttribute('data-zm-yt_global_hideAllAds');
+        const after = report();
+        return { before, on, after };
+      })()`);
+
+      for (const [id, v] of Object.entries(res.before)) {
+        assert.equal(v, true, `${id} should be visible before the toggle`);
+      }
+      for (const id of ['home-ad', 'home-infeed-ad', 'home-sparkle',
+        'search-ad', 'search-pyv', 'search-sparkles-text', 'search-infeed', 'search-promoted-video',
+        'player-ads', 'watch-legacy-ads', 'watch-ads-panel', 'watch-companion', 'watch-infeed', 'watch-biz-chat',
+        'dialog-mealbar', 'global-mealbar', 'global-mealbar-alt', 'global-enforcement', 'global-primetime',
+        'global-banner-promo', 'global-statement', 'global-brand-shelf', 'global-brand-singleton']) {
+        assert.equal(res.on[id], false, `hideAllAds must hide ${id}`);
+      }
+      for (const id of ['home-video', 'search-video', 'watch-meta', 'dialog-save']) {
+        assert.equal(res.on[id], true, `hideAllAds must preserve ${id}`);
+      }
+      for (const [id, v] of Object.entries(res.after)) {
+        assert.equal(v, true, `${id} must be restored after removing the toggle`);
+      }
+    });
+  });
+
+  it('Master Pause (__paused) clears active options, bypasses the Home videosPerRow default, reports paused snapshots, and restores cleanly via applySettings/storage/UPDATE_SETTINGS', async () => {
+    await withFixturePage(`<ytd-app>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer id="home-grid"><div id="contents">
+          <ytd-rich-item-renderer id="gi0"></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer id="gi1"></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer id="gi2"></ytd-rich-item-renderer>
+        </div></ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-shelf-renderer id="chan-shelf"><a href="/shorts"></a></ytd-rich-shelf-renderer>
+      </ytd-browse>
+    </ytd-app>`, async ({ evalPage }) => {
+      const stateJs = `(() => {
+        const d = document.documentElement;
+        const attrs = Array.from(d.attributes).filter(a => a.name.startsWith('data-zm-')).map(a => a.name);
+        const vars = [];
+        for (let i = 0; i < d.style.length; i++) vars.push(d.style.item(i));
+        return {
+          site: d.getAttribute('data-zm-site'),
+          paused: d.getAttribute('data-zm-paused'),
+          attrs, vars,
+          rows: d.getAttribute('data-zm-yt_home_videosPerRow'),
+          varValue: d.style.getPropertyValue('--zm-yt_home_videosPerRow'),
+          shorts: d.getAttribute('data-zm-yt_global_hideAllShorts'),
+          trailer: d.getAttribute('data-zm-yt_channel_hideTrailer'),
+          computedRows: getComputedStyle(document.getElementById('home-grid')).getPropertyValue('--ytd-rich-grid-items-per-row').trim(),
+        };
+      })()`;
+
+      await evalPage(`(() => {
+        window.__store = { yt_home_videosPerRow: 4, yt_global_hideAllShorts: true, yt_channel_hideTrailer: true };
+        window.chrome = {
+          runtime: {
+            getManifest: () => ({ version: '2.0' }),
+            onMessage: { addListener(fn) { window.__msgListener = fn; } },
+          },
+          storage: {
+            local: { get: async (k) => ({ [k]: window.__store }) },
+            onChanged: { addListener(fn) { window.__storageListener = fn; } },
+          },
+        };
+      })()`);
+      await evalPage(CORE_CONTENT_JS);
+      await evalPage(YT_MAIN_JS);
+      await evalPage(`window.ZenEngine.applySettings()`);
+
+      // Not paused: options applied normally.
+      let s = await evalPage(stateJs);
+      assert.equal(s.site, 'youtube');
+      assert.equal(s.paused, null);
+      assert.equal(s.rows, '4');
+      assert.equal(s.varValue, '4');
+      assert.equal(s.shorts, 'true');
+      assert.equal(s.trailer, 'true');
+      assert.equal(s.computedRows, '4', 'videosPerRow default must apply when not paused');
+
+      // UPDATE_SETTINGS message pauses: keeps site+paused only, drops every --zm-* var.
+      await evalPage(`new Promise((resolve) => {
+        window.__msgListener({ type: 'UPDATE_SETTINGS', settings: { __paused: true } }, {}, resolve);
+        setTimeout(resolve, 25);
+      })`);
+      s = await evalPage(stateJs);
+      assert.equal(s.paused, 'true');
+      assert.deepEqual(s.attrs.slice().sort(), ['data-zm-paused', 'data-zm-site']);
+      assert.deepEqual(s.vars.filter((v) => v.startsWith('--zm-')), []);
+      assert.equal(s.computedRows, '', 'paused must bypass the Home videosPerRow default');
+      assert.equal(s.rows, null);
+      assert.equal(s.shorts, null);
+      assert.equal(s.trailer, null, 'paused must strip the trailer-stopper option (disables ChannelTrailerStopper)');
+
+      // Partial UPDATE_SETTINGS omitting __paused while paused must NOT unpause or leak attributes.
+      await evalPage(`new Promise((resolve) => {
+        window.__msgListener({ type: 'UPDATE_SETTINGS', settings: { yt_home_hideAds: true, yt_home_hideMixes: undefined } }, {}, resolve);
+        setTimeout(resolve, 25);
+      })`);
+      s = await evalPage(stateJs);
+      assert.equal(s.paused, 'true', 'partial UPDATE_SETTINGS while paused must stay paused');
+      assert.deepEqual(s.attrs.slice().sort(), ['data-zm-paused', 'data-zm-site']);
+
+      // Storage-persisted paused state keeps working and snapshots report it.
+      await evalPage(`(() => {
+        window.__store = { ...window.__store, __paused: true };
+        window.__storageListener({ zm_settings_youtube: { newValue: window.__store } }, 'local');
+      })()`);
+      const snapRes = await evalPage(`Promise.race([
+        new Promise((resolve) => { window.__msgListener({ type: 'GET_DEBUG_SNAPSHOT' }, {}, resolve); }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('GET_DEBUG_SNAPSHOT timeout')), 2000)),
+      ])`);
+      assert.equal(snapRes.ok, true);
+      assert.equal(snapRes.snapshot.paused, true);
+      assert.equal('__paused' in snapRes.snapshot.activeSettings, false);
+      assert.equal(snapRes.snapshot.activeSettings.yt_home_videosPerRow, 4);
+      assert.equal(snapRes.snapshot.schema, 'zenmode-debug/v1');
+
+      // Unpause via storage change restores every saved option cleanly.
+      await evalPage(`(() => {
+        window.__store = { yt_home_videosPerRow: 4, yt_global_hideAllShorts: true, yt_channel_hideTrailer: true, __paused: false };
+        window.__storageListener({ zm_settings_youtube: { newValue: window.__store } }, 'local');
+      })()`);
+      s = await evalPage(stateJs);
+      assert.equal(s.paused, null);
+      assert.equal(s.rows, '4');
+      assert.equal(s.varValue, '4');
+      assert.equal(s.shorts, 'true');
+      assert.equal(s.trailer, 'true', 'unpausing must restore the trailer-stopper option');
+      assert.equal(s.computedRows, '4');
+
+      // applySettings() path: paused wins; unpause re-applies.
+      await evalPage(`(() => { window.__store = { yt_home_videosPerRow: 5, __paused: true }; return window.ZenEngine.applySettings(); })()`);
+      s = await evalPage(stateJs);
+      assert.equal(s.paused, 'true');
+      assert.equal(s.rows, null);
+      assert.equal(s.computedRows, '');
+
+      await evalPage(`(() => { window.__store = { yt_home_videosPerRow: 5, __paused: false }; return window.ZenEngine.applySettings(); })()`);
+      s = await evalPage(stateJs);
+      assert.equal(s.paused, null);
+      assert.equal(s.rows, '5');
+      assert.equal(s.computedRows, '5');
+
+      // UPDATE_SETTINGS with replace:true swaps the whole active set (clearMissing).
+      await evalPage(`new Promise((resolve) => {
+        window.__msgListener({ type: 'UPDATE_SETTINGS', settings: { yt_global_hideAllShorts: true } }, {}, resolve);
+        setTimeout(resolve, 25);
+      })`);
+      s = await evalPage(stateJs);
+      assert.equal(s.rows, '5', 'without replace, prior options must be kept');
+      assert.equal(s.shorts, 'true');
+      await evalPage(`new Promise((resolve) => {
+        window.__msgListener({ type: 'UPDATE_SETTINGS', settings: { yt_global_hideAllShorts: true }, replace: true }, {}, resolve);
+        setTimeout(resolve, 25);
+      })`);
+      s = await evalPage(stateJs);
+      assert.equal(s.rows, null);
+      assert.equal(s.shorts, 'true');
+    });
+  });
+
+  it('Master Pause disables ShortsRedirect even when the redirect option is saved ON, and unpausing re-enables it', async () => {
+    await withShortsSite('/shorts/pauseMe12345', async ({ evalPage, waitForPathname }) => {
+      await evalPage(`(() => {
+        window.__store = { yt_shorts_redirectToWatch: true, __paused: true };
+        window.chrome = {
+          runtime: { getManifest: () => ({ version: '2.0' }), onMessage: { addListener(fn) { window.__msgListener = fn; } } },
+          storage: {
+            local: { get: async (k) => ({ [k]: window.__store }) },
+            onChanged: { addListener(fn) { window.__storageListener = fn; } },
+          },
+        };
+      })()`);
+      await evalPage(CORE_CONTENT_JS);
+      await evalPage(YT_MAIN_JS);
+      await evalPage(`window.ZenEngine.applySettings()`);
+      await evalPage(`new Promise(r => setTimeout(r, 300))`);
+
+      assert.equal(await evalPage(`document.documentElement.getAttribute('data-zm-paused')`), 'true');
+      assert.equal(await evalPage(`document.documentElement.getAttribute('data-zm-yt_shorts_redirectToWatch')`), null,
+        'paused must strip the redirect option attribute');
+      assert.equal(await evalPage(`location.pathname`), '/shorts/pauseMe12345', 'must NOT redirect while paused');
+
+      // Unpause via storage change: redirect option returns and takes effect immediately.
+      await evalPage(`(() => {
+        window.__store = { yt_shorts_redirectToWatch: true, __paused: false };
+        window.__storageListener({ zm_settings_youtube: { newValue: window.__store } }, 'local');
+        return new Promise((resolve) => setTimeout(() => resolve(true), 50));
+      })()`).catch(() => {}); // location.replace may destroy the execution context
+
+      const state = await waitForPathname('/watch');
+      assert.equal(new URLSearchParams(state.search).get('v'), 'pauseMe12345');
+    });
+  });
+
+  it('GridFixer reschedules column alignment when global Shorts/Ads hides items or Master Pause drops the per-row default', async () => {
+    await withFixturePage(`<ytd-app>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer>
+          <div id="contents">
+            <ytd-rich-item-renderer id="g0"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g1"><a href="/shorts/aaa"></a></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g2"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g3"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g4"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g5"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="g6"></ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+    </ytd-app>`, async ({ evalPage }) => {
+      const firstCol = () => evalPage(`Array.from(document.querySelectorAll('#contents ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)`);
+
+      await evalPage(`new Promise(r => setTimeout(r, 700))`);
+      // Default 3-per-row on all 7 items: g0(0) g1(1) g2(2) g3(0) g4(1) g5(2) g6(0)
+      assert.deepEqual(await firstCol(), ['g0', 'g3', 'g6']);
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-yt_global_hideAllShorts', 'true')`);
+      await evalPage(`new Promise(r => setTimeout(r, 200))`);
+      // g1 hidden: g0(0) g2(1) g3(2) g4(0) g5(1) g6(2)
+      assert.deepEqual(await firstCol(), ['g0', 'g4']);
+
+      await evalPage(`(() => {
+        document.documentElement.removeAttribute('data-zm-yt_global_hideAllShorts');
+        document.documentElement.setAttribute('data-zm-yt_global_hideAllAds', 'true');
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 200))`);
+      // g2 hidden: g0(0) g1(1) g3(2) g4(0) g5(1) g6(2)
+      assert.deepEqual(await firstCol(), ['g0', 'g4']);
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-paused', 'true')`);
+      await evalPage(`new Promise(r => setTimeout(r, 200))`);
+      // Paused drops the 3-col default -> fallback 5 per row: g0(0) g1(1) g3(2) g4(3) g5(4) g6(0)
+      assert.deepEqual(await firstCol(), ['g0', 'g6']);
+
+      await evalPage(`document.documentElement.removeAttribute('data-zm-paused')`);
+      await evalPage(`new Promise(r => setTimeout(r, 200))`);
+      // Back to 3 per row with g2 still hidden.
+      assert.deepEqual(await firstCol(), ['g0', 'g4']);
+    }, { injectMainJs: true });
+  });
+
+  it('popup Slice 2: Global category renders first and every preset key maps to a real siteConfig option', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      const firstCategory = await evalPage(`document.querySelector('.category-section .category-header .category-title')?.textContent`);
+      assert.equal(firstCategory, 'Global');
+
+      const globalInputs = await evalPage(`
+        Array.from(document.querySelectorAll('.category-section input[id]')).slice(0, 2).map(i => i.id)
+      `);
+      assert.deepEqual(globalInputs, ['yt_global_hideAllShorts', 'yt_global_hideAllAds']);
+
+      const presetCheck = await evalPage(`(() => {
+        const yt = siteConfig.find(c => c.siteKey === 'youtube');
+        const valid = new Set();
+        yt.categories.forEach(cat => cat.options.forEach(opt => {
+          valid.add(\`\${yt.prefix}_\${cat.name.toLowerCase()}_\${opt.id}\`);
+        }));
+        const presets = sitePresets.youtube || [];
+        return {
+          count: presets.length,
+          labels: presets.map(p => p.label),
+          unknown: presets.flatMap(p => Object.keys(p.settings)).filter(k => !valid.has(k)),
+        };
+      })()`);
+      assert.equal(presetCheck.count, 3);
+      assert.deepEqual(presetCheck.labels, ['No Shorts', 'Clean Watch', 'Minimal Focus']);
+      assert.deepEqual(presetCheck.unknown, [], `preset settings reference unknown option keys: ${presetCheck.unknown.join(', ')}`);
+
+      // Preset buttons render in the toolbar
+      const presetButtons = await evalPage(`
+        Array.from(document.querySelectorAll('#presets-bar .preset-btn')).map(b => b.textContent)
+      `);
+      assert.deepEqual(presetButtons, ['No Shorts', 'Clean Watch', 'Minimal Focus']);
+    });
+  });
+
+  it('popup Slice 2: master pause stores __paused without losing options, syncs the tab with replace, and updates UI', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`window.__store.zm_settings_youtube.yt_home_hideAds = true;`);
+      await evalPage(`initPopup()`);
+
+      // Pause via the real switch
+      await evalPage(`(() => {
+        const t = document.getElementById('master-toggle');
+        t.checked = false;
+        t.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+
+      const paused = await evalPage(`(() => {
+        const msgs = window.__messages.filter(m => m.type === 'UPDATE_SETTINGS');
+        return {
+          stored: window.__store.zm_settings_youtube,
+          lastMsg: msgs[msgs.length - 1],
+          bodyClass: document.body.classList.contains('is-paused'),
+          bannerHidden: document.getElementById('paused-banner').hidden,
+          status: document.getElementById('master-status').textContent,
+          toggleChecked: document.getElementById('master-toggle').checked,
+        };
+      })()`);
+      assert.equal(paused.stored.__paused, true);
+      assert.equal(paused.stored.yt_home_hideAds, true, 'pause must not drop existing options');
+      assert.equal(paused.lastMsg.replace, true);
+      assert.equal(paused.lastMsg.settings.__paused, true);
+      assert.equal(paused.lastMsg.settings.yt_home_hideAds, true);
+      assert.equal(paused.bodyClass, true);
+      assert.equal(paused.bannerHidden, false);
+      assert.equal(paused.status, 'Paused');
+      assert.equal(paused.toggleChecked, false);
+
+      // Unpause restores active state and removes __paused from storage
+      await evalPage(`(() => {
+        const t = document.getElementById('master-toggle');
+        t.checked = true;
+        t.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+
+      const resumed = await evalPage(`(() => {
+        const msgs = window.__messages.filter(m => m.type === 'UPDATE_SETTINGS');
+        return {
+          stored: window.__store.zm_settings_youtube,
+          lastMsg: msgs[msgs.length - 1],
+          bodyClass: document.body.classList.contains('is-paused'),
+          bannerHidden: document.getElementById('paused-banner').hidden,
+          status: document.getElementById('master-status').textContent,
+        };
+      })()`);
+      assert.equal('__paused' in resumed.stored, false);
+      assert.equal(resumed.stored.yt_home_hideAds, true);
+      assert.equal(resumed.lastMsg.replace, true);
+      assert.equal(resumed.lastMsg.settings.__paused, false);
+      assert.equal(resumed.bodyClass, false);
+      assert.equal(resumed.bannerHidden, true);
+      assert.equal(resumed.status, 'Active');
+    }, { settings: {} });
+  });
+
+  it('popup Slice 2: option search filters by label/id/category name, auto-expands, and restores prior expand state on clear', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      // Expand Video manually before searching; everything else stays collapsed
+      await evalPage(`(() => {
+        const sections = Array.from(document.querySelectorAll('.category-section'));
+        const video = sections.find(s => s.querySelector('.category-title').textContent === 'Video');
+        video.querySelector('.category-header').click();
+      })()`);
+
+      const visibleState = () => evalPage(`(() => {
+        return Array.from(document.querySelectorAll('.category-section')).map(s => ({
+          name: s.querySelector('.category-title').textContent,
+          sectionVisible: !s.hidden,
+          expanded: s.querySelector('.category-header').classList.contains('expanded'),
+          optionsVisible: Array.from(s.querySelectorAll('.option-item')).filter(i => !i.hidden).length,
+          optionTotal: s.querySelectorAll('.option-item').length,
+        }));
+      })()`);
+
+      // Match by option id substring -> only Video shows, and only matching options
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = 'hideComments';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      let state = await visibleState();
+      let video = state.find(c => c.name === 'Video');
+      assert.equal(video.sectionVisible, true);
+      assert.ok(video.optionsVisible >= 1 && video.optionsVisible < video.optionTotal,
+        `expected only matching options visible in Video, got ${video.optionsVisible}/${video.optionTotal}`);
+      assert.equal(state.filter(c => c.sectionVisible && c.name !== 'Video').length, 0, 'non-matching sections must hide');
+
+      // Match by category name -> whole category reveals ('global' appears in no option id/label)
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = 'global';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      state = await visibleState();
+      const globalCat = state.find(c => c.name === 'Global');
+      assert.equal(globalCat.sectionVisible, true);
+      assert.equal(globalCat.optionsVisible, globalCat.optionTotal, 'category-name match reveals all options in the category');
+      assert.equal(state.filter(c => c.sectionVisible && c.name !== 'Global').length, 0);
+
+      // Zero matches -> empty state
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = 'zzz-nothing-matches';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      const emptyInfo = await evalPage(`(() => {
+        const el = document.querySelector('.empty-state.search-empty');
+        return {
+          exists: !!el,
+          visible: !!el && getComputedStyle(el).display !== 'none',
+          text: el?.textContent,
+          anySectionVisible: Array.from(document.querySelectorAll('.category-section')).some(s => getComputedStyle(s).display !== 'none'),
+        };
+      })()`);
+      assert.equal(emptyInfo.exists, true);
+      assert.equal(emptyInfo.visible, true);
+      assert.match(emptyInfo.text, /No matching options\./);
+      assert.equal(emptyInfo.anySectionVisible, false);
+
+      // Clear -> restore sections and prior expand/collapse states (Video expanded, rest collapsed)
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = '';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      state = await visibleState();
+      assert.equal(state.every(c => c.sectionVisible), true, 'all sections return after clearing');
+      assert.equal(state.find(c => c.name === 'Video').expanded, true, 'Video keeps its pre-search expanded state');
+      assert.equal(state.filter(c => c.name !== 'Video' && c.expanded).length, 0, 'other sections stay collapsed as before');
+      assert.equal(state.every(c => c.optionsVisible === c.optionTotal), true);
+      const emptyGone = await evalPage(`(() => {
+        const el = document.querySelector('.empty-state.search-empty');
+        return !el || getComputedStyle(el).display === 'none';
+      })()`);
+      assert.equal(emptyGone, true);
+    });
+  });
+
+  it('popup Slice 2: presets apply expected settings, honor clearOnReset, unpause, replace-sync, and refresh badges', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`window.__store.zm_settings_youtube = { yt_subscriptions_videosPerRow: '5', yt_channel_videosPerRow: '6', __paused: true };`);
+      await evalPage(`initPopup()`);
+
+      const clickPreset = (label) => evalPage(`(() => {
+        const btn = Array.from(document.querySelectorAll('#presets-bar .preset-btn')).find(b => b.textContent === ${JSON.stringify(label)});
+        btn.click();
+      })()`);
+
+      // Clean Watch
+      await clickPreset('Clean Watch');
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+      let res = await evalPage(`(() => {
+        const msgs = window.__messages.filter(m => m.type === 'UPDATE_SETTINGS');
+        return {
+          stored: window.__store.zm_settings_youtube,
+          lastMsg: msgs[msgs.length - 1],
+          bodyClass: document.body.classList.contains('is-paused'),
+          badges: Array.from(document.querySelectorAll('.category-section')).map(s => ({
+            name: s.querySelector('.category-title').textContent,
+            badge: s.querySelector('.category-badge')?.textContent,
+            badgeHidden: s.querySelector('.category-badge')?.hidden,
+          })),
+        };
+      })()`);
+      assert.equal(res.stored.yt_video_hideComments, true);
+      assert.equal(res.stored.yt_global_hideAllShorts, false, 'Clean Watch must not enable hideAllShorts');
+      assert.equal('__paused' in res.stored, false, 'preset applies must clear pause');
+      assert.equal(res.bodyClass, false);
+      assert.equal(res.lastMsg.replace, true);
+      assert.equal(res.lastMsg.settings.__paused, false);
+      assert.equal('__paused' in res.lastMsg.settings, true);
+      // clearOnReset opt-in keys stay out of storage even though unrelated keys were reset
+      assert.equal('__paused' in res.stored, false);
+      assert.equal(Object.prototype.hasOwnProperty.call(res.stored, 'yt_subscriptions_videosPerRow'), false,
+        'clearOnReset key must not be written back by a preset apply');
+      assert.equal(res.lastMsg.settings.yt_subscriptions_videosPerRow, false);
+      // Video badge counts the 9 enabled video options; Global shows 1
+      const videoBadge = res.badges.find(b => b.name === 'Video');
+      assert.equal(videoBadge.badge, '9');
+      assert.equal(videoBadge.badgeHidden, false);
+      const globalBadge = res.badges.find(b => b.name === 'Global');
+      assert.equal(globalBadge.badge, '1');
+      // Categories with zero active options hide their badge
+      const shortsBadge = res.badges.find(b => b.name === 'Shorts');
+      assert.equal(shortsBadge.badgeHidden, true);
+
+      // No Shorts
+      await clickPreset('No Shorts');
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+      res = await evalPage(`window.__store.zm_settings_youtube`);
+      assert.equal(res.yt_global_hideAllShorts, true);
+      assert.equal(res.yt_shorts_redirectToWatch, true);
+      assert.equal(res.yt_video_hideComments, false, 'preset apply replaces previous preset state');
+      assert.equal('__paused' in res, false);
+
+      // Minimal Focus while search filter is active -> re-render preserves filter & marks last visible item
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = 'shorts';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      await clickPreset('Minimal Focus');
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+      res = await evalPage(`(() => ({
+        stored: window.__store.zm_settings_youtube,
+        activePresets: Array.from(document.querySelectorAll('#presets-bar .preset-btn.active')).map(b => b.dataset.presetId),
+        hiddenSectionsCount: Array.from(document.querySelectorAll('.category-section')).filter(s => s.hidden).length,
+      }))()`);
+      assert.equal(res.stored.yt_home_hideTabs, true);
+      assert.equal(res.stored.yt_sidebar_hideExplorePanel, true);
+      assert.equal(res.stored.yt_video_hideFullscreenGrid, true);
+      assert.equal(Object.prototype.hasOwnProperty.call(res.stored, 'yt_subscriptions_videosPerRow'), false);
+      assert.equal(Object.prototype.hasOwnProperty.call(res.stored, 'yt_channel_videosPerRow'), false);
+      assert.deepEqual(res.activePresets, ['minimalFocus']);
+      assert.ok(res.hiddenSectionsCount > 0, 'active search filter must stay applied after preset re-render');
+
+      // Manual toggle clears stale active preset button highlight
+      await evalPage(`(() => {
+        const cb = document.getElementById('yt_global_hideAllShorts');
+        cb.checked = false;
+        cb.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+      const activeAfterEdit = await evalPage(`Array.from(document.querySelectorAll('#presets-bar .preset-btn.active')).length`);
+      assert.equal(activeAfterEdit, 0, 'manual toggle must clear stale active preset highlight');
+    }, { settings: {} });
+  });
+
+  it('popup Slice 2: export emits zenmode-settings/v1 and import round-trips, validates ranges, and rejects bad payloads without touching storage', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`window.__store.zm_settings_youtube = {
+        yt_home_hideAds: true,
+        yt_home_videosPerRow: '5',
+        yt_subscriptions_videosPerRow: '7',
+        bogus_key: true
+      };`);
+      await evalPage(`initPopup()`);
+
+      // Export payload shape (known keys only + schema/site/exportedAt)
+      const exported = await evalPage(`(() => {
+        const yt = siteConfig.find(c => c.siteKey === 'youtube');
+        const payload = buildExportPayload('youtube', yt, window.__store.zm_settings_youtube);
+        return payload;
+      })()`);
+      assert.equal(exported.schema, 'zenmode-settings/v1');
+      assert.equal(exported.site, 'youtube');
+      assert.ok(typeof exported.exportedAt === 'string' && exported.exportedAt.length > 0);
+      assert.equal(exported.settings.yt_home_hideAds, true);
+      assert.equal(exported.settings.yt_home_videosPerRow, '5');
+      assert.equal(Object.prototype.hasOwnProperty.call(exported.settings, 'bogus_key'), false, 'export must omit unknown keys');
+      assert.equal(exported.settings.yt_subscriptions_videosPerRow, '7', 'known clearOnReset keys still export');
+
+      // Export click shows a toast and does not throw
+      await evalPage(`document.getElementById('export-btn').click(); new Promise(r => setTimeout(r, 30))`);
+      const exportToast = await evalPage(`(() => {
+        const t = document.getElementById('status-toast');
+        return { hidden: t.hidden, text: t.textContent, isError: t.classList.contains('is-error') };
+      })()`);
+      assert.equal(exportToast.hidden, false);
+      assert.match(exportToast.text, /Exported/i);
+      assert.equal(exportToast.isError, false);
+
+      // Successful import round-trip (replace sync, paused flag honored).
+      // The "__proto__" key is injected as raw JSON text so JSON.parse produces
+      // the real own-property prototype-pollution shape.
+      const importOk = await evalPage(`(() => {
+        const yt = siteConfig.find(c => c.siteKey === 'youtube');
+        let raw = JSON.stringify({
+          schema: 'zenmode-settings/v1',
+          site: 'youtube',
+          exportedAt: new Date().toISOString(),
+          settings: {
+            yt_home_hideAds: true,
+            yt_home_videosPerRow: '4',
+            constructor: true,
+            unknown_option: true,
+            __paused: true
+          }
+        });
+        raw = raw.replace('"settings":{', '"settings":{"__proto__":{"polluted":true},');
+        return importSettingsFromText(raw, 'youtube', yt);
+      })()`);
+      assert.equal(importOk.ok, true);
+      assert.equal(importOk.ignoredCount >= 2, true, `expected unknown + prototype keys ignored, got ${importOk.ignoredCount}`);
+
+      const afterImport = await evalPage(`(() => {
+        const msgs = window.__messages.filter(m => m.type === 'UPDATE_SETTINGS');
+        return {
+          stored: window.__store.zm_settings_youtube,
+          lastMsg: msgs[msgs.length - 1],
+          bodyClass: document.body.classList.contains('is-paused'),
+          bannerHidden: document.getElementById('paused-banner').hidden,
+          polluted: ({}).polluted,
+          toast: (() => { const t = document.getElementById('status-toast'); return { hidden: t.hidden, text: t.textContent, isError: t.classList.contains('is-error') }; })(),
+        };
+      })()`);
+      assert.equal(afterImport.stored.yt_home_hideAds, true);
+      assert.equal(afterImport.stored.yt_home_videosPerRow, '4');
+      assert.equal(afterImport.stored.__paused, true);
+      assert.equal(afterImport.lastMsg.replace, true);
+      assert.equal(afterImport.lastMsg.settings.__paused, true);
+      // messageSettings covers every known option so stale attributes clear
+      const coverage = await evalPage(`(() => {
+        const yt = siteConfig.find(c => c.siteKey === 'youtube');
+        const msgs = window.__messages.filter(m => m.type === 'UPDATE_SETTINGS');
+        const last = msgs[msgs.length - 1].settings;
+        let missing = [];
+        yt.categories.forEach(cat => cat.options.forEach(opt => {
+          const id = \`\${yt.prefix}_\${cat.name.toLowerCase()}_\${opt.id}\`;
+          if (!(id in last)) missing.push(id);
+        }));
+        return missing;
+      })()`);
+      assert.deepEqual(coverage, [], `messageSettings missing known options: ${coverage.slice(0, 5).join(', ')}`);
+      assert.equal(afterImport.bodyClass, true);
+      assert.equal(afterImport.bannerHidden, false);
+      assert.equal(afterImport.polluted, undefined, 'prototype pollution must not leak');
+      assert.equal(afterImport.toast.isError, false);
+
+      // Rejections leave storage untouched and show an inline error toast
+      const rejectCases = [
+        { raw: 'not json at all', label: 'invalid JSON' },
+        { raw: JSON.stringify({ schema: 'other/v1', site: 'youtube', settings: {} }), label: 'wrong schema' },
+        { raw: JSON.stringify({ schema: 'zenmode-settings/v1', site: 'twitch', settings: {} }), label: 'wrong site' },
+        { raw: JSON.stringify({ schema: 'zenmode-settings/v1', site: 'youtube', settings: { yt_home_videosPerRow: '99' } }), label: 'out-of-range value' },
+        { raw: JSON.stringify({ schema: 'zenmode-settings/v1', site: 'youtube', settings: { yt_home_hideAds: 'yes' } }), label: 'non-boolean checkbox' },
+      ];
+      for (const c of rejectCases) {
+        const before = await evalPage(`JSON.stringify(window.__store.zm_settings_youtube)`);
+        const result = await evalPage(`(() => {
+          const yt = siteConfig.find(cc => cc.siteKey === 'youtube');
+          return importSettingsFromText(${JSON.stringify(c.raw)}, 'youtube', yt);
+        })()`);
+        assert.equal(result.ok, false, `${c.label} must be rejected`);
+        assert.ok(typeof result.error === 'string' && result.error.length > 0, `${c.label} needs an error message`);
+        const after = await evalPage(`JSON.stringify(window.__store.zm_settings_youtube)`);
+        assert.equal(after, before, `${c.label} must not mutate storage`);
+        const toast = await evalPage(`(() => {
+          const t = document.getElementById('status-toast');
+          return { hidden: t.hidden, isError: t.classList.contains('is-error'), text: t.textContent };
+        })()`);
+        assert.equal(toast.hidden, false, `${c.label} should surface an inline error toast`);
+        assert.equal(toast.isError, true, `${c.label} toast must use the error style`);
+      }
+
+      // Numeric-string range value inside bounds is accepted and stored as a string
+      const rangeOk = await evalPage(`(() => {
+        const yt = siteConfig.find(cc => cc.siteKey === 'youtube');
+        return importSettingsFromText(JSON.stringify({
+          schema: 'zenmode-settings/v1', site: 'youtube',
+          settings: { yt_home_videosPerRow: 6 }
+        }), 'youtube', yt);
+      })()`);
+      assert.equal(rangeOk.ok, true);
+      const rangeStored = await evalPage(`window.__store.zm_settings_youtube.yt_home_videosPerRow`);
+      assert.equal(rangeStored, '6');
+    }, { settings: {} });
   });
 });

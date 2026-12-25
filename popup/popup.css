@@ -1,25 +1,33 @@
-/* Import Fonts to match website */
+/* Import Fonts to match ZenMode site theme */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 
+/* Base: Dark Theme (Slate-950) */
+[hidden] {
+  display: none !important;
+}
+
 body {
-  width: 320px;
-  /* Dark Theme Background (Slate-950) */
-  background-color: #020617; 
+  width: 340px;
+  background-color: #020617; /* Slate-950 */
   font-family: 'Inter', 'Noto Sans TC', sans-serif;
   margin: 0;
   padding: 0;
-  /* Light Text (Slate-300) */
-  color: #cbd5e1; 
+  color: #cbd5e1; /* Slate-300 */
 }
 
+/* Header */
 header {
-  /* Dark Header (Slate-900) */
-  background-color: #0f172a;
-  padding: 16px 20px;
+  background-color: #0f172a; /* Slate-900 */
+  padding: 14px 20px;
   border-bottom: 1px solid #1e293b; /* Slate-800 */
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+}
+
+.header-brand {
+  min-width: 0;
 }
 
 header h1 {
@@ -27,23 +35,151 @@ header h1 {
   margin: 0;
   font-weight: 600;
   color: #f1f5f9; /* Slate-100 */
+  letter-spacing: 0.2px;
 }
 
 #site-name {
   font-size: 12px;
   color: #64748b; /* Slate-500 */
-  margin: 0;
+  margin: 2px 0 0;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+/* Master pause switch */
+.master-toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.master-status {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #34d399; /* Emerald-400 */
+}
+
+body.is-paused .master-status {
+  color: #f59e0b; /* Amber-500 */
+}
+
+/* Paused banner */
+.paused-banner {
+  background-color: rgba(245, 158, 11, 0.12); /* Amber-500 tint */
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24; /* Amber-400 */
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 20px;
+}
+
+/* Toolbar: search + presets */
+.popup-toolbar {
+  padding: 12px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#option-search {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0f172a; /* Slate-900 */
+  border: 1px solid #334155; /* Slate-700 */
+  border-radius: 8px;
+  color: #e2e8f0; /* Slate-200 */
+  font-family: inherit;
+  font-size: 13px;
+  padding: 8px 30px 8px 12px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#option-search::placeholder {
+  color: #64748b; /* Slate-500 */
+}
+
+#option-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#option-search:focus {
+  border-color: #10b981; /* Emerald-500 */
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+#clear-search-btn {
+  position: absolute;
+  right: 6px;
+  background: none;
+  border: none;
+  color: #64748b; /* Slate-500 */
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+#clear-search-btn:hover {
+  color: #e2e8f0;
+  background-color: #1e293b; /* Slate-800 */
+}
+
+/* Presets bar */
+.presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preset-btn {
+  background: #0f172a; /* Slate-900 */
+  border: 1px solid #334155; /* Slate-700 */
+  border-radius: 999px;
+  color: #94a3b8; /* Slate-400 */
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.preset-btn:hover {
+  color: #34d399; /* Emerald-400 */
+  border-color: #10b981; /* Emerald-500 */
+}
+
+.preset-btn.active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+/* Main scroll area */
 main {
   padding: 16px;
+  max-height: 400px;
+  overflow-y: auto;
 }
 
-/* Category Styles */
+/* Category Cards */
 .category-section {
-  /* Card Background (Slate-900) */
-  background: #0f172a;
+  background: #0f172a; /* Slate-900 */
   margin-bottom: 12px;
   border-radius: 12px;
   border: 1px solid #1e293b; /* Slate-800 */
@@ -59,8 +195,8 @@ main {
   background-color: #0f172a;
   cursor: pointer;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 8px;
   user-select: none;
   transition: background-color 0.2s;
 }
@@ -69,10 +205,29 @@ main {
   background-color: #1e293b; /* Hover Slate-800 */
 }
 
+.category-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Active-option count badge */
+.category-badge {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 999px;
+  color: #34d399; /* Emerald-400 */
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
 .category-header .arrow {
   font-size: 10px;
   transition: transform 0.3s ease;
   color: #64748b; /* Slate-500 */
+  flex-shrink: 0;
 }
 
 .category-header.expanded .arrow {
@@ -85,7 +240,7 @@ main {
   border-top: 1px solid #1e293b; /* Slate-800 */
 }
 
-/* Option Items */
+/* Option rows */
 .option-item {
   display: flex;
   justify-content: space-between;
@@ -94,7 +249,8 @@ main {
   border-bottom: 1px solid #1e293b; /* Slate-800 */
 }
 
-.option-item:last-child {
+.option-item:last-child,
+.option-item.is-last-visible {
   border-bottom: none;
 }
 
@@ -102,6 +258,7 @@ main {
   font-size: 14px;
   font-weight: 500;
   color: #cbd5e1; /* Slate-300 */
+  padding-right: 12px;
 }
 
 /* Custom Toggle Switch (Dark Mode) */
@@ -109,7 +266,8 @@ main {
   position: relative;
   display: inline-block;
   width: 40px;
-  height: 22px;
+  height: 24px;
+  flex-shrink: 0;
 }
 
 .switch input {
@@ -131,14 +289,18 @@ input[type=range]::-webkit-slider-thumb {
   background: #ffffff;
   cursor: pointer;
   margin-top: -6px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+input[type=range]::-webkit-slider-thumb:hover {
+  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.2);
 }
 
 input[type=range]::-webkit-slider-runnable-track {
   width: 100%;
   height: 4px;
   cursor: pointer;
-  background: #334155;
+  background: #334155; /* Slate-700 */
   border-radius: 2px;
 }
 
@@ -150,21 +312,21 @@ input[type=range]::-webkit-slider-runnable-track {
   right: 0;
   bottom: 0;
   background-color: #334155; /* Inactive: Slate-700 */
-  transition: .4s;
+  transition: 0.2s;
   border-radius: 34px;
 }
 
 .slider:before {
   position: absolute;
   content: "";
-  height: 16px;
-  width: 16px;
+  height: 18px;
+  width: 18px;
   left: 3px;
   bottom: 3px;
   background-color: white;
-  transition: .4s;
+  transition: 0.2s;
   border-radius: 50%;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 input:checked + .slider {
@@ -172,7 +334,28 @@ input:checked + .slider {
 }
 
 input:checked + .slider:before {
-  transform: translateX(18px);
+  transform: translateX(16px);
+}
+
+input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3);
+}
+
+/* Status toast */
+.status-toast {
+  margin: 0 16px 12px;
+  background: #0f172a; /* Slate-900 */
+  border: 1px solid #1e293b; /* Slate-800 */
+  border-left: 3px solid #10b981; /* Emerald-500 */
+  border-radius: 8px;
+  color: #e2e8f0; /* Slate-200 */
+  font-size: 12px;
+  padding: 9px 12px;
+}
+
+.status-toast.is-error {
+  border-left-color: #f59e0b; /* Amber-500 */
+  color: #fcd34d; /* Amber-300 */
 }
 
 /* Footer */
@@ -184,28 +367,40 @@ footer {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
+#export-btn,
+#import-btn,
 #copy-debug-btn,
 #reset-btn {
   background: none;
   border: none;
   color: #94a3b8; /* Slate-400 */
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
-  text-decoration: none;
-  padding: 0;
-  transition: color 0.2s;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.2s, background-color 0.2s;
+}
+
+#export-btn:hover,
+#import-btn:hover {
+  color: #34d399; /* Hover: Emerald-400 */
+  background-color: #0f172a;
 }
 
 #copy-debug-btn:hover,
 #copy-debug-btn.copied {
   color: #34d399; /* Hover/Copied: Emerald-400 */
+  background-color: #0f172a;
 }
 
 #reset-btn:hover {
   color: #f87171; /* Hover: Red-400 for reset */
+  background-color: #0f172a;
 }
 
 .empty-state {

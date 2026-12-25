@@ -101,8 +101,8 @@ html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] yt
     }
 }
 
-/* Videos Per Row */
-html:not([data-zm-yt_home_videosPerRowAuto]) ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
+/* Videos Per Row (Master Pause drops even this default so YouTube's native layout wins) */
+html:not([data-zm-paused]):not([data-zm-yt_home_videosPerRowAuto]) ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: var(--zm-yt_home_videosPerRow, 3) !important;
 }
 
@@ -1073,5 +1073,86 @@ html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts yt-shorts-suggested-action-vi
 html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts .ytReelPlayerOverlayViewModelMetadataContainer,
 html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts ytd-reel-player-overlay-renderer .metadata-container,
 html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts ytd-reel-player-overlay-renderer #metapanel {
+  display: none !important;
+}
+
+/* ============================================================
+   Global
+   ============================================================ */
+
+/* Global: Hide All Shorts (all surfaces; regular shelves/videos/tabs stay) */
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-reel-shelf-renderer),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(a[href*="/shorts/"]),
+html[data-zm-yt_global_hideAllShorts] ytd-guide-entry-renderer:has(a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-guide-entry-renderer:has(path[d*="m13.467 1.19"]),
+html[data-zm-yt_global_hideAllShorts] ytd-mini-guide-entry-renderer:has(a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-mini-guide-entry-renderer:has(path[d*="m13.467 1.19"]),
+html[data-zm-yt_global_hideAllShorts] ytd-search grid-shelf-view-model:has(a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-search ytd-reel-shelf-renderer,
+html[data-zm-yt_global_hideAllShorts] ytd-search ytd-shelf-renderer:has(ytd-reel-shelf-renderer),
+html[data-zm-yt_global_hideAllShorts] ytd-search ytd-shelf-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-search ytd-video-renderer:has(a[href*="/shorts/"]),
+html[data-zm-yt_global_hideAllShorts] ytd-watch-next-secondary-results-renderer ytd-reel-shelf-renderer,
+html[data-zm-yt_global_hideAllShorts] ytd-watch-next-secondary-results-renderer grid-shelf-view-model:has(a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-watch-next-secondary-results-renderer yt-lockup-view-model:has(a[href*="/shorts/"]),
+html[data-zm-yt_global_hideAllShorts] ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer:has(a[href*="/shorts/"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="subscriptions"] ytd-reel-shelf-renderer,
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="subscriptions"] ytd-rich-item-renderer:has(a[href*="/shorts/"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Shorts" i],
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Shorts" i],
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-reel-shelf-renderer),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytm-shorts-lockup-view-model),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytm-shorts-lockup-view-model-v2),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-reel-shelf-renderer,
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] grid-shelf-view-model:has(a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-rich-shelf-renderer[is-shorts],
+html[data-zm-yt_global_hideAllShorts] ytd-browse[page-subtype="channels"] ytd-rich-item-renderer:has(a[href*="/shorts/"]) {
+  display: none !important;
+}
+
+/* Global: Hide All Ads & Promo Overlays (regular videos and non-promo dialogs stay) */
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-ad-slot-renderer),
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-ad-slot-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(ytd-in-feed-ad-layout-renderer),
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-in-feed-ad-layout-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(ytd-promoted-sparkles-web-renderer),
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(ytd-promoted-sparkles-text-search-renderer),
+html[data-zm-yt_global_hideAllAds] ytd-browse[page-subtype="home"] ytd-promoted-sparkles-web-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-ad-slot-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-search-pyv-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-promoted-sparkles-text-search-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-in-feed-ad-layout-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-promoted-sparkles-web-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-search ytd-promoted-video-renderer,
+html[data-zm-yt_global_hideAllAds] #secondary #player-ads,
+html[data-zm-yt_global_hideAllAds] ytd-player-legacy-desktop-watch-ads-renderer,
+html[data-zm-yt_global_hideAllAds] #secondary ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+html[data-zm-yt_global_hideAllAds] #secondary ytd-ad-slot-renderer,
+html[data-zm-yt_global_hideAllAds] #secondary ytd-companion-slot-renderer,
+html[data-zm-yt_global_hideAllAds] #secondary ytd-in-feed-ad-layout-renderer,
+html[data-zm-yt_global_hideAllAds] #secondary ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads-business-agent-chat"],
+html[data-zm-yt_global_hideAllAds] ytd-mealbar-promo-renderer,
+html[data-zm-yt_global_hideAllAds] yt-mealbar-promo-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-enforcement-message-view-model,
+html[data-zm-yt_global_hideAllAds] ytd-primetime-promo-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-banner-promo-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-statement-banner-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-brand-video-shelf-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-brand-video-singleton-renderer,
+html[data-zm-yt_global_hideAllAds] ytd-popup-container tp-yt-paper-dialog:has(ytd-mealbar-promo-renderer, yt-mealbar-promo-renderer, ytd-enforcement-message-view-model) {
   display: none !important;
 }

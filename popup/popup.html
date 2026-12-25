@@ -8,17 +8,40 @@
 </head>
 <body>
   <header>
-    <h1>ZenMode</h1>
-    <p id="site-name">Detecting site...</p>
+    <div class="header-brand">
+      <h1>ZenMode</h1>
+      <p id="site-name">Detecting site...</p>
+    </div>
+    <div id="master-toggle-wrap" class="master-toggle-wrap">
+      <span id="master-status" class="master-status">Active</span>
+      <label class="switch switch-master">
+        <input type="checkbox" id="master-toggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
   </header>
 
-  <main id="options-container">
-    <div class="empty-state">
-      No options available for this site.
+  <div id="paused-banner" class="paused-banner" hidden>ZenMode is paused on this site.</div>
+
+  <div id="popup-toolbar" class="popup-toolbar">
+    <div class="search-wrap">
+      <input type="search" id="option-search" placeholder="Filter options..." autocomplete="off" aria-label="Filter options">
+      <button id="clear-search-btn" type="button" aria-label="Clear filter" hidden>&times;</button>
     </div>
+    <div id="presets-bar" class="presets-bar" hidden></div>
+  </div>
+
+  <main id="options-container">
+    <div class="empty-state">No options available for this site.</div>
   </main>
 
+  <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+
   <footer>
+    <button id="export-btn" type="button">Export</button>
+    <button id="import-btn" type="button">Import</button>
     <button id="copy-debug-btn" type="button">Copy Debug</button>
     <button id="reset-btn" type="button">Reset All</button>
   </footer>
