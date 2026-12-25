@@ -3,6 +3,7 @@ const siteConfig = [
     regex: /youtube\.com$/,
     siteKey: "youtube",
     prefix: "yt",
+    inspector: true,
     categories: [
       {
         name: "Global",
@@ -12,173 +13,173 @@ const siteConfig = [
         ]
       },
       {
-        name: "Home",
-        options: [
-          { id: "hideTabs", label: "Hide Tabs", default: false },
-          { id: "hideAllVideos", label: "Hide All Video", default: false },
-          { id: "hideShorts", label: "Hide Shorts", default: false },
-          { id: "hideAds", label: "Hide Ads", default: false },
-          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
-          { id: "hideFeedShelves", label: "Hide Feed Shelves", default: false },
-          { id: "hideMixes", label: "Hide Mixes", default: false },
-          { id: "hideLiveVideos", label: "Hide Live Videos", default: false },
-          { id: "hideVideoBadges", label: "Hide Video Badges", default: false },
-          { id: "hideThumbnailPreview", label: "Hide Hover Preview", default: false },
-          { id: "hideFeedNudge", label: "Hide Feed Nudge", default: false },
-          { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
-          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3 },
-        ]
-      },
-      {
         name: "Header",
         options: [
-          { id: "hideSidebar", label: "Hide Sidebar", default: false },
-          { id: "hideYoutubeLogo", label: "Hide Youtube Logo", default: false },
-          { id: "hideCountryCode", label: "Hide Country Code", default: false },
-          { id: "hideLogoDoodle", label: "Hide Logo Doodle", default: false },
-          { id: "hideSearchBar", label: "Hide Search Bar", default: false },
-          { id: "hideSearchSuggestions", label: "Hide Search Suggestions", default: false },
-          { id: "hideMircophoneSearchIcon", label: "Hide Mircophone Search Icon", default: false },
-          { id: "hideCreateIcon", label: "Hide Create Icon", default: false },
-          { id: "hideNotificationsIcon", label: "Hide Notifications Icon", default: false },
-          { id: "hideNotificationsBadge", label: "Hide Notifications Badge", default: false },
-          { id: "hideAccountIcon", label: "Hide Account Icon", default: false },
-          { id: "hideSignInButton", label: "Hide Sign In Button", default: false }
+          { id: "hideSidebar", label: "Hide Sidebar", default: false, subgroup: "Left" },
+          { id: "hideYoutubeLogo", label: "Hide YouTube Logo", default: false, subgroup: "Left" },
+          { id: "hideCountryCode", label: "Hide Country Code", default: false, subgroup: "Left" },
+          { id: "hideLogoDoodle", label: "Hide Logo Doodle", default: false, subgroup: "Left" },
+          { id: "hideSearchBar", label: "Hide Search Bar", default: false, subgroup: "Search" },
+          { id: "hideSearchSuggestions", label: "Hide Search Suggestions", default: false, subgroup: "Search" },
+          { id: "hideMircophoneSearchIcon", label: "Hide Microphone Search Icon", default: false, subgroup: "Search" },
+          { id: "hideCreateIcon", label: "Hide Create Icon", default: false, subgroup: "Right" },
+          { id: "hideNotificationsIcon", label: "Hide Notifications Icon", default: false, subgroup: "Right" },
+          { id: "hideNotificationsBadge", label: "Hide Notifications Badge", default: false, subgroup: "Right", indent: true },
+          { id: "hideAccountIcon", label: "Hide Account Icon", default: false, subgroup: "Right" },
+          { id: "hideSignInButton", label: "Hide Sign In Button", default: false, subgroup: "Right" },
         ]
       },
       {
         name: "Sidebar",
         options: [
-          { id: "hideHomePanel", label: "Hide Home Panel", default: false },
-          { id: "hideHomeButton", label: "Hide Home Button", default: false },
-          { id: "hideShortsButton", label: "Hide Shorts Button", default: false },
-          { id: "hideSubscriptionsButton", label: "Hide Subscriptions Button", default: false },
-          { id: "hideSubscriptionsPanel", label: "Hide Subscriptions Panel", default: false },
-          { id: "hideAllSubscriptionsButton", label: "Hide All Subscriptions Button", default: false },
-          { id: "hideSubscriptionsBadges", label: "Hide Subscriptions Badges", default: false },
-          { id: "hideYouPanel", label: "Hide You Panel", default: false },
-          { id: "hideYouButton", label: "Hide You Button", default: false },
-          { id: "hideYourChannelButton", label: "Hide Your Channel Button", default: false },
-          { id: "hideHistoryButton", label: "Hide History Button", default: false },
-          { id: "hidePlaylistsButton", label: "Hide Playlists Button", default: false },
-          { id: "hideWatchLaterButton", label: "Hide Watch Later Button", default: false },
-          { id: "hideLikedVideosButton", label: "Hide Liked Videos Button", default: false },
-          { id: "hideYourVideosButton", label: "Hide Your Videos Button", default: false },
-          { id: "hideDownloadsButton", label: "Hide Downloads Button", default: false },
-          { id: "hideClipsButton", label: "Hide Clips Button", default: false },
-          { id: "hideCoursesButton", label: "Hide Courses Button", default: false },
-          { id: "hideExplorePanel", label: "Hide Explore Panel", default: false },
-          { id: "hideMusicButton", label: "Hide Music Button", default: false },
-          { id: "hideMoviesButton", label: "Hide Movies Button", default: false },
-          { id: "hideLiveButton", label: "Hide Live Button", default: false },
-          { id: "hideGamingButton", label: "Hide Gaming Button", default: false },
-          { id: "hidePodcastsButton", label: "Hide Podcasts Button", default: false },
-          { id: "hidePlayablesButton", label: "Hide Playables Button", default: false },
-          { id: "hideYoutubePanel", label: "Hide Youtube Panel", default: false },
-          { id: "hideYoutubePremiumButton", label: "Hide YouTube Premium Button", default: false },
-          { id: "hideYoutubeMusicButton", label: "Hide YouTube Music Button", default: false },
-          { id: "hideYoutubeKidsButton", label: "Hide YouTube Kids Button", default: false },
-          { id: "hideYoutubeLabsButton", label: "Hide YouTube Labs Button", default: false },
-          { id: "hideMembershipsButton", label: "Hide Memberships Button", default: false },
-          { id: "hideSettingsPanel", label: "Hide Settings Panel", default: false },
-          { id: "hideSettingsButton", label: "Hide Settings Button", default: false },
-          { id: "hideReportHistoryButton", label: "Hide Report History Button", default: false },
-          { id: "hideHelpButton", label: "Hide Help Button", default: false },
-          { id: "hideFeedbackButton", label: "Hide Feedback Button", default: false },
-          { id: "hideSignInPromo", label: "Hide Sign In Promo", default: false },
-          { id: "hideFooter", label: "Hide Footer", default: false },
+          { id: "hideHomePanel", label: "Hide Home Panel", default: false, subgroup: "Home" },
+          { id: "hideHomeButton", label: "Hide Home Button", default: false, subgroup: "Home", indent: true },
+          { id: "hideShortsButton", label: "Hide Shorts Button", default: false, subgroup: "Home", indent: true },
+          { id: "hideSubscriptionsButton", label: "Hide Subscriptions Button", default: false, subgroup: "Home", indent: true },
+          { id: "hideSubscriptionsPanel", label: "Hide Subscriptions Panel", default: false, subgroup: "Subscriptions" },
+          { id: "hideAllSubscriptionsButton", label: "Hide All Subscriptions Button", default: false, subgroup: "Subscriptions", indent: true },
+          { id: "hideSubscriptionsBadges", label: "Hide Subscriptions Badges", default: false, subgroup: "Subscriptions", indent: true },
+          { id: "hideYouPanel", label: "Hide You Panel", default: false, subgroup: "You" },
+          { id: "hideYouButton", label: "Hide You Button", default: false, subgroup: "You", indent: true },
+          { id: "hideYourChannelButton", label: "Hide Your Channel Button", default: false, subgroup: "You", indent: true },
+          { id: "hideHistoryButton", label: "Hide History Button", default: false, subgroup: "You", indent: true },
+          { id: "hidePlaylistsButton", label: "Hide Playlists Button", default: false, subgroup: "You", indent: true },
+          { id: "hideWatchLaterButton", label: "Hide Watch Later Button", default: false, subgroup: "You", indent: true },
+          { id: "hideLikedVideosButton", label: "Hide Liked Videos Button", default: false, subgroup: "You", indent: true },
+          { id: "hideYourVideosButton", label: "Hide Your Videos Button", default: false, subgroup: "You", indent: true },
+          { id: "hideDownloadsButton", label: "Hide Downloads Button", default: false, subgroup: "You", indent: true },
+          { id: "hideClipsButton", label: "Hide Clips Button", default: false, subgroup: "You", indent: true },
+          { id: "hideCoursesButton", label: "Hide Courses Button", default: false, subgroup: "You", indent: true },
+          { id: "hideExplorePanel", label: "Hide Explore Panel", default: false, subgroup: "Explore" },
+          { id: "hideMusicButton", label: "Hide Music Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hideMoviesButton", label: "Hide Movies Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hideLiveButton", label: "Hide Live Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hideGamingButton", label: "Hide Gaming Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hidePodcastsButton", label: "Hide Podcasts Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hidePlayablesButton", label: "Hide Playables Button", default: false, subgroup: "Explore", indent: true },
+          { id: "hideYoutubePanel", label: "Hide YouTube Panel", default: false, subgroup: "More from YouTube" },
+          { id: "hideYoutubePremiumButton", label: "Hide YouTube Premium Button", default: false, subgroup: "More from YouTube", indent: true },
+          { id: "hideYoutubeMusicButton", label: "Hide YouTube Music Button", default: false, subgroup: "More from YouTube", indent: true },
+          { id: "hideYoutubeKidsButton", label: "Hide YouTube Kids Button", default: false, subgroup: "More from YouTube", indent: true },
+          { id: "hideYoutubeLabsButton", label: "Hide YouTube Labs Button", default: false, subgroup: "More from YouTube", indent: true },
+          { id: "hideMembershipsButton", label: "Hide Memberships Button", default: false, subgroup: "More from YouTube", indent: true },
+          { id: "hideSettingsPanel", label: "Hide Settings Panel", default: false, subgroup: "Settings & Footer" },
+          { id: "hideSettingsButton", label: "Hide Settings Button", default: false, subgroup: "Settings & Footer", indent: true },
+          { id: "hideReportHistoryButton", label: "Hide Report History Button", default: false, subgroup: "Settings & Footer", indent: true },
+          { id: "hideHelpButton", label: "Hide Help Button", default: false, subgroup: "Settings & Footer", indent: true },
+          { id: "hideFeedbackButton", label: "Hide Feedback Button", default: false, subgroup: "Settings & Footer", indent: true },
+          { id: "hideSignInPromo", label: "Hide Sign In Promo", default: false, subgroup: "Settings & Footer" },
+          { id: "hideFooter", label: "Hide Footer", default: false, subgroup: "Settings & Footer" },
         ]
       },
       {
-        name: "Search",
+        name: "Home",
         options: [
-          { id: "hideShorts", label: "Hide Shorts", default: false },
-          { id: "hidePeopleAlsoSearchFor", label: "Hide People Also Search For", default: false },
-          { id: "hideAiSummaries", label: "Hide AI Summaries", default: false },
-          { id: "hideChapters", label: "Hide Chapters", default: false },
-          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
-          { id: "hideAds", label: "Hide Ads", default: false },
-          { id: "hideSearchChips", label: "Hide Filter Chips", default: false },
-          { id: "hideOfficialCards", label: "Hide Official Cards", default: false },
-          { id: "hideSearchShelves", label: "Hide Search Shelves", default: false },
+          { id: "hideTabs", label: "Hide Tabs", default: false, subgroup: "Top & Feed" },
+          { id: "hideFeedNudge", label: "Hide Feed Nudge", default: false, subgroup: "Top & Feed" },
+          { id: "hideAllVideos", label: "Hide All Videos", default: false, subgroup: "Top & Feed" },
+          { id: "hideShorts", label: "Hide Shorts", default: false, subgroup: "Top & Feed" },
+          { id: "hideAds", label: "Hide Ads", default: false, subgroup: "Top & Feed" },
+          { id: "hideFeedShelves", label: "Hide Feed Shelves", default: false, subgroup: "Top & Feed" },
+          { id: "hideMixes", label: "Hide Mixes", default: false, subgroup: "Top & Feed" },
+          { id: "hideLiveVideos", label: "Hide Live Videos", default: false, subgroup: "Top & Feed" },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false, subgroup: "Video Cards" },
+          { id: "hideVideoBadges", label: "Hide Video Badges", default: false, subgroup: "Video Cards" },
+          { id: "hideThumbnailPreview", label: "Hide Hover Preview", default: false, subgroup: "Video Cards" },
+          { id: "videosPerRowAuto", label: "Videos Per Row Auto", type: "checkbox", default: false, subgroup: "Layout" },
+          { id: "videosPerRow", label: "Videos Per Row", type: "range", min: 3, max: 8, default: 3, subgroup: "Layout" },
         ]
       },
       {
         name: "Video",
         options: [
-          { id: "hideTitle", label: "Hide Title", default: false },
-          { id: "hideSubscribersCount", label: "Hide Subscribers Count", default: false },
-          { id: "hideJoinButton", label: "Hide Join Button", default: false },
-          { id: "hideSubscribeButton", label: "Hide Subscribe Button", default: false },
-          { id: "hideSubscribedButton", label: "Hide Subscribed Button", default: false },
-          { id: "hideLikesDislikesButton", label: "Hide Likes/Dislikes Button", default: false },
-          { id: "hideShareButton", label: "Hide Share Button", default: false },
-          { id: "hideAskButton", label: "Hide Ask Button", default: false },
-          { id: "hideSaveButton", label: "Hide Save Button", default: false },
-          { id: "hideThanksButton", label: "Hide Thanks Button", default: false },
-          { id: "hideDownloadButton", label: "Hide Download Button", default: false },
-          { id: "hideClipButton", label: "Hide Clip Button", default: false },
-          { id: "hideReportButton", label: "Hide Report Button", default: false },
-          { id: "hideCollaspedButton", label: "Hide Collasped Button", default: false },
-          { id: "hideDescription", label: "Hide Description", default: false },
-          { id: "hideLivePremiumChat", label: "Hide Live/Premium Chat", default: false },
-          { id: "hideGameAndCategory", label: "Hide Game And Category", default: false },
-          { id: "hideStore", label: "Hide Store", default: false },
-          { id: "hideComments", label: "Hide Comments", default: false },
-          { id: "hideCommentsAvatars", label: "Hide Comments Avatars", default: false },
-          { id: "hideCommentsReplies", label: "Hide Comments Replies", default: false },
-          { id: "hideAdPanel", label: "Hide Ad Panel", default: false },
-          { id: "hideSuggestedVideosTabs", label: "Hide Suggested Videos Tabs", default: false },
-          { id: "hideSuggestedShorts", label: "Hide Suggested Shorts", default: false },
-          { id: "hideSuggestedVideos", label: "Hide Suggested Videos", default: false },
-          { id: "hideEndscreenCards", label: "Hide Endscreen Cards", default: false },
-          { id: "hideAmbientMode", label: "Hide Ambient Mode", default: false },
-          { id: "hideMostReplayed", label: "Hide Most Replayed", default: false },
-          { id: "hideAutoplayToggle", label: "Hide Autoplay Toggle", default: false },
+          { id: "hideAmbientMode", label: "Hide Ambient Mode", default: false, subgroup: "Player & Controls" },
+          { id: "hidePaidPromotion", label: "Hide Paid Promotion", default: false, subgroup: "Player & Controls" },
+          { id: "hideWatermark", label: "Hide Watermark", default: false, subgroup: "Player & Controls" },
+          { id: "hideInfoCards", label: "Hide Info Cards", default: false, subgroup: "Player & Controls" },
+          { id: "hideEndscreenCards", label: "Hide Endscreen Cards", default: false, subgroup: "Player & Controls" },
+          { id: "hideFullscreenGrid", label: "Hide Fullscreen Grid", default: false, subgroup: "Player & Controls" },
+          { id: "hideMostReplayed", label: "Hide Most Replayed", default: false, subgroup: "Player & Controls" },
+          { id: "hideNextButton", label: "Hide Next Button", default: false, subgroup: "Player & Controls" },
+          { id: "hideAutoplayToggle", label: "Hide Autoplay Toggle", default: false, subgroup: "Player & Controls" },
+          { id: "hideMiniplayerButton", label: "Hide Miniplayer Button", default: false, subgroup: "Player & Controls" },
+          { id: "hideTheaterButton", label: "Hide Theater Button", default: false, subgroup: "Player & Controls" },
+          { id: "hideCastButton", label: "Hide Cast Button", default: false, subgroup: "Player & Controls" },
+          { id: "hideTitle", label: "Hide Title", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideChannelInfo", label: "Hide Channel Info", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideSubscribersCount", label: "Hide Subscribers Count", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideJoinButton", label: "Hide Join Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideSubscribeButton", label: "Hide Subscribe Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideSubscribedButton", label: "Hide Subscribed Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideLikesDislikesButton", label: "Hide Likes/Dislikes Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideShareButton", label: "Hide Share Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideAskButton", label: "Hide Ask Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideHypeButton", label: "Hide Hype Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideShopButton", label: "Hide Shop Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideSaveButton", label: "Hide Save Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideThanksButton", label: "Hide Thanks Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideDownloadButton", label: "Hide Download Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideClipButton", label: "Hide Clip Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideReportButton", label: "Hide Report Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideCollaspedButton", label: "Hide Collapsed Button", default: false, subgroup: "Below Video & Actions" },
+          { id: "hideDescription", label: "Hide Description", default: false, subgroup: "Description & Panels" },
+          { id: "hideChapters", label: "Hide Chapters", default: false, subgroup: "Description & Panels" },
+          { id: "hideGameAndCategory", label: "Hide Game And Category", default: false, subgroup: "Description & Panels" },
+          { id: "hideStore", label: "Hide Store", default: false, subgroup: "Description & Panels" },
+          { id: "hideComments", label: "Hide Comments", default: false, subgroup: "Comments" },
+          { id: "hideCommentInput", label: "Hide Comment Input", default: false, subgroup: "Comments" },
+          { id: "hideCommentsAvatars", label: "Hide Comments Avatars", default: false, subgroup: "Comments" },
+          { id: "hideCommentBadges", label: "Hide Comment Badges", default: false, subgroup: "Comments" },
+          { id: "hideCommentsReplies", label: "Hide Comments Replies", default: false, subgroup: "Comments" },
+          { id: "hideLivePremiumChat", label: "Hide Live/Premium Chat", default: false, subgroup: "Right Sidebar" },
+          { id: "hideAdPanel", label: "Hide Ad Panel", default: false, subgroup: "Right Sidebar" },
+          { id: "hideSuggestedVideos", label: "Hide Suggested Videos", default: false, subgroup: "Right Sidebar" },
+          { id: "hideSuggestedVideosTabs", label: "Hide Suggested Videos Tabs", default: false, subgroup: "Right Sidebar" },
+          { id: "hideSuggestedShorts", label: "Hide Suggested Shorts", default: false, subgroup: "Right Sidebar" },
+          { id: "hideSuggestedMixes", label: "Hide Suggested Mixes", default: false, subgroup: "Right Sidebar" },
+          { id: "hideSuggestedLive", label: "Hide Suggested Live", default: false, subgroup: "Right Sidebar" },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false, subgroup: "Right Sidebar" },
+        ]
+      },
+      {
+        name: "Search",
+        options: [
+          { id: "hideSearchChips", label: "Hide Filter Chips", default: false },
+          { id: "hideAds", label: "Hide Ads", default: false },
+          { id: "hideShorts", label: "Hide Shorts", default: false },
+          { id: "hideAiSummaries", label: "Hide AI Summaries", default: false },
+          { id: "hideOfficialCards", label: "Hide Official Cards", default: false },
+          { id: "hidePeopleAlsoSearchFor", label: "Hide People Also Search For", default: false },
+          { id: "hideSearchShelves", label: "Hide Search Shelves", default: false },
           { id: "hideChapters", label: "Hide Chapters", default: false },
-          { id: "hideCommentInput", label: "Hide Comment Input", default: false },
-          { id: "hidePaidPromotion", label: "Hide Paid Promotion", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
-          { id: "hideWatermark", label: "Hide Watermark", default: false },
-          { id: "hideInfoCards", label: "Hide Info Cards", default: false },
-          { id: "hideFullscreenGrid", label: "Hide Fullscreen Grid", default: false },
-          { id: "hideTheaterButton", label: "Hide Theater Button", default: false },
-          { id: "hideMiniplayerButton", label: "Hide Miniplayer Button", default: false },
-          { id: "hideCastButton", label: "Hide Cast Button", default: false },
-          { id: "hideNextButton", label: "Hide Next Button", default: false },
-          { id: "hideSuggestedMixes", label: "Hide Suggested Mixes", default: false },
-          { id: "hideSuggestedLive", label: "Hide Suggested Live", default: false },
-          { id: "hideChannelInfo", label: "Hide Channel Info", default: false },
-          { id: "hideCommentBadges", label: "Hide Comment Badges", default: false },
-          { id: "hideShopButton", label: "Hide Shop Button", default: false },
-          { id: "hideHypeButton", label: "Hide Hype Button", default: false },
         ]
       },
       {
         name: "Subscriptions",
         options: [
-          { id: "hideShorts", label: "Hide Shorts", default: false },
-          { id: "hideMostRelevant", label: "Hide Most Relevant", default: false },
-          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
-          { id: "hideWatchedVideos", label: "Hide Watched Videos", default: false },
-          { id: "hideLiveVideos", label: "Hide Live & Upcoming", default: false },
-          { id: "hideMembersOnly", label: "Hide Members-Only Videos", default: false },
-          { id: "hideHeaderControls", label: "Hide Header Controls", default: false },
-          { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
-          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
+          { id: "hideHeaderControls", label: "Hide Header Controls", default: false, subgroup: "Feed" },
+          { id: "hideMostRelevant", label: "Hide Most Relevant", default: false, subgroup: "Feed" },
+          { id: "hideShorts", label: "Hide Shorts", default: false, subgroup: "Feed" },
+          { id: "hideLiveVideos", label: "Hide Live & Upcoming", default: false, subgroup: "Feed" },
+          { id: "hideMembersOnly", label: "Hide Members-Only Videos", default: false, subgroup: "Feed" },
+          { id: "hideWatchedVideos", label: "Hide Watched Videos", default: false, subgroup: "Feed" },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false, subgroup: "Feed" },
+          { id: "videosPerRowAuto", label: "Videos Per Row Auto", type: "checkbox", default: false, subgroup: "Layout" },
+          { id: "videosPerRow", label: "Videos Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true, subgroup: "Layout" },
         ]
       },
       {
         name: "Channel",
         options: [
-          { id: "hideShorts", label: "Hide Shorts", default: false },
-          { id: "hideTrailer", label: "Hide Autoplay Trailer", default: false },
-          { id: "hideBanner", label: "Hide Banner", default: false },
-          { id: "hidePosts", label: "Hide Posts", default: false },
-          { id: "hideStore", label: "Hide Store", default: false },
-          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
-          { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
-          { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
+          { id: "hideBanner", label: "Hide Banner", default: false, subgroup: "Header & Content" },
+          { id: "hideTrailer", label: "Hide Autoplay Trailer", default: false, subgroup: "Header & Content" },
+          { id: "hideShorts", label: "Hide Shorts", default: false, subgroup: "Header & Content" },
+          { id: "hidePosts", label: "Hide Posts", default: false, subgroup: "Header & Content" },
+          { id: "hideStore", label: "Hide Store", default: false, subgroup: "Header & Content" },
+          { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false, subgroup: "Header & Content" },
+          { id: "videosPerRowAuto", label: "Videos Per Row Auto", type: "checkbox", default: false, subgroup: "Layout" },
+          { id: "videosPerRow", label: "Videos Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true, subgroup: "Layout" },
         ]
       },
       {
@@ -372,6 +373,12 @@ async function initPopup() {
   const toolbar = document.getElementById('popup-toolbar');
   const masterWrap = document.getElementById('master-toggle-wrap');
 
+  // Pick element toolbar button only makes sense for sites with inspector support.
+  const pickBtn = document.getElementById('pick-element-btn');
+  if (pickBtn) {
+    pickBtn.hidden = !(config && config.inspector === true);
+  }
+
   if (config) {
     siteName.textContent = config.siteKey;
     footer.style.display = 'flex';
@@ -466,7 +473,10 @@ async function renderOptions(siteKey, config, container) {
   const result = await chrome.storage.local.get(storageKey);
   const currentSettings = result[storageKey] || {};
 
+  let prevSubgroup = null;
+
   config.categories.forEach(category => {
+    prevSubgroup = null;
     const section = document.createElement('div');
     section.className = 'category-section';
     section.dataset.search = category.name.toLowerCase();
@@ -507,17 +517,39 @@ async function renderOptions(siteKey, config, container) {
     category.options.forEach(opt => {
       const fullId = `${config.prefix}_${category.name.toLowerCase()}_${opt.id}`;
       const inputType = opt.type || 'checkbox';
+      const subgroup = opt.subgroup || '';
+
+      if (subgroup && subgroup !== prevSubgroup) {
+        const subgroupHeader = document.createElement('div');
+        subgroupHeader.className = 'subgroup-header';
+        subgroupHeader.dataset.subgroup = subgroup;
+        subgroupHeader.textContent = subgroup;
+        optionsGroup.appendChild(subgroupHeader);
+      }
+      prevSubgroup = subgroup;
 
       const itemDiv = document.createElement('div');
       itemDiv.className = 'option-item';
+      if (opt.indent) itemDiv.classList.add('is-indented');
       itemDiv.dataset.fullId = fullId;
       itemDiv.dataset.type = inputType;
       itemDiv.dataset.default = String(opt.default);
-      itemDiv.dataset.search = `${opt.label} ${opt.id} ${fullId}`.toLowerCase();
+      itemDiv.dataset.search = `${opt.label} ${opt.id} ${subgroup} ${fullId}`.toLowerCase();
+      if (subgroup) itemDiv.dataset.subgroup = subgroup;
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'option-meta';
 
       const labelSpan = document.createElement('span');
       labelSpan.className = 'option-label';
       labelSpan.textContent = opt.label;
+
+      // Reserved slot for Slice 2 hover-preview status pills (hidden until used).
+      const previewHint = document.createElement('span');
+      previewHint.className = 'option-preview-hint';
+      previewHint.hidden = true;
+      metaDiv.appendChild(labelSpan);
+      metaDiv.appendChild(previewHint);
 
       let inputControl;
 
@@ -582,7 +614,7 @@ async function renderOptions(siteKey, config, container) {
         inputControl = rangeContainer;
       }
 
-      itemDiv.appendChild(labelSpan);
+      itemDiv.appendChild(metaDiv);
       itemDiv.appendChild(inputControl);
 
       optionsGroup.appendChild(itemDiv);
@@ -866,6 +898,9 @@ function applySearchFilter(rawQuery) {
         item.hidden = false;
         item.classList.remove('is-last-visible');
       });
+      section.querySelectorAll('.subgroup-header').forEach(header => {
+        header.hidden = false;
+      });
       const header = section.querySelector('.category-header');
       const wasExpanded = section.dataset.prevExpanded === 'true';
       if (header) header.classList.toggle('expanded', wasExpanded);
@@ -881,27 +916,44 @@ function applySearchFilter(rawQuery) {
   sections.forEach(section => {
     const catMatches = (section.dataset.search || '').includes(query);
     const items = Array.from(section.querySelectorAll('.option-item'));
-    let lastVisibleItem = null;
 
     items.forEach(item => {
       const match = catMatches || (item.dataset.search || '').includes(query);
       item.hidden = !match;
       item.classList.remove('is-last-visible');
-      if (match) lastVisibleItem = item;
     });
 
-    if (lastVisibleItem) {
-      lastVisibleItem.classList.add('is-last-visible');
+    // Walk the DOM in order: hide subgroup headers that lost every member and
+    // drop bottom borders that would double-stack above the next visible
+    // subgroup header (or the end of the section).
+    const group = section.querySelector('.options-group');
+    const nodes = group ? Array.from(group.children) : [];
+    let pendingLastVisible = null;
+    nodes.forEach(node => {
+      if (node.classList.contains('subgroup-header')) {
+        const subgroup = node.dataset.subgroup || '';
+        const visibleCount = items.filter(item => !item.hidden && (item.dataset.subgroup || '') === subgroup).length;
+        node.hidden = visibleCount === 0;
+        if (!node.hidden && pendingLastVisible) {
+          pendingLastVisible.classList.add('is-last-visible');
+          pendingLastVisible = null;
+        }
+      } else if (node.classList.contains('option-item') && !node.hidden) {
+        pendingLastVisible = node;
+      }
+    });
+    if (pendingLastVisible) {
+      pendingLastVisible.classList.add('is-last-visible');
     }
 
-    const sectionHasMatch = Boolean(lastVisibleItem);
+    const sectionHasMatch = items.some(item => !item.hidden);
     section.hidden = !sectionHasMatch;
     if (sectionHasMatch) {
       anyVisible = true;
       const header = section.querySelector('.category-header');
-      const group = section.querySelector('.options-group');
+      const grp = section.querySelector('.options-group');
       if (header) header.classList.add('expanded');
-      if (group) group.style.display = 'block';
+      if (grp) grp.style.display = 'block';
     }
   });
 

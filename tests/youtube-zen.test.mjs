@@ -65,6 +65,117 @@ function extractYouTubePopupOptionIds() {
   return keys;
 }
 
+// ---------------------------------------------------------------------------
+// Slice 1 contract (spec.md): exact YouTube popup category order, per-category
+// ordered option ids, subgroup labels, and indented child rows. Deliberately
+// duplicated from popup.js so reordering or dropped options fail here instead
+// of silently passing through.
+// ---------------------------------------------------------------------------
+const EXPECTED_YT_CATEGORY_ORDER = [
+  'Global', 'Header', 'Sidebar', 'Home', 'Video', 'Search', 'Subscriptions', 'Channel', 'Shorts',
+];
+
+const EXPECTED_YT_SUBGROUPS = {
+  Global: [],
+  Header: ['Left', 'Search', 'Right'],
+  Sidebar: ['Home', 'Subscriptions', 'You', 'Explore', 'More from YouTube', 'Settings & Footer'],
+  Home: ['Top & Feed', 'Video Cards', 'Layout'],
+  Video: ['Player & Controls', 'Below Video & Actions', 'Description & Panels', 'Comments', 'Right Sidebar'],
+  Search: [],
+  Subscriptions: ['Feed', 'Layout'],
+  Channel: ['Header & Content', 'Layout'],
+  Shorts: [],
+};
+
+const EXPECTED_YT_ORDERED_IDS = {
+  Global: ['hideAllShorts', 'hideAllAds'],
+  Header: [
+    'hideSidebar', 'hideYoutubeLogo', 'hideCountryCode', 'hideLogoDoodle',
+    'hideSearchBar', 'hideSearchSuggestions', 'hideMircophoneSearchIcon',
+    'hideCreateIcon', 'hideNotificationsIcon', 'hideNotificationsBadge', 'hideAccountIcon', 'hideSignInButton',
+  ],
+  Sidebar: [
+    'hideHomePanel', 'hideHomeButton', 'hideShortsButton', 'hideSubscriptionsButton',
+    'hideSubscriptionsPanel', 'hideAllSubscriptionsButton', 'hideSubscriptionsBadges',
+    'hideYouPanel', 'hideYouButton', 'hideYourChannelButton', 'hideHistoryButton', 'hidePlaylistsButton',
+    'hideWatchLaterButton', 'hideLikedVideosButton', 'hideYourVideosButton', 'hideDownloadsButton',
+    'hideClipsButton', 'hideCoursesButton',
+    'hideExplorePanel', 'hideMusicButton', 'hideMoviesButton', 'hideLiveButton', 'hideGamingButton',
+    'hidePodcastsButton', 'hidePlayablesButton',
+    'hideYoutubePanel', 'hideYoutubePremiumButton', 'hideYoutubeMusicButton', 'hideYoutubeKidsButton',
+    'hideYoutubeLabsButton', 'hideMembershipsButton',
+    'hideSettingsPanel', 'hideSettingsButton', 'hideReportHistoryButton', 'hideHelpButton', 'hideFeedbackButton',
+    'hideSignInPromo', 'hideFooter',
+  ],
+  Home: [
+    'hideTabs', 'hideFeedNudge', 'hideAllVideos', 'hideShorts', 'hideAds', 'hideFeedShelves', 'hideMixes', 'hideLiveVideos',
+    'hideWatchedProgress', 'hideVideoBadges', 'hideThumbnailPreview',
+    'videosPerRowAuto', 'videosPerRow',
+  ],
+  Video: [
+    'hideAmbientMode', 'hidePaidPromotion', 'hideWatermark', 'hideInfoCards', 'hideEndscreenCards',
+    'hideFullscreenGrid', 'hideMostReplayed', 'hideNextButton', 'hideAutoplayToggle', 'hideMiniplayerButton',
+    'hideTheaterButton', 'hideCastButton',
+    'hideTitle', 'hideChannelInfo', 'hideSubscribersCount', 'hideJoinButton', 'hideSubscribeButton',
+    'hideSubscribedButton', 'hideLikesDislikesButton', 'hideShareButton', 'hideAskButton', 'hideHypeButton',
+    'hideShopButton', 'hideSaveButton', 'hideThanksButton', 'hideDownloadButton', 'hideClipButton',
+    'hideReportButton', 'hideCollaspedButton',
+    'hideDescription', 'hideChapters', 'hideGameAndCategory', 'hideStore',
+    'hideComments', 'hideCommentInput', 'hideCommentsAvatars', 'hideCommentBadges', 'hideCommentsReplies',
+    'hideLivePremiumChat', 'hideAdPanel', 'hideSuggestedVideos', 'hideSuggestedVideosTabs',
+    'hideSuggestedShorts', 'hideSuggestedMixes', 'hideSuggestedLive', 'hideWatchedProgress',
+  ],
+  Search: [
+    'hideSearchChips', 'hideAds', 'hideShorts', 'hideAiSummaries', 'hideOfficialCards',
+    'hidePeopleAlsoSearchFor', 'hideSearchShelves', 'hideChapters', 'hideWatchedProgress',
+  ],
+  Subscriptions: [
+    'hideHeaderControls', 'hideMostRelevant', 'hideShorts', 'hideLiveVideos', 'hideMembersOnly',
+    'hideWatchedVideos', 'hideWatchedProgress',
+    'videosPerRowAuto', 'videosPerRow',
+  ],
+  Channel: [
+    'hideBanner', 'hideTrailer', 'hideShorts', 'hidePosts', 'hideStore', 'hideWatchedProgress',
+    'videosPerRowAuto', 'videosPerRow',
+  ],
+  Shorts: ['redirectToWatch', 'hideNavArrows', 'hideActionButtons', 'hideOverlayInfo'],
+};
+
+const EXPECTED_YT_INDENTED_IDS = {
+  Header: ['hideNotificationsBadge'],
+  Sidebar: [
+    'hideHomeButton', 'hideShortsButton', 'hideSubscriptionsButton',
+    'hideAllSubscriptionsButton', 'hideSubscriptionsBadges',
+    'hideYouButton', 'hideYourChannelButton', 'hideHistoryButton', 'hidePlaylistsButton',
+    'hideWatchLaterButton', 'hideLikedVideosButton', 'hideYourVideosButton', 'hideDownloadsButton',
+    'hideClipsButton', 'hideCoursesButton',
+    'hideMusicButton', 'hideMoviesButton', 'hideLiveButton', 'hideGamingButton', 'hidePodcastsButton',
+    'hidePlayablesButton',
+    'hideYoutubePremiumButton', 'hideYoutubeMusicButton', 'hideYoutubeKidsButton', 'hideYoutubeLabsButton',
+    'hideMembershipsButton',
+    'hideSettingsButton', 'hideReportHistoryButton', 'hideHelpButton', 'hideFeedbackButton',
+  ],
+};
+
+// Typo-fixed labels from Slice 1 (ids stay unchanged; only display text changes).
+const EXPECTED_YT_LABEL_FIXES = {
+  yt_header_hideYoutubeLogo: 'Hide YouTube Logo',
+  yt_header_hideMircophoneSearchIcon: 'Hide Microphone Search Icon',
+  yt_sidebar_hideYoutubePanel: 'Hide YouTube Panel',
+  yt_home_hideAllVideos: 'Hide All Videos',
+  yt_home_videosPerRowAuto: 'Videos Per Row Auto',
+  yt_home_videosPerRow: 'Videos Per Row',
+  yt_video_hideCollaspedButton: 'Hide Collapsed Button',
+};
+
+function expectedYouTubeFullIds() {
+  const keys = [];
+  for (const [cat, ids] of Object.entries(EXPECTED_YT_ORDERED_IDS)) {
+    for (const id of ids) keys.push(`yt_${cat.toLowerCase()}_${id}`);
+  }
+  return keys;
+}
+
 function findChromeBinary() {
   const candidates = [
     process.env.CHROME_BIN,
@@ -216,7 +327,7 @@ describe('YouTube ZenMode browser behavior', () => {
   }
 
   // Mocked chrome.* + real popup.js against the real popup.html/popup.css fixture.
-  async function withPopupPage(fn, { settings = {} } = {}) {
+  async function withPopupPage(fn, { settings = {}, tabUrl = 'https://www.youtube.com/' } = {}) {
     return withFixturePage(popupBodyHtml(), async (ctx) => {
       const { evalPage } = ctx;
       await evalPage(`(() => {
@@ -224,7 +335,7 @@ describe('YouTube ZenMode browser behavior', () => {
         window.__messages = [];
         window.chrome = {
           tabs: {
-            query: async () => [{ id: 7, url: 'https://www.youtube.com/' }],
+            query: async () => [{ id: 7, url: ${JSON.stringify(tabUrl)} }],
             sendMessage: (id, msg) => { window.__messages.push(msg); },
           },
           storage: {
@@ -5959,5 +6070,273 @@ describe('YouTube ZenMode browser behavior', () => {
       const rangeStored = await evalPage(`window.__store.zm_settings_youtube.yt_home_videosPerRow`);
       assert.equal(rangeStored, '6');
     }, { settings: {} });
+  });
+
+  it('popup Slice 1: YouTube category order matches spec and all 141 option ids are preserved verbatim', async () => {
+    const expectedFlat = expectedYouTubeFullIds();
+    assert.equal(expectedFlat.length, 141, 'spec contract must enumerate exactly 141 options');
+    assert.equal(new Set(expectedFlat).size, 141, 'spec contract ids must be unique');
+
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      // siteConfig structure: exact category order + exact ordered ids per category
+      const configShape = await evalPage(`(() => {
+        const yt = siteConfig.find(c => c.siteKey === 'youtube');
+        return yt.categories.map(cat => ({
+          name: cat.name,
+          ids: cat.options.map(o => o.id),
+        }));
+      })()`);
+      assert.deepEqual(configShape.map(c => c.name), EXPECTED_YT_CATEGORY_ORDER);
+      for (const cat of configShape) {
+        assert.ok(EXPECTED_YT_ORDERED_IDS[cat.name], `unexpected category "${cat.name}"`);
+        assert.deepEqual(cat.ids, EXPECTED_YT_ORDERED_IDS[cat.name],
+          `category "${cat.name}" option ids/order diverge from spec`);
+      }
+
+      // Rendered DOM follows the same order (sections + input ids)
+      const domOrder = await evalPage(`(() => {
+        const sections = Array.from(document.querySelectorAll('.category-section'));
+        return {
+          titles: sections.map(s => s.querySelector('.category-title').textContent),
+          inputIds: Array.from(document.querySelectorAll('.category-section input[id]')).map(i => i.id),
+        };
+      })()`);
+      assert.deepEqual(domOrder.titles, EXPECTED_YT_CATEGORY_ORDER);
+      assert.deepEqual(domOrder.inputIds, expectedFlat);
+
+      // Typo-fixed labels render with corrected text under their unchanged ids
+      const labelChecks = await evalPage(`Object.entries(${JSON.stringify(EXPECTED_YT_LABEL_FIXES)}).map(([fullId, label]) => {
+        const el = document.querySelector('.option-item[data-full-id="' + fullId + '"] .option-label');
+        return { fullId, actual: el ? el.textContent : null, expected: label };
+      })`);
+      for (const c of labelChecks) {
+        assert.equal(c.actual, c.expected, `label fix for ${c.fullId}`);
+      }
+    });
+  });
+
+  it('popup Slice 1: subgroup headers, data-subgroup membership, indentation, and preview-hint slots render per spec', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      const perCategory = await evalPage(`(() => {
+        return Array.from(document.querySelectorAll('.category-section')).map(section => {
+          const group = section.querySelector('.options-group');
+          const children = Array.from(group.children);
+          const headers = children.filter(n => n.classList.contains('subgroup-header'));
+          let currentSubgroup = null;
+          const membershipErrors = [];
+          children.forEach(node => {
+            if (node.classList.contains('subgroup-header')) {
+              currentSubgroup = node.dataset.subgroup || null;
+            } else if (node.classList.contains('option-item')) {
+              const itemSubgroup = node.hasAttribute('data-subgroup') ? node.dataset.subgroup : null;
+              if (itemSubgroup !== currentSubgroup) {
+                membershipErrors.push(node.dataset.fullId + ' has subgroup ' + JSON.stringify(itemSubgroup)
+                  + ' expected ' + JSON.stringify(currentSubgroup));
+              }
+            }
+          });
+          return {
+            name: section.querySelector('.category-title').textContent,
+            headerLabels: headers.map(h => h.textContent),
+            headerAttrs: headers.map(h => h.dataset.subgroup),
+            membershipErrors,
+            indentedIds: Array.from(section.querySelectorAll('.option-item.is-indented')).map(i => i.dataset.fullId),
+          };
+        });
+      })()`);
+
+      assert.deepEqual(perCategory.map(c => c.name), EXPECTED_YT_CATEGORY_ORDER);
+      for (const cat of perCategory) {
+        const expectedHeaders = EXPECTED_YT_SUBGROUPS[cat.name];
+        assert.deepEqual(cat.headerLabels, expectedHeaders, `subgroup headers for ${cat.name}`);
+        assert.deepEqual(cat.headerAttrs, expectedHeaders, `data-subgroup attrs for ${cat.name}`);
+        assert.deepEqual(cat.membershipErrors, [], `subgroup membership errors in ${cat.name}`);
+        const expectedIndented = (EXPECTED_YT_INDENTED_IDS[cat.name] || [])
+          .map(id => `yt_${cat.name.toLowerCase()}_${id}`);
+        assert.deepEqual(cat.indentedIds, expectedIndented, `indented rows for ${cat.name}`);
+      }
+
+      // Every option row wraps its label in .option-meta with a hidden preview-hint slot
+      const metaInfo = await evalPage(`(() => {
+        const items = Array.from(document.querySelectorAll('.option-item'));
+        return {
+          total: items.length,
+          withMetaLabel: items.filter(i => i.querySelector(':scope > .option-meta > .option-label')).length,
+          withHiddenHint: items.filter(i => {
+            const h = i.querySelector(':scope > .option-meta > .option-preview-hint');
+            return h && h.hidden;
+          }).length,
+        };
+      })()`);
+      assert.equal(metaInfo.total, 141);
+      assert.equal(metaInfo.withMetaLabel, 141, 'every option label must sit inside .option-meta');
+      assert.equal(metaInfo.withHiddenHint, 141, 'every option row reserves a hidden preview-hint slot');
+
+      // Indentation is visually distinct: left rail + extra indent vs plain rows
+      const indentStyles = await evalPage(`(() => {
+        const ind = document.querySelector('.option-item.is-indented');
+        const plain = document.querySelector('.category-section .option-item');
+        const gi = getComputedStyle(ind);
+        const gp = getComputedStyle(plain);
+        return {
+          indBorderLeftWidth: parseFloat(gi.borderLeftWidth),
+          plainBorderLeftWidth: parseFloat(gp.borderLeftWidth),
+          indPaddingLeft: parseFloat(gi.paddingLeft),
+          plainPaddingLeft: parseFloat(gp.paddingLeft),
+          indMarginLeft: parseFloat(gi.marginLeft),
+          plainMarginLeft: parseFloat(gp.marginLeft),
+        };
+      })()`);
+      assert.ok(indentStyles.indBorderLeftWidth >= 1, 'indented rows need a visible left rail');
+      assert.equal(indentStyles.plainBorderLeftWidth, 0, 'plain rows must not have a left rail');
+      assert.ok(indentStyles.indPaddingLeft > indentStyles.plainPaddingLeft, 'indented rows need extra left padding');
+      assert.ok(indentStyles.indMarginLeft > indentStyles.plainMarginLeft, 'indented rows need a left offset');
+    });
+  });
+
+  it('popup Slice 1: search matches subgroup names, hides empty subgroup headers, marks last visible, and restores on clear', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      const headerState = () => evalPage(`(() => {
+        const headers = Array.from(document.querySelectorAll('.subgroup-header'));
+        return {
+          total: headers.length,
+          notHidden: headers.filter(h => !h.hidden).length,
+          lastVisibleCount: document.querySelectorAll('.option-item.is-last-visible').length,
+        };
+      })()`);
+
+      // Initial render: every subgroup header present and unhidden
+      let st = await headerState();
+      assert.equal(st.total, 21, 'expected 21 subgroup headers across the six grouped categories');
+      assert.equal(st.notHidden, 21);
+      assert.equal(st.lastVisibleCount, 0);
+
+      const runQuery = async (q) => {
+        await evalPage(`(() => {
+          const s = document.getElementById('option-search');
+          s.value = ${JSON.stringify(q)};
+          s.dispatchEvent(new Event('input'));
+        })()`);
+        return evalPage(`(() => {
+          return Array.from(document.querySelectorAll('.category-section'))
+            .filter(sec => !sec.hidden)
+            .map(sec => ({
+              name: sec.querySelector('.category-title').textContent,
+              visibleHeaders: Array.from(sec.querySelectorAll('.subgroup-header')).filter(h => !h.hidden).map(h => h.textContent),
+              hiddenHeaderCount: Array.from(sec.querySelectorAll('.subgroup-header')).filter(h => h.hidden).length,
+              visibleItems: Array.from(sec.querySelectorAll('.option-item')).filter(i => !i.hidden).map(i => i.dataset.fullId),
+              itemSubgroups: Array.from(new Set(Array.from(sec.querySelectorAll('.option-item')).filter(i => !i.hidden).map(i => i.dataset.subgroup))),
+              lastVisible: Array.from(sec.querySelectorAll('.option-item.is-last-visible')).map(i => i.dataset.fullId),
+            }));
+        })()`);
+      };
+
+      // Subgroup-name query reveals only the owning section + subgroup
+      let sections = await runQuery('right sidebar');
+      assert.deepEqual(sections.map(s => s.name), ['Video']);
+      assert.deepEqual(sections[0].visibleHeaders, ['Right Sidebar']);
+      assert.equal(sections[0].hiddenHeaderCount, 4, 'other Video subgroup headers must hide during search');
+      assert.deepEqual(sections[0].itemSubgroups, ['Right Sidebar']);
+      assert.equal(sections[0].visibleItems.length, 8);
+      assert.deepEqual(sections[0].lastVisible, ['yt_video_hideWatchedProgress'],
+        'last visible item of the section loses its bottom border');
+
+      sections = await runQuery('settings & footer');
+      assert.deepEqual(sections.map(s => s.name), ['Sidebar']);
+      assert.deepEqual(sections[0].visibleHeaders, ['Settings & Footer']);
+      assert.equal(sections[0].visibleItems.length, 7);
+      assert.deepEqual(sections[0].itemSubgroups, ['Settings & Footer']);
+      assert.deepEqual(sections[0].lastVisible, ['yt_sidebar_hideFooter']);
+
+      // Clearing restores every header and drops transient last-visible marks
+      await evalPage(`(() => {
+        const s = document.getElementById('option-search');
+        s.value = '';
+        s.dispatchEvent(new Event('input'));
+      })()`);
+      st = await headerState();
+      assert.equal(st.notHidden, 21, 'all subgroup headers return after clearing');
+      assert.equal(st.lastVisibleCount, 0, 'no stale is-last-visible marks remain');
+      const allItemsVisible = await evalPage(`Array.from(document.querySelectorAll('.option-item')).every(i => !i.hidden)`);
+      assert.equal(allItemsVisible, true);
+    });
+  });
+
+  it('popup Slice 1: Pick button lives in the toolbar search row and shows only for inspector sites', async () => {
+    // YouTube (inspector: true): visible with icon + label inside .search-row
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+      const st = await evalPage(`(() => {
+        const btn = document.getElementById('pick-element-btn');
+        if (!btn) return { exists: false };
+        const row = btn.closest('.search-row');
+        return {
+          exists: true,
+          hidden: btn.hidden,
+          display: getComputedStyle(btn).display,
+          inSearchRow: !!row,
+          rowHasSearchWrap: !!row && !!row.querySelector(':scope > .search-wrap'),
+          toolbarHasRow: !!document.querySelector('#popup-toolbar > .search-row'),
+          type: btn.getAttribute('type'),
+          classes: btn.className.split(/\\s+/),
+          title: btn.getAttribute('title'),
+          ariaLabel: btn.getAttribute('aria-label'),
+          hasSvgIcon: !!btn.querySelector('svg'),
+          text: btn.textContent.trim(),
+        };
+      })()`);
+      assert.equal(st.exists, true, '#pick-element-btn must exist in popup.html');
+      assert.equal(st.hidden, false);
+      assert.notEqual(st.display, 'none');
+      assert.equal(st.toolbarHasRow, true, '.search-wrap and Pick button must share a .search-row in #popup-toolbar');
+      assert.equal(st.inSearchRow, true);
+      assert.equal(st.rowHasSearchWrap, true);
+      assert.equal(st.type, 'button');
+      assert.ok(st.classes.includes('pick-btn'));
+      assert.match(st.title, /pick an element on the page/i);
+      assert.equal(st.ariaLabel, 'Pick element on page');
+      assert.equal(st.hasSvgIcon, true, 'Pick button needs an inline SVG icon');
+      assert.equal(st.text, 'Pick');
+    });
+
+    // Twitch (supported, non-inspector): toolbar renders but Pick stays hidden
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+      const st = await evalPage(`(() => {
+        const btn = document.getElementById('pick-element-btn');
+        return {
+          site: document.getElementById('site-name').textContent,
+          toolbarHidden: document.getElementById('popup-toolbar').hidden,
+          hidden: btn.hidden,
+          display: getComputedStyle(btn).display,
+        };
+      })()`);
+      assert.equal(st.site, 'twitch');
+      assert.equal(st.toolbarHidden, false);
+      assert.equal(st.hidden, true, 'Pick must stay hidden on non-inspector sites');
+      assert.equal(st.display, 'none');
+    }, { tabUrl: 'https://www.twitch.tv/' });
+
+    // Unsupported site: entire toolbar (incl. Pick) hidden
+    await withPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+      const st = await evalPage(`(() => {
+        const btn = document.getElementById('pick-element-btn');
+        return {
+          site: document.getElementById('site-name').textContent,
+          toolbarHidden: document.getElementById('popup-toolbar').hidden,
+          hidden: btn.hidden,
+        };
+      })()`);
+      assert.equal(st.site, 'Unsupported Site');
+      assert.equal(st.toolbarHidden, true);
+      assert.equal(st.hidden, true);
+    }, { tabUrl: 'https://example.com/nope' });
   });
 });
