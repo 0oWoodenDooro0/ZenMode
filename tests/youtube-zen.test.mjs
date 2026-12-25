@@ -19,8 +19,8 @@ const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'ut
 // Shared browser-side visibility helpers, injected into every fixture page by
 // withFixturePage so tests can call vis(sel) / isElementVisible(el) directly.
 // vis(sel) returns true/false when the selector matches at least one node, and
-// null when it matches none (so missing-element typos never silently pass a
-// hidden assertion as false).
+// throws when it matches none (so missing-element typos never silently pass
+// either `assert.equal(vis(...), false)` or `!vis(...)` assertions).
 const VIS_HELPER_JS = `
   window.isElementVisible = (el) => {
     if (!el) return false;
@@ -33,7 +33,7 @@ const VIS_HELPER_JS = `
   };
   window.vis = (sel) => {
     const nodes = document.querySelectorAll(sel);
-    if (!nodes.length) return null;
+    if (!nodes.length) throw new Error('vis: no elements matched selector "' + sel + '"');
     return Array.from(nodes).every(window.isElementVisible);
   };
 `;
@@ -182,14 +182,6 @@ describe('YouTube ZenMode browser behavior', () => {
     const { frameTree } = await cdp.send('Page.getFrameTree', {}, sessionId);
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${bodyHtml}</body></html>`;
     await cdp.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, sessionId);
-    await cdp.send('Runtime.evaluate', { expression: VIS_HELPER_JS, returnByValue: true }, sessionId);
-
-    if (injectMainJs) {
-      await cdp.send('Runtime.evaluate', {
-        expression: `window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`,
-        returnByValue: true,
-      }, sessionId);
-    }
 
     const evalPage = async (expression) => {
       const res = await cdp.send('Runtime.evaluate', {
@@ -210,6 +202,13 @@ describe('YouTube ZenMode browser behavior', () => {
         .map((e) => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
 
     try {
+      await evalPage(VIS_HELPER_JS);
+      if (injectMainJs) {
+        await cdp.send('Runtime.evaluate', {
+          expression: `window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`,
+          returnByValue: true,
+        }, sessionId);
+      }
       return await fn({ evalPage, getExceptions });
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
@@ -253,7 +252,6 @@ describe('YouTube ZenMode browser behavior', () => {
           visible: vis('#plain'),
           hidden: vis('#hidden'),
           hiddenAncestor: vis('#inner'),
-          missing: vis('#no-such-element'),
           multiAllVisible: vis('#m1, #m2'),
           multiOneHidden: vis('.multi'),
           elVisible: isElementVisible(document.querySelector('#plain')),
@@ -265,7 +263,6 @@ describe('YouTube ZenMode browser behavior', () => {
           visible: true,
           hidden: false,
           hiddenAncestor: false,
-          missing: null,
           multiAllVisible: true,
           multiOneHidden: false,
           elVisible: true,
@@ -273,6 +270,14 @@ describe('YouTube ZenMode browser behavior', () => {
           elHiddenAncestor: false,
           elNull: false,
         });
+        await assert.rejects(
+          () => evalPage(`vis('#no-such-element')`),
+          /no elements matched.*#no-such-element/
+        );
+        await assert.rejects(
+          () => evalPage(`!vis('#no-such-element')`),
+          /no elements matched.*#no-such-element/
+        );
       }
     );
   });
