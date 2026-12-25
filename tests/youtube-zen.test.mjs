@@ -1685,9 +1685,201 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('header hide options (country code, logo doodle, search suggestions, notifications badge, sign-in button) hide targets without bleeding into siblings', async () => {
+    await withFixturePage(
+      `<ytd-masthead id="masthead-signedin">
+        <div id="buttons">
+          <ytd-button-renderer id="create-btn" class="ytd-masthead">
+            <button aria-label="Create"><yt-icon icon="create"></yt-icon></button>
+          </ytd-button-renderer>
+          <yt-button-view-model id="create-vm">
+            <button aria-label="Create"><yt-icon icon="create"></yt-icon></button>
+          </yt-button-view-model>
+          <ytd-topbar-menu-button-renderer id="create-menu">
+            <button aria-label="Create"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 00-1 1v7H4a1 1 0 000 2h7v7a1 1 0 002 0v-7h7a1 1 0 000-2h-7V4a1 1 0 00-1-1z"></path></svg></button>
+          </ytd-topbar-menu-button-renderer>
+          <ytd-notification-topbar-button-renderer id="notif-btn" class="ytd-masthead">
+            <button aria-label="Notifications">
+              <yt-icon icon="notifications"></yt-icon>
+              <div class="yt-spec-icon-badge-shape__badge" id="badge-shape">9+</div>
+              <div id="notification-count">9</div>
+            </button>
+          </ytd-notification-topbar-button-renderer>
+          <ytd-topbar-menu-button-renderer id="avatar-wrap">
+            <button id="avatar-btn" aria-label="Account"><yt-img-shadow id="avatar"></yt-img-shadow></button>
+          </ytd-topbar-menu-button-renderer>
+        </div>
+      </ytd-masthead>
+      <ytd-masthead id="masthead-signedout">
+        <div id="buttons">
+          <ytd-topbar-menu-button-renderer id="dots-unknown">
+            <button><svg viewBox="0 0 24 24"><path d="M9 9h6v6H9z"></path></svg></button>
+          </ytd-topbar-menu-button-renderer>
+          <ytd-button-renderer id="signin-btn" class="ytd-masthead">
+            <a href="https://accounts.google.com/ServiceLogin?service=youtube">Sign in</a>
+          </ytd-button-renderer>
+          <yt-button-view-model id="signin-vm">
+            <a href="https://accounts.google.com/ServiceLogin?service=youtube">Sign in</a>
+          </yt-button-view-model>
+        </div>
+      </ytd-masthead>
+      <ytd-masthead id="masthead-dots-only">
+        <div id="buttons">
+          <ytd-topbar-menu-button-renderer id="dots-modern">
+            <button><svg viewBox="0 0 24 24"><path d="M12 4a2 2 0 100 4 2 2 0 000-4z"></path></svg></button>
+          </ytd-topbar-menu-button-renderer>
+          <ytd-topbar-menu-button-renderer id="dots-legacy">
+            <button><svg viewBox="0 0 24 24"><path d="M12 16.5a1.75 1.75 0 100 3.5 1.75 1.75 0 000-3.5z"></path></svg></button>
+          </ytd-topbar-menu-button-renderer>
+          <ytd-topbar-menu-button-renderer id="dots-circle">
+            <button><svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"></path></svg></button>
+          </ytd-topbar-menu-button-renderer>
+        </div>
+      </ytd-masthead>
+      <ytd-topbar-logo-renderer id="logo">
+        <a href="/" id="logo-link"><yt-logo id="yt-logo-el"><svg viewBox="0 0 90 20"><path d="M27 3h4l-5 14h-4l-3-10-3 10h-4L7 3h4l3 11 3-11h4l3 11z"></path></svg></yt-logo></a>
+        <ytd-yoodle-renderer id="yoodle-el"><a href="/doodle"><img alt="Doodle" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a></ytd-yoodle-renderer>
+        <div id="country-code">TW</div>
+      </ytd-topbar-logo-renderer>
+      <yt-searchbox id="searchbox-el" class="ytd-masthead">
+        <div id="search-form" class="ytd-searchbox">
+          <input id="search-input" placeholder="Search">
+        </div>
+      </yt-searchbox>
+      <div class="ytSearchboxComponentSuggestionsContainer" id="suggestions-container">
+        <div>Suggestion</div>
+      </div>
+      <div class="gstl_50" id="legacy-suggestions">
+        <div>Legacy suggestion</div>
+      </div>
+      <div id="other-badge-wrap"><span class="yt-spec-icon-badge-shape__badge" id="other-badge">3</span></div>
+      <ytd-guide-signin-promo-renderer id="sidebar-promo">
+        <a href="https://accounts.google.com/ServiceLogin">Sign in</a>
+      </ytd-guide-signin-promo-renderer>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+          const setAttr = (name, on) => on
+            ? document.documentElement.setAttribute('data-zm-' + name, 'true')
+            : document.documentElement.removeAttribute('data-zm-' + name);
+
+          // Baseline: nothing hidden while all toggles are off.
+          const baseline = {
+            countryCode: vis('#country-code'),
+            yoodle: vis('#yoodle-el'),
+            suggestions: vis('#suggestions-container') && vis('#legacy-suggestions'),
+            badges: vis('#badge-shape') && vis('#notification-count') && vis('#other-badge'),
+            signInTargets: vis('#signin-btn') && vis('#signin-vm') && vis('#dots-modern') && vis('#dots-legacy') && vis('#dots-circle') && vis('#dots-unknown'),
+          };
+
+          const results = {};
+
+          setAttr('yt_header_hideSearchSuggestions', true);
+          results.suggestions = {
+            containerHidden: !vis('#suggestions-container'),
+            legacyHidden: !vis('#legacy-suggestions'),
+            searchboxVisible: vis('#searchbox-el'),
+            searchFormVisible: vis('#search-form'),
+            searchInputVisible: vis('#search-input'),
+          };
+          setAttr('yt_header_hideSearchSuggestions', false);
+
+          setAttr('yt_header_hideCountryCode', true);
+          results.countryCode = {
+            hidden: !vis('#country-code'),
+            logoVisible: vis('#yt-logo-el'),
+            yoodleVisible: vis('#yoodle-el'),
+          };
+          setAttr('yt_header_hideCountryCode', false);
+
+          setAttr('yt_header_hideLogoDoodle', true);
+          results.doodle = {
+            yoodleHidden: !vis('#yoodle-el'),
+            logoVisible: vis('#yt-logo-el'),
+            countryCodeVisible: vis('#country-code'),
+          };
+          setAttr('yt_header_hideLogoDoodle', false);
+
+          setAttr('yt_header_hideNotificationsBadge', true);
+          results.badge = {
+            shapeHidden: !vis('#badge-shape'),
+            countHidden: !vis('#notification-count'),
+            bellVisible: vis('#notif-btn'),
+            outsideBadgeVisible: vis('#other-badge'),
+          };
+          setAttr('yt_header_hideNotificationsBadge', false);
+
+          setAttr('yt_header_hideSignInButton', true);
+          results.signIn = {
+            signinButtonHidden: !vis('#signin-btn'),
+            signinViewModelHidden: !vis('#signin-vm'),
+            dotsModernHidden: !vis('#dots-modern'),
+            dotsLegacyHidden: !vis('#dots-legacy'),
+            dotsCircleHidden: !vis('#dots-circle'),
+            dotsUnknownHidden: !vis('#dots-unknown'),
+            createBtnVisible: vis('#create-btn'),
+            createVmVisible: vis('#create-vm'),
+            createMenuVisible: vis('#create-menu'),
+            notifBtnVisible: vis('#notif-btn'),
+            avatarWrapVisible: vis('#avatar-wrap'),
+            sidebarPromoVisible: vis('#sidebar-promo'),
+          };
+          setAttr('yt_header_hideSignInButton', false);
+
+          return { baseline, ...results };
+        })()`);
+
+        assert.deepEqual(res.baseline, {
+          countryCode: true,
+          yoodle: true,
+          suggestions: true,
+          badges: true,
+          signInTargets: true,
+        });
+        assert.deepEqual(res.suggestions, {
+          containerHidden: true,
+          legacyHidden: true,
+          searchboxVisible: true,
+          searchFormVisible: true,
+          searchInputVisible: true,
+        });
+        assert.deepEqual(res.countryCode, {
+          hidden: true,
+          logoVisible: true,
+          yoodleVisible: true,
+        });
+        assert.deepEqual(res.doodle, {
+          yoodleHidden: true,
+          logoVisible: true,
+          countryCodeVisible: true,
+        });
+        assert.deepEqual(res.badge, {
+          shapeHidden: true,
+          countHidden: true,
+          bellVisible: true,
+          outsideBadgeVisible: true,
+        });
+        assert.deepEqual(res.signIn, {
+          signinButtonHidden: true,
+          signinViewModelHidden: true,
+          dotsModernHidden: true,
+          dotsLegacyHidden: true,
+          dotsCircleHidden: true,
+          dotsUnknownHidden: true,
+          createBtnVisible: true,
+          createVmVisible: true,
+          createMenuVisible: true,
+          notifBtnVisible: true,
+          avatarWrapVisible: true,
+          sidebarPromoVisible: true,
+        });
+      }
+    );
+  });
+
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 78, `expected >= 78 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 92, `expected >= 92 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {

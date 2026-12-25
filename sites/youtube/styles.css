@@ -122,6 +122,36 @@ html[data-zm-yt_header_hideAccountIcon] #buttons ytd-topbar-menu-button-renderer
   display: none !important;
 }
 
+/* Hide Country Code */
+html[data-zm-yt_header_hideCountryCode] ytd-topbar-logo-renderer#logo #country-code {
+  display: none !important;
+}
+
+/* Hide Logo Doodle */
+html[data-zm-yt_header_hideLogoDoodle] ytd-topbar-logo-renderer#logo ytd-yoodle-renderer {
+  display: none !important;
+}
+
+/* Hide Search Suggestions */
+html[data-zm-yt_header_hideSearchSuggestions] .ytSearchboxComponentSuggestionsContainer,
+html[data-zm-yt_header_hideSearchSuggestions] .gstl_50 {
+  display: none !important;
+}
+
+/* Hide Notifications Badge */
+html[data-zm-yt_header_hideNotificationsBadge] ytd-notification-topbar-button-renderer .yt-spec-icon-badge-shape__badge,
+html[data-zm-yt_header_hideNotificationsBadge] ytd-notification-topbar-button-renderer #notification-count {
+  display: none !important;
+}
+
+/* Hide Sign In Button (Exclude avatar/Create menu renderers without 3-dot SVG or ServiceLogin sibling) */
+html[data-zm-yt_header_hideSignInButton] ytd-masthead #buttons ytd-button-renderer:has(a[href*="ServiceLogin"]),
+html[data-zm-yt_header_hideSignInButton] ytd-masthead #buttons yt-button-view-model:has(a[href*="ServiceLogin"]),
+html[data-zm-yt_header_hideSignInButton] ytd-masthead #buttons ytd-topbar-menu-button-renderer:not(:has(#avatar-btn)):not(:has(yt-img-shadow#avatar)):has(path[d^="M12 4a2 2"], path[d^="M12 16.5"], path[d^="M12 8c1.1"]),
+html[data-zm-yt_header_hideSignInButton] ytd-masthead #buttons ytd-topbar-menu-button-renderer:not(:has(#avatar-btn)):not(:has(yt-img-shadow#avatar)):has(~ ytd-button-renderer a[href*="ServiceLogin"], ~ yt-button-view-model a[href*="ServiceLogin"]) {
+  display: none !important;
+}
+
 /* Sidebar */
 
 /* Hide Home Panel (Classic dedicated section OR direct Home/Shorts/Subscriptions entries in unified A/B sidebar) */
