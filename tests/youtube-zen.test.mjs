@@ -4622,6 +4622,16 @@ describe('YouTube ZenMode browser behavior', () => {
         await evalPage(`document.getElementById('shorts').setAttribute('hidden', '')`);
         const snapHidden = await evalPage(`window.ZenEngine.debugCollector()`);
         assert.equal(snapHidden.shorts, null);
+
+        // Classic Shorts overlay fallback selectors must also resolve in DebugSnapshot
+        await evalPage(`(() => {
+          const s = document.getElementById('shorts');
+          s.removeAttribute('hidden');
+          s.innerHTML = '<ytd-reel-player-overlay-renderer><div id="actions"></div><div class="metadata-container"></div></ytd-reel-player-overlay-renderer>';
+        })()`);
+        const snapClassic = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(typeof snapClassic.shorts.actionBarDisplay, 'string');
+        assert.equal(typeof snapClassic.shorts.overlayInfoDisplay, 'string');
       }
     );
   });

@@ -328,8 +328,8 @@
         navUpDisplay: this.displayOf(shortsPage.querySelector('#navigation-button-up')),
         navDownDisplay: this.displayOf(shortsPage.querySelector('#navigation-button-down')),
         navContainerDisplay: this.displayOf(shortsPage.querySelector('.navigation-container')),
-        actionBarDisplay: this.displayOf(shortsPage.querySelector('reel-action-bar-view-model')),
-        overlayInfoDisplay: this.displayOf(shortsPage.querySelector('.ytReelPlayerOverlayViewModelMetadataContainer')),
+        actionBarDisplay: this.displayOf(shortsPage.querySelector('reel-action-bar-view-model, .ytReelPlayerOverlayViewModelActionsContainer, ytd-reel-player-overlay-renderer #actions')),
+        overlayInfoDisplay: this.displayOf(shortsPage.querySelector('yt-reel-metapanel-view-model, .ytReelPlayerOverlayViewModelMetadataContainer, ytd-reel-player-overlay-renderer .metadata-container, ytd-reel-player-overlay-renderer #metapanel')),
         suggestedActionDisplay: this.displayOf(shortsPage.querySelector('yt-shorts-suggested-action-view-model')),
         playerControlsDisplay: this.displayOf(shortsPage.querySelector('ytd-shorts-player-controls'))
       } : null;
