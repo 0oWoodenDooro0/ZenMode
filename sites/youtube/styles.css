@@ -519,34 +519,34 @@ html[data-zm-yt_video_hideLikesDislikesButton] ytd-segmented-like-dislike-button
 /* Hide Share Button (Precise feature targeting) */
 html[data-zm-yt_video_hideShareButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], button[aria-label~="Share" i], button[aria-label*="分享"]),
 html[data-zm-yt_video_hideShareButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], button[aria-label~="Share" i], button[aria-label*="分享"]),
-html[data-zm-yt_video_hideShareButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label~="Share" i], [aria-label*="分享"]),
+html[data-zm-yt_video_hideShareButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label~="Share" i], [aria-label*="分享"]),
 html[data-zm-yt_video_hideShareButton] ytd-watch-flexy #top-level-buttons-computed ytd-button-renderer:has(path[d^="M10 3.158"], path[d^="M15 5.63"]),
-html[data-zm-yt_video_hideShareButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label~="Share" i], [aria-label*="分享"]) {
+html[data-zm-yt_video_hideShareButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M10 3.158"], path[d^="M15 5.63"], [aria-label~="Share" i], [aria-label*="分享"]) {
   display: none !important;
 }
 
 /* Hide Ask Button */
 html[data-zm-yt_video_hideAskButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M480-80q0-83"], button[aria-label~="Ask" i], button[aria-label*="提問"]),
 html[data-zm-yt_video_hideAskButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M480-80q0-83"], button[aria-label~="Ask" i], button[aria-label*="提問"]),
-html[data-zm-yt_video_hideAskButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M480-80q0-83"], [aria-label~="Ask" i], [aria-label*="提問"]),
+html[data-zm-yt_video_hideAskButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M480-80q0-83"], [aria-label~="Ask" i], [aria-label*="提問"]),
 html[data-zm-yt_video_hideAskButton] ytd-engagement-panel-section-list-renderer[target-id="PAyouchat"],
-html[data-zm-yt_video_hideAskButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M480-80q0-83"], [aria-label~="Ask" i], [aria-label*="提問"]) {
+html[data-zm-yt_video_hideAskButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M480-80q0-83"], [aria-label~="Ask" i], [aria-label*="提問"]) {
   display: none !important;
 }
 
 /* Hide Save Button */
 html[data-zm-yt_video_hideSaveButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], button[aria-label~="Save" i], button[aria-label*="儲存"]),
 html[data-zm-yt_video_hideSaveButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], button[aria-label~="Save" i], button[aria-label*="儲存"]),
-html[data-zm-yt_video_hideSaveButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label~="Save" i], [aria-label*="儲存"]),
-html[data-zm-yt_video_hideSaveButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label~="Save" i], [aria-label*="儲存"]) {
+html[data-zm-yt_video_hideSaveButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label~="Save" i], [aria-label*="儲存"]),
+html[data-zm-yt_video_hideSaveButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M19 2H5a2 2 0 00-2 2v16"], [aria-label~="Save" i], [aria-label*="儲存"]) {
   display: none !important;
 }
 
 /* Hide Thanks Button */
 html[data-zm-yt_video_hideThanksButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M16.25 2A6.7"], button[aria-label~="Thanks" i], button[aria-label*="超級感謝"]),
 html[data-zm-yt_video_hideThanksButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M16.25 2A6.7"], button[aria-label~="Thanks" i], button[aria-label*="超級感謝"]),
-html[data-zm-yt_video_hideThanksButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M16.25 2A6.7"], [aria-label~="Thanks" i], [aria-label*="超級感謝"]),
-html[data-zm-yt_video_hideThanksButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M16.25 2A6.7"], [aria-label~="Thanks" i], [aria-label*="超級感謝"]) {
+html[data-zm-yt_video_hideThanksButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M16.25 2A6.7"], [aria-label~="Thanks" i], [aria-label*="超級感謝"]),
+html[data-zm-yt_video_hideThanksButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M16.25 2A6.7"], [aria-label~="Thanks" i], [aria-label*="超級感謝"]) {
   display: none !important;
 }
 
@@ -554,22 +554,22 @@ html[data-zm-yt_video_hideThanksButton] ytd-popup-container yt-list-item-view-mo
 html[data-zm-yt_video_hideDownloadButton] ytd-download-button-renderer,
 html[data-zm-yt_video_hideDownloadButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M12 2a1 1"], button[aria-label~="Download" i], button[aria-label*="下載"]),
 html[data-zm-yt_video_hideDownloadButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M12 2a1 1"], button[aria-label~="Download" i], button[aria-label*="下載"]),
-html[data-zm-yt_video_hideDownloadButton] ytd-menu-service-item-download-renderer,
-html[data-zm-yt_video_hideDownloadButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M12 2a1 1"], [aria-label~="Download" i], [aria-label*="下載"]) {
+html[data-zm-yt_video_hideDownloadButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-download-renderer,
+html[data-zm-yt_video_hideDownloadButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M12 2a1 1"], [aria-label~="Download" i], [aria-label*="下載"]) {
   display: none !important;
 }
 
 /* Hide Clip Button */
 html[data-zm-yt_video_hideClipButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M6 2.002a4 4"], button[aria-label~="Clip" i], button[aria-label*="剪輯"]),
 html[data-zm-yt_video_hideClipButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M6 2.002a4 4"], button[aria-label~="Clip" i], button[aria-label*="剪輯"]),
-html[data-zm-yt_video_hideClipButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M6 2.002a4 4"], [aria-label~="Clip" i], [aria-label*="剪輯"]),
-html[data-zm-yt_video_hideClipButton] ytd-popup-container yt-list-item-view-model:has(path[d^="M6 2.002a4 4"], [aria-label~="Clip" i], [aria-label*="剪輯"]) {
+html[data-zm-yt_video_hideClipButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M6 2.002a4 4"], [aria-label~="Clip" i], [aria-label*="剪輯"]),
+html[data-zm-yt_video_hideClipButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M6 2.002a4 4"], [aria-label~="Clip" i], [aria-label*="剪輯"]) {
   display: none !important;
 }
 
 /* Hide Report Button */
-html[data-zm-yt_video_hideReportButton] ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="m4 2.999"], [aria-label~="Report" i], [aria-label*="檢舉"]),
-html[data-zm-yt_video_hideReportButton] ytd-popup-container yt-list-item-view-model:has(path[d^="m4 2.999"], [aria-label~="Report" i], [aria-label*="檢舉"]) {
+html[data-zm-yt_video_hideReportButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="m4 2.999"], [aria-label~="Report" i], [aria-label*="檢舉"]),
+html[data-zm-yt_video_hideReportButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="m4 2.999"], [aria-label~="Report" i], [aria-label*="檢舉"]) {
   display: none !important;
 }
 
@@ -610,10 +610,10 @@ html[data-zm-yt_video_hideStore] #below ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] ytd-product-details-section-renderer,
 html[data-zm-yt_video_hideStore] yt-shopping-shelf-view-model,
 html[data-zm-yt_video_hideStore] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-shopping"],
-html[data-zm-yt_video_hideStore] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
-html[data-zm-yt_video_hideStore] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
-html[data-zm-yt_video_hideStore] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
-html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M16 6h4a2 2 0 012 2v10"], [aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
+html[data-zm-yt_video_hideStore] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], [aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
   display: none !important;
 }
 
@@ -839,7 +839,6 @@ html[data-zm-yt_video_hideSuggestedLive] ytd-watch-next-secondary-results-render
 }
 
 /* Video: Hide Channel Info (avatar, name, badge only; keep subscribers, sponsor, subscribe) */
-html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer > a.yt-simple-endpoint,
 html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer > a:has(#avatar),
 html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #avatar,
 html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #channel-name,
@@ -857,18 +856,18 @@ html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments #sponsor-comm
 }
 
 /* Video: Hide Shop Button */
-html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
-html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
-html[data-zm-yt_video_hideShopButton] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
-html[data-zm-yt_video_hideShopButton] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
+html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M16 6h4a2 2 0 012 2v10"], [aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M16 6h4a2 2 0 012 2v10"], [aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
   display: none !important;
 }
 
 /* Video: Hide Hype Button */
-html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
-html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
-html[data-zm-yt_video_hideHypeButton] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]),
-html[data-zm-yt_video_hideHypeButton] ytd-popup-container yt-list-item-view-model:has([aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]) {
+html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(path[d^="M10.374 1.52"], button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(path[d^="M10.374 1.52"], button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-renderer:has(path[d^="M10.374 1.52"], [aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has(path[d^="M10.374 1.52"], [aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]) {
   display: none !important;
 }
 
