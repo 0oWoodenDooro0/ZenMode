@@ -197,11 +197,13 @@ export function packageExtension({
   const baseManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
   // Guardrail: the ephemeral test bridge must never ship in a production package.
-  const bridgePath = path.join(repoRoot, 'zm-test-bridge.js');
-  if (fs.existsSync(bridgePath)) {
-    throw new Error(
-      `Refusing to package: test-only file "zm-test-bridge.js" found at repo root (${bridgePath}). It must stay out of tracked repositories.`
-    );
+  for (const forbiddenBasename of FORBIDDEN_PRODUCTION_BASENAMES) {
+    const forbiddenRootPath = path.join(repoRoot, forbiddenBasename);
+    if (fs.existsSync(forbiddenRootPath)) {
+      throw new Error(
+        `Refusing to package: test-only file "${forbiddenBasename}" found at repo root (${forbiddenRootPath}). It must stay out of tracked repositories.`
+      );
+    }
   }
   for (const ref of getManifestReferencedPaths(baseManifest)) {
     const normalizedRef = ref.replaceAll('\\', '/');
