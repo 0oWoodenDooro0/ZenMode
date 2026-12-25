@@ -113,8 +113,8 @@
 
     let selectors = [];
     try {
-      selectors = await loadSelectorsFor(activeInspectorSiteKey);
-      selectors = selectors[fullId] || [];
+      const map = await loadSelectorsFor(activeInspectorSiteKey);
+      selectors = map[fullId] || [];
     } catch (err) {
       selectors = [];
     }
@@ -233,25 +233,9 @@
     }
   }
 
-  function clearHighlight() {
-    sendClearHighlight();
-  }
-
-  function resetState() {
-    if (activePreviewPort && typeof activePreviewPort.disconnect === 'function') {
-      try { activePreviewPort.disconnect(); } catch (err) { /* ignore */ }
-    }
-    activeInspectorTabId = null;
-    activeInspectorSiteKey = null;
-    activePreviewPort = null;
-    hoverPreviewItem = null;
-  }
-
   globalThis.ZenPopupInspector = {
     init,
     refreshHoverPreview,
     startElementPicker,
-    clearHighlight,
-    resetState,
   };
 })();

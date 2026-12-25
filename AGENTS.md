@@ -6,7 +6,9 @@ Manifest V3 browser extension providing customizable UI toggles for YouTube, Twi
 
 - `manifest.json` — MV3 manifest injecting `core/content.js`, `sites/<site>/main.js`, and `sites/<site>/styles.css` at `document_start`.
 - `core/content.js` — `window.ZenEngine`: reads `zm_settings_<site>` from `chrome.storage.local`, syncs `data-zm-<key>` attributes and `--zm-<key>` CSS variables on `document.documentElement`, handles `UPDATE_SETTINGS` / `GET_DEBUG_SNAPSHOT` messages and `chrome.storage.onChanged`.
-- `popup/{popup.html,popup.css,popup.js}` — Extension popup UI defining `siteConfig` (option IDs must match `sites/<site>/styles.css` 1-to-1) and a `Copy Debug` button exporting a privacy-redacted DOM snapshot (`zenmode-debug/v1`).
+- `core/inspector.js` — `window.ZenInspector`: lazily-mounted Shadow DOM highlight overlay & pick-on-page element inspector.
+- `core/selector-parser.js` — `window.ZenSelectorParser`: shared site `styles.css` selector parser (`parseSelectorsByOption`, `loadSiteSelectors`) reusable across popup/sites.
+- `popup/{popup.html,popup.css,popup.js,inspector-client.js}` — Extension popup UI (`siteConfig` option IDs must match `sites/<site>/styles.css` 1-to-1), `Copy Debug` exporter (`zenmode-debug/v1`), and popup-side inspector RPC client (`window.ZenPopupInspector`).
 - `sites/youtube/{main.js,styles.css}` — YouTube CSS rules, `GridFixer` (`is-in-first-column` alignment for rich grids), and `DebugSnapshot` collector.
 - `tests/youtube-zen.test.mjs` — Zero-dependency Chromium CDP regression suite (`node:test`).
 - `scripts/live-matrix.mjs` + `scripts/lib/*` — Multi-session Chromium (`/usr/bin/chromium` preferred, Chrome for Testing fallback) + Firefox (WebDriver BiDi) live YouTube test matrix with Copy-on-Run profiles, deterministic assertions, cross-session A/B snapshot diff, and HTML report generator.
