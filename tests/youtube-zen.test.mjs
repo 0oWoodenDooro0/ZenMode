@@ -13,6 +13,8 @@ const YT_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/styles.css'),
 const CORE_CONTENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/content.js'), 'utf8');
 const YT_MAIN_JS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/main.js'), 'utf8');
 const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8');
+const SELECTOR_PARSER_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/selector-parser.js'), 'utf8');
+const POPUP_INSPECTOR_CLIENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/inspector-client.js'), 'utf8');
 const POPUP_CSS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.css'), 'utf8');
 const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'utf8');
 const INSPECTOR_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/inspector.js'), 'utf8');
@@ -347,6 +349,9 @@ describe('YouTube ZenMode browser behavior', () => {
           },
         };
       })()`);
+      // Inject scripts in the same order popup.html loads them.
+      await evalPage(SELECTOR_PARSER_JS);
+      await evalPage(POPUP_INSPECTOR_CLIENT_JS);
       await evalPage(POPUP_JS);
       return fn(ctx);
     }, { css: POPUP_CSS });
@@ -6341,6 +6346,16 @@ describe('YouTube ZenMode browser behavior', () => {
     }, { tabUrl: 'https://example.com/nope' });
   });
 
+  it('popup.html loads selector-parser.js, inspector-client.js, then popup.js in that exact order', () => {
+    const scripts = Array.from(POPUP_HTML.matchAll(/<script[^>]*src="([^"]+)"[^>]*><\/script>/g))
+      .map((m) => m[1]);
+    assert.deepEqual(scripts, [
+      '../core/selector-parser.js',
+      'inspector-client.js',
+      'popup.js',
+    ], 'popup.html must load scripts in dependency order');
+  });
+
   // -------------------------------------------------------------------------
   // Slice 2: CSS selector parser + hover highlight + pick-on-page inspector
   // ---------------------------------------------------------------------------
@@ -6349,7 +6364,7 @@ describe('YouTube ZenMode browser behavior', () => {
     await withPopupPage(async ({ evalPage }) => {
       const result = await evalPage(`(async () => {
         window.__zmStylesCss = ${JSON.stringify(YT_CSS)};
-        const map = await loadSiteSelectors('youtube');
+        const map = await window.ZenSelectorParser.loadSiteSelectors('youtube');
         return { keys: Object.keys(map), map };
       })()`);
 
@@ -6415,7 +6430,7 @@ describe('YouTube ZenMode browser behavior', () => {
     ].join('\n');
 
     await withPopupPage(async ({ evalPage }) => {
-      const map = await evalPage(`parseSelectorsByOption(${JSON.stringify(syntheticCss)})`);
+      const map = await evalPage(`window.ZenSelectorParser.parseSelectorsByOption(${JSON.stringify(syntheticCss)})`);
       assert.deepEqual(Object.keys(map).sort(), ['test_a', 'test_b', 'test_c', 'test_d']);
       // pseudo-element stripped from target
       assert.deepEqual(map.test_a, ['foo']);

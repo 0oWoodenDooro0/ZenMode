@@ -1,0 +1,235 @@
+// Standalone unit tests for core/selector-parser.js (no browser needed).
+// The parser ships as a classic IIFE script for the popup, but also exports
+// via CommonJS so it can be exercised directly with node:test.
+import { describe, it, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..');
+const require = createRequire(import.meta.url);
+
+const YT_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/styles.css'), 'utf8');
+const TW_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/twitch/styles.css'), 'utf8');
+const BI_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/bilibili/styles.css'), 'utf8');
+
+const { parseSelectorsByOption, loadSiteSelectors, clearCache } =
+  require(path.join(REPO_ROOT, 'core/selector-parser.js'));
+
+describe('selector-parser module surface', () => {
+  it('exports parseSelectorsByOption, loadSiteSelectors and clearCache', () => {
+    assert.equal(typeof parseSelectorsByOption, 'function');
+    assert.equal(typeof loadSiteSelectors, 'function');
+    assert.equal(typeof clearCache, 'function');
+    assert.ok(globalThis.ZenSelectorParser, 'must also attach to globalThis for the popup');
+    assert.equal(globalThis.ZenSelectorParser.parseSelectorsByOption, parseSelectorsByOption);
+  });
+});
+
+describe('parseSelectorsByOption against real site stylesheets', () => {
+  it('youtube: maps the visual options, excludes redirect + helpers, keeps grid rules', () => {
+    const map = parseSelectorsByOption(YT_CSS);
+    const keys = Object.keys(map);
+
+    // 141 popup options minus the pure-JS redirect option => 140 visual keys.
+    assert.equal(keys.length, 140, `expected 140 visual keys, got ${keys.length}`);
+    assert.equal(map['yt_shorts_redirectToWatch'], undefined,
+      'redirect option (visibility-based, not display:none) must not appear');
+
+    for (const key of keys) {
+      const sels = map[key];
+      assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
+      assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
+    }
+
+    // Helper rules must not leak in as targets.
+    const allSelectors = Object.values(map).flat();
+    assert.ok(!allSelectors.some((s) => s.includes('#frosted-glass')),
+      'frosted-glass helper rule must be excluded');
+    assert.ok(!map['yt_header_hideSidebar'].includes('ytd-app'),
+      'ytd-app persistent-guide-width helper must be excluded');
+
+    // Grid rules per page subtype survive.
+    assert.ok(map['yt_home_videosPerRowAuto'].some((s) =>
+      s === 'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer'), 'home auto grid target');
+    assert.ok(map['yt_subscriptions_videosPerRowAuto'].some((s) =>
+      s.includes('ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer')), 'subscriptions auto grid target');
+    assert.ok(map['yt_channel_videosPerRowAuto'].some((s) =>
+      s.includes('ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer')), 'channel auto grid target');
+    assert.ok(map['yt_home_hideShorts'].some((s) =>
+      s.includes('ytd-rich-item-renderer:has(a[href*="/shorts/"])')), 'hideShorts target chain intact');
+  });
+
+  it('twitch: produces a non-empty map covering the hide rules', () => {
+    const map = parseSelectorsByOption(TW_CSS);
+    const keys = Object.keys(map);
+    assert.ok(keys.length > 0, 'twitch stylesheet must yield parsed options');
+    assert.ok(keys.includes('tw_home_hideallstream'), 'tw_home_hideallstream mapped');
+    assert.ok(keys.includes('tw_header_hidetwitchlogo'), 'tw_header_hidetwitchlogo mapped');
+    const allSelectors = Object.values(map).flat();
+    assert.ok(allSelectors.some((s) => s.includes('main.twilight-main')),
+      'hideAllStream target rule present');
+    assert.ok(allSelectors.some((s) => s.includes('a[data-a-target="home-link"]')),
+      'hideTwitchLogo target rule present');
+  });
+
+  it('bilibili: produces a non-empty map covering the hide rules', () => {
+    const map = parseSelectorsByOption(BI_CSS);
+    const keys = Object.keys(map);
+    assert.ok(keys.length > 0, 'bilibili stylesheet must yield parsed options');
+    // Every parsed key must carry at least one non-empty target selector.
+    for (const key of keys) {
+      const sels = map[key];
+      assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
+      assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
+    }
+    assert.ok(keys.length >= 10, `expected a meaningful bilibili map, got ${keys.length} keys`);
+  });
+});
+
+describe('parseSelectorsByOption synthetic edge cases', () => {
+  const syntheticCss = [
+    '/* comment with { braces } and html[data-zm-fake] inside */',
+    'html[data-zm-test_a] foo::before { display: none !important; }',
+    '@media (min-width: 100px) {',
+    '  html:not([data-zm-paused]):not([data-zm-test_b]) bar { --ytd-rich-grid-items-per-row: var(--zm-test_b, 3) !important; }',
+    '}',
+    'html[data-zm-test_c][data-zm-test_d] a:has([title="x,y"], b[k="z,w"]), sibling { display: none; }',
+    'html[data-zm-helper] ytd-app { height: 56px !important; }',
+    'html[data-zm-visrule] player { visibility: hidden !important; }',
+    'html[data-zm-plain] div { display: block; }',
+    'no-html-prefix rule { display: none; }',
+    '@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }',
+    '@supports (display: grid) { html[data-zm-sup_a] x { display: none; } }',
+  ].join('\n');
+
+  it('handles @media/@supports, keyframes skip, comments, quoted commas, :not prefixes, pseudo-elements, dual attrs', () => {
+    const map = parseSelectorsByOption(syntheticCss);
+    assert.deepEqual(Object.keys(map).sort(), ['sup_a', 'test_a', 'test_b', 'test_c', 'test_d']);
+    // pseudo-element stripped from target
+    assert.deepEqual(map.test_a, ['foo']);
+    // :not(...) attrs are NOT positive; body var(--zm-...) maps the key; target intact
+    assert.deepEqual(map.test_b, ['bar']);
+    // dual positive attrs each map the target; comma split respects quotes/brackets;
+    // un-gated parts (no html[...] prefix) are dropped
+    assert.deepEqual(map.test_c, ['a:has([title="x,y"], b[k="z,w"])']);
+    assert.deepEqual(map.test_d, ['a:has([title="x,y"], b[k="z,w"])']);
+    // @supports recursed into
+    assert.deepEqual(map.sup_a, ['x']);
+    // deduplication: same target listed once even if repeated
+    const dupMap = parseSelectorsByOption(
+      'html[data-zm-dup] a { display: none; } html[data-zm-dup] a { display: none; }'
+    );
+    assert.deepEqual(dupMap.dup, ['a']);
+  });
+
+  it('dedupes repeated targets across comma groups', () => {
+    const map = parseSelectorsByOption(
+      'html[data-zm-g] a, a { display: none; }'
+    );
+    assert.deepEqual(map.g, ['a']);
+  });
+
+  it('returns an empty map for empty, nullish or invalid input', () => {
+    assert.deepEqual(Object.keys(parseSelectorsByOption('')), []);
+    assert.deepEqual(Object.keys(parseSelectorsByOption('   \n ')), []);
+    assert.deepEqual(Object.keys(parseSelectorsByOption(null)), []);
+    assert.deepEqual(Object.keys(parseSelectorsByOption(undefined)), []);
+    assert.deepEqual(Object.keys(parseSelectorsByOption(42)), []);
+    assert.deepEqual(Object.keys(parseSelectorsByOption('no rules here')), []);
+  });
+});
+
+describe('loadSiteSelectors', () => {
+  const savedFetch = globalThis.fetch;
+  const savedChrome = globalThis.chrome;
+  const savedWindow = globalThis.window;
+
+  function stubChrome(getURLImpl) {
+    globalThis.chrome = { runtime: { getURL: getURLImpl || ((p) => `chrome-extension://abc/${p}`) } };
+  }
+
+  after(() => {
+    globalThis.fetch = savedFetch;
+    if (savedChrome === undefined) delete globalThis.chrome; else globalThis.chrome = savedChrome;
+    if (savedWindow === undefined) delete globalThis.window; else globalThis.window = savedWindow;
+    clearCache();
+  });
+
+  it('fetches once per siteKey and dedupes concurrent calls', async () => {
+    clearCache();
+    stubChrome();
+    let calls = 0;
+    globalThis.fetch = async (url) => {
+      calls += 1;
+      assert.equal(url, 'chrome-extension://abc/sites/cachetest/styles.css');
+      return { ok: true, text: async () => 'html[data-zm-cachetest_a] x { display: none; }' };
+    };
+
+    const [a, b] = await Promise.all([loadSiteSelectors('cachetest'), loadSiteSelectors('cachetest')]);
+    assert.equal(calls, 1, 'fetch must happen exactly once per siteKey');
+    assert.deepEqual(a, b);
+    assert.deepEqual(Object.keys(a), ['cachetest_a']);
+
+    const c = await loadSiteSelectors('cachetest');
+    assert.equal(calls, 1, 'subsequent calls reuse the cached promise');
+    assert.equal(c, a, 'cached value identity preserved');
+  });
+
+  it('clearCache() forces a refetch', async () => {
+    clearCache();
+    stubChrome();
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return { ok: true, text: async () => 'html[data-zm-reset_a] x { display: none; }' };
+    };
+    await loadSiteSelectors('resettest');
+    assert.equal(calls, 1);
+    clearCache();
+    await loadSiteSelectors('resettest');
+    assert.equal(calls, 2, 'clearCache must reset the cache');
+  });
+
+  it('prefers window.__zmStylesCss when present (no fetch)', async () => {
+    clearCache();
+    stubChrome();
+    let calls = 0;
+    globalThis.fetch = async () => { calls += 1; return { ok: true, text: async () => '' }; };
+    globalThis.window = { __zmStylesCss: 'html[data-zm-inline] y { display: none; }' };
+    try {
+      const map = await loadSiteSelectors('inlinetest');
+      assert.equal(calls, 0, 'inline CSS must bypass fetch entirely');
+      assert.deepEqual(Object.keys(map), ['inline']);
+    } finally {
+      delete globalThis.window;
+    }
+  });
+
+  it('resolves {} on fetch failure, non-ok response, or missing chrome runtime', async () => {
+    clearCache();
+    stubChrome();
+    globalThis.fetch = async () => { throw new Error('boom'); };
+    assert.deepEqual(await loadSiteSelectors('failthrow'), {});
+
+    clearCache();
+    globalThis.fetch = async () => ({ ok: false, status: 404 });
+    assert.deepEqual(await loadSiteSelectors('failnotok'), {});
+
+    clearCache();
+    globalThis.fetch = async () => null;
+    assert.deepEqual(await loadSiteSelectors('failnull'), {});
+
+    clearCache();
+    delete globalThis.chrome;
+    globalThis.fetch = async () => { throw new Error('should not be called'); };
+    assert.deepEqual(await loadSiteSelectors('nochrome'), {});
+
+    clearCache();
+    globalThis.chrome = {};
+    assert.deepEqual(await loadSiteSelectors('noruntime'), {});
+  });
+});

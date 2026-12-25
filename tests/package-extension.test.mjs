@@ -196,7 +196,9 @@ describe('packageExtension end-to-end', () => {
         const entries = listZipEntries(artifact.filePath);
         assert.ok(entries.includes('manifest.json'));
         assert.ok(entries.includes('core/content.js'));
+        assert.ok(entries.includes('core/selector-parser.js'));
         assert.ok(entries.includes('popup/popup.html'));
+        assert.ok(entries.includes('popup/inspector-client.js'));
         assert.ok(entries.includes('icons/icon512.png'));
         assert.ok(entries.includes('sites/youtube/styles.css'));
         assert.ok(entries.includes('sites/twitch/main.js'));
