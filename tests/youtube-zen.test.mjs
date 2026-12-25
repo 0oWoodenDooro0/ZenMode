@@ -16,6 +16,28 @@ const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8')
 const POPUP_CSS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.css'), 'utf8');
 const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'utf8');
 
+// Shared browser-side visibility helpers, injected into every fixture page by
+// withFixturePage so tests can call vis(sel) / isElementVisible(el) directly.
+// vis(sel) returns true/false when the selector matches at least one node, and
+// null when it matches none (so missing-element typos never silently pass a
+// hidden assertion as false).
+const VIS_HELPER_JS = `
+  window.isElementVisible = (el) => {
+    if (!el) return false;
+    let node = el;
+    while (node && node.nodeType === 1) {
+      if (getComputedStyle(node).display === 'none') return false;
+      node = node.parentElement;
+    }
+    return true;
+  };
+  window.vis = (sel) => {
+    const nodes = document.querySelectorAll(sel);
+    if (!nodes.length) return null;
+    return Array.from(nodes).every(window.isElementVisible);
+  };
+`;
+
 // Real popup markup (script/style tags stripped; popup.js + popup.css are injected separately)
 function popupBodyHtml() {
   return POPUP_HTML
@@ -160,6 +182,7 @@ describe('YouTube ZenMode browser behavior', () => {
     const { frameTree } = await cdp.send('Page.getFrameTree', {}, sessionId);
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${bodyHtml}</body></html>`;
     await cdp.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, sessionId);
+    await cdp.send('Runtime.evaluate', { expression: VIS_HELPER_JS, returnByValue: true }, sessionId);
 
     if (injectMainJs) {
       await cdp.send('Runtime.evaluate', {
@@ -217,6 +240,42 @@ describe('YouTube ZenMode browser behavior', () => {
       return fn(ctx);
     }, { css: POPUP_CSS });
   }
+
+  it('shared vis/isElementVisible helper contract: visible, hidden, hidden ancestor, missing selector, multi-match', async () => {
+    await withFixturePage(
+      `<div id="plain">text</div>
+       <div id="hidden" style="display:none">text</div>
+       <div id="outer" style="display:none"><div id="inner">text</div></div>
+       <div class="multi" id="m1">a</div><div class="multi" id="m2">b</div>
+       <div class="multi" id="m3" style="display:none">c</div>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => ({
+          visible: vis('#plain'),
+          hidden: vis('#hidden'),
+          hiddenAncestor: vis('#inner'),
+          missing: vis('#no-such-element'),
+          multiAllVisible: vis('#m1, #m2'),
+          multiOneHidden: vis('.multi'),
+          elVisible: isElementVisible(document.querySelector('#plain')),
+          elHidden: isElementVisible(document.querySelector('#hidden')),
+          elHiddenAncestor: isElementVisible(document.querySelector('#inner')),
+          elNull: isElementVisible(null),
+        }))()`);
+        assert.deepEqual(res, {
+          visible: true,
+          hidden: false,
+          hiddenAncestor: false,
+          missing: null,
+          multiAllVisible: true,
+          multiOneHidden: false,
+          elVisible: true,
+          elHidden: false,
+          elHiddenAncestor: false,
+          elNull: false,
+        });
+      }
+    );
+  });
 
   it('GridFixer does not throw uncaught TypeErrors on non-grid pages such as /watch', async () => {
     await withFixturePage(
@@ -319,7 +378,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsPanel', 'true');
           const subPanel = {
             home: vis('#sec-home'),
@@ -404,7 +462,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
 
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideHomePanel', 'true');
           const afterHomePanel = {
@@ -560,15 +617,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideYourVideosButton', 'true');
           const res = {
             studioContent: vis('#entry-studio-content'),
@@ -615,15 +663,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideYoutubePanel', 'true');
           const res = {
             home: vis('#entry-home'),
@@ -687,15 +726,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideExplorePanel', 'true');
           const res = {
             classicSports: vis('#sec-classic-sports'),
@@ -766,15 +796,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-mini-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideExplorePanel', 'true');
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideYoutubePanel', 'true');
           const res = {
@@ -812,15 +833,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-mini-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideHomeButton', 'true');
           const afterHomeButton = {
             home: vis('#mg-home'),
@@ -854,15 +866,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-mini-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideShortsButton', 'true');
           const res = {
             titleFallback: vis('#mg-title'),
@@ -901,15 +904,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-mini-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsButton', 'true');
           const res = {
             subsHeader: vis('#subs-header-entry'),
@@ -961,15 +955,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -1053,15 +1038,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -1129,16 +1105,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            const el = document.querySelector(sel);
-            if (!el) return null;
-            let node = el;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const targets = ['#mix-list-amp', '#mix-list-q', '#mix-radio', '#mix-collection', '#regular-home',
             '#chan-mix', '#chan-collection', '#subs-mix', '#subs-collection'];
           const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
@@ -1197,16 +1163,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            const el = document.querySelector(sel);
-            if (!el) return null;
-            let node = el;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const targets = ['#live-kebab', '#live-kebab-thumb', '#live-camel', '#live-camel-thumb',
             '#upcoming-kebab', '#upcoming-camel', '#live-classic-alt', '#live-classic',
             '#overlay-live', '#overlay-upcoming', '#regular-home', '#chan-live', '#subs-live'];
@@ -1278,16 +1234,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            const el = document.querySelector(sel);
-            if (!el) return null;
-            let node = el;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const targets = ['#badge-lockup', '#badge-content-meta', '#badge-details', '#badge-meta',
             '#badge-details-plain', '#badge-duration', '#badge-shorts', '#badge-verified',
             '#badge-verified-artist', '#chan-badge-details', '#chan-badge-duration'];
@@ -1350,16 +1296,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const readStates = () => evalPage(`(() => {
-          const vis = (sel) => {
-            const el = document.querySelector(sel);
-            if (!el) return null;
-            let node = el;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           // Force-show the hidden-by-default overlay containers so visibility reflects only our CSS
           for (const id of ['mouseover-overlay', 'chan-mouseover-overlay']) {
             document.getElementById(id).style.display = '';
@@ -1441,16 +1377,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            const el = document.querySelector(sel);
-            if (!el) return null;
-            let node = el;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const targets = ['#nudge-section', '#nudge-1', '#nudge-bare', '#regular-section', '#regular-shelf',
             '#regular-item', '#chan-nudge-section', '#chan-nudge', '#subs-nudge'];
           const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
@@ -1554,15 +1480,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -1660,15 +1577,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -1752,7 +1660,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
 
           document.documentElement.setAttribute('data-zm-yt_home_hideAllVideos', 'true');
           document.documentElement.setAttribute('data-zm-yt_home_hideTabs', 'true');
@@ -1825,7 +1732,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-watch-flexy>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
 
           document.documentElement.setAttribute('data-zm-yt_video_hideAdPanel', 'true');
           const ads = {
@@ -1940,15 +1846,6 @@ describe('YouTube ZenMode browser behavior', () => {
       <yt-list-item-view-model id="li-outside-popup-ask"><div aria-label="Ask">Ask</div></yt-list-item-view-model>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -2053,7 +1950,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-search>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
 
           document.documentElement.setAttribute('data-zm-yt_home_hideShorts', 'true');
           const homeShorts = {
@@ -2150,15 +2046,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute(attr, 'true');
             const out = fn();
@@ -2341,7 +2228,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-signin-promo-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
           const setAttr = (name, on) => on
             ? document.documentElement.setAttribute('data-zm-' + name, 'true')
             : document.documentElement.removeAttribute('data-zm-' + name);
@@ -2518,15 +2404,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </div>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
 
           const baseline = {
             classicDot: vis('#classic-sub-dot #newness-dot'),
@@ -2646,15 +2523,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
 
           const cases = [
             { attr: 'yt_sidebar_hideMusicButton', targets: ['#c-music', '#u-music'] },
@@ -2748,15 +2616,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute('data-zm-' + attr, 'true');
             const out = fn();
@@ -2894,15 +2753,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute('data-zm-' + attr, 'true');
             const out = fn();
@@ -3000,15 +2850,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-popup-container>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const toggle = (attr, fn) => {
             document.documentElement.setAttribute('data-zm-' + attr, 'true');
             const out = fn();
@@ -3291,7 +3132,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-guide-renderer>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
 
           document.documentElement.setAttribute('data-zm-yt_sidebar_hideHomePanel', 'true');
           const afterHome = {
@@ -3611,7 +3451,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const zhRes = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
           const check = (attr, sel) => {
             document.documentElement.setAttribute(attr, 'true');
             const hidden = !vis(sel);
@@ -3822,7 +3661,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage, getExceptions }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
           const cols = (sel) => getComputedStyle(document.querySelector(sel)).getPropertyValue('--ytd-rich-grid-items-per-row').trim();
           const toggle = (attr, fn, val = 'true') => {
             document.documentElement.setAttribute(attr, val);
@@ -3994,15 +3832,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           document.documentElement.setAttribute('data-zm-yt_subscriptions_hideWatchedVideos', 'true');
           const on = {
             watchedVm: vis('#sub-watched-vm'),
@@ -4077,15 +3906,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const liveIds = [
             's-live-kebab', 's-live-kebab-thumb', 's-live-camel', 's-live-camel-thumb',
             's-upcoming-kebab', 's-upcoming-kebab-thumb', 's-upcoming-camel', 's-upcoming-camel-thumb',
@@ -4146,15 +3966,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const memberIds = [
             'm-classic', 'm-commerce-kebab', 'm-commerce-camel', 'm-membership-kebab', 'm-membership-camel',
             'm-aria-en', 'm-aria-en-case', 'm-aria-zh-tw', 'm-aria-zh-hk',
@@ -4228,15 +4039,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => {
-            let node = document.querySelector(sel);
-            if (!node) return false;
-            while (node && node.nodeType === 1) {
-              if (getComputedStyle(node).display === 'none') return false;
-              node = node.parentElement;
-            }
-            return true;
-          };
           const probe = () => ({
             latestSection: vis('#latest-section'),
             populatedShelf: vis('#populated-shelf'),
@@ -4413,7 +4215,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
-          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
           const snap = (sels) => Object.fromEntries(sels.map((sel) => [sel, vis(sel)]));
           const navTargets = ['#shorts #navigation-button-up', '#shorts #navigation-button-down', '#shorts .navigation-container'];
           const actionTargets = [
@@ -4778,19 +4579,7 @@ describe('YouTube ZenMode browser behavior', () => {
     </ytd-watch-flexy>
   </ytd-app>`;
 
-  const CHANNEL_VIS_JS = `
-    const vis = (sel) => {
-      const nodes = document.querySelectorAll(sel);
-      if (!nodes.length) return 'missing';
-      return Array.from(nodes).every((n) => {
-        let el = n;
-        while (el && el.nodeType === 1) {
-          if (getComputedStyle(el).display === 'none') return false;
-          el = el.parentElement;
-        }
-        return true;
-      });
-    };
+  const CHANNEL_CHECK_JS = `
     const check = (attr) => {
       if (attr) document.documentElement.setAttribute(attr, 'true');
       const out = {
@@ -4807,14 +4596,7 @@ describe('YouTube ZenMode browser behavior', () => {
         featuredSection: vis('#featured-section'),
         standaloneTrailer: vis('#standalone-trailer'),
         // Banner targets
-        bannersHiddenCount: Array.from(document.querySelectorAll('.banner-target')).filter((el) => {
-          let node = el;
-          while (node && node.nodeType === 1) {
-            if (getComputedStyle(node).display === 'none') return true;
-            node = node.parentElement;
-          }
-          return false;
-        }).length,
+        bannersHiddenCount: Array.from(document.querySelectorAll('.banner-target')).filter((el) => !isElementVisible(el)).length,
         bannerTargetCount: document.querySelectorAll('.banner-target').length,
         // Posts targets
         tabPosts: vis('#tab-posts'),
@@ -4868,7 +4650,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('Channel hideShorts hides only Shorts tabs/shelves on Channel pages and preserves regular tabs and shelves', async () => {
     await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
-      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+      const res = await evalPage(`(() => {${CHANNEL_CHECK_JS}
         const on = check('data-zm-yt_channel_hideShorts');
         const off = check(null);
         return { on, off };
@@ -4894,7 +4676,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('Channel hideTrailer hides only trailer/featured players and preserves sibling shelves', async () => {
     await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
-      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+      const res = await evalPage(`(() => {${CHANNEL_CHECK_JS}
         const on = check('data-zm-yt_channel_hideTrailer');
         const off = check(null);
         return { on, off };
@@ -4918,7 +4700,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('Channel hideBanner hides all banner variants while preserving avatar, header text, and tabs', async () => {
     await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
-      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+      const res = await evalPage(`(() => {${CHANNEL_CHECK_JS}
         const on = check('data-zm-yt_channel_hideBanner');
         const off = check(null);
         return { on, off };
@@ -4938,7 +4720,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('Channel hidePosts hides Posts/Community tabs (EN + zh-Hant + zh-Hans) and post shelves only', async () => {
     await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
-      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+      const res = await evalPage(`(() => {${CHANNEL_CHECK_JS}
         const on = check('data-zm-yt_channel_hidePosts');
         const off = check(null);
         return { on, off };
@@ -4962,7 +4744,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('Channel hideStore hides Store/Shop tabs (EN + zh-Hant + zh-Hans) and merch shelves only', async () => {
     await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
-      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+      const res = await evalPage(`(() => {${CHANNEL_CHECK_JS}
         const on = check('data-zm-yt_channel_hideStore');
         const off = check(null);
         return { on, off };
@@ -5160,19 +4942,6 @@ describe('YouTube ZenMode browser behavior', () => {
   // Issue #35 Slice 1: Global toggles (hideAllShorts, hideAllAds) + Master Pause
   // ---------------------------------------------------------------------------
 
-  const GLOBAL_VIS_JS = `
-    const vis = (sel) => {
-      const nodes = document.querySelectorAll(sel);
-      if (!nodes.length) return 'missing';
-      return Array.from(nodes).every((el) => {
-        for (let n = el; n; n = n.parentElement) {
-          if (getComputedStyle(n).display === 'none') return false;
-        }
-        return true;
-      });
-    };
-  `;
-
   it('Global hideAllShorts hides Shorts on Home, Sidebar, Mini-guide, Search, Watch, Subscriptions, and Channel while preserving regular content', async () => {
     await withFixturePage(`<ytd-app>
       <ytd-browse page-subtype="home">
@@ -5242,7 +5011,6 @@ describe('YouTube ZenMode browser behavior', () => {
       </ytd-browse>
     </ytd-app>`, async ({ evalPage }) => {
       const res = await evalPage(`(() => {
-        ${GLOBAL_VIS_JS}
         const hiddenTargets = ['home-shelf-section', 'home-shorts-shelf', 'home-grid-shorts-section', 'home-grid-shorts-header',
           'home-link-shorts-section', 'home-link-shorts-header', 'home-shorts-item', 'guide-shorts', 'mini-shorts', 'mini-shorts-svg',
           'search-shorts-shelf', 'search-reel-wrap', 'search-shorts-video', 'watch-reel', 'watch-lockup-short',
@@ -5322,7 +5090,6 @@ describe('YouTube ZenMode browser behavior', () => {
       <ytd-brand-video-singleton-renderer id="global-brand-singleton"></ytd-brand-video-singleton-renderer>
     </ytd-app>`, async ({ evalPage }) => {
       const res = await evalPage(`(() => {
-        ${GLOBAL_VIS_JS}
         const hiddenTargets = ['home-ad', 'home-infeed-ad', 'home-sparkle',
           'search-ad', 'search-pyv', 'search-sparkles-text', 'search-infeed', 'search-promoted-video',
           'player-ads', 'watch-legacy-ads', 'watch-ads-panel', 'watch-companion', 'watch-infeed', 'watch-biz-chat',
