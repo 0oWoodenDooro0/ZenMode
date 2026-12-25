@@ -937,6 +937,82 @@ html[data-zm-yt_channel_hideWatchedProgress] ytd-browse[page-subtype="channels"]
   display: none !important;
 }
 
+/* Channel: Hide Shorts (tabs + Shorts shelves only; regular video/playlist shelves stay) */
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Shorts" i],
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Shorts" i],
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-reel-shelf-renderer),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-rich-section-renderer:has(grid-shelf-view-model a[href*="/shorts"]),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-reel-shelf-renderer,
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-rich-shelf-renderer[is-shorts],
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] grid-shelf-view-model:has(a[href*="/shorts"]),
+html[data-zm-yt_channel_hideShorts] ytd-browse[page-subtype="channels"] ytd-rich-item-renderer:has(a[href*="/shorts/"]) {
+  display: none !important;
+}
+
+/* Channel: Hide Autoplay Trailer (trailer + featured players; sibling shelves stay) */
+html[data-zm-yt_channel_hideTrailer] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-channel-video-player-renderer),
+html[data-zm-yt_channel_hideTrailer] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-channel-featured-content-renderer),
+html[data-zm-yt_channel_hideTrailer] ytd-browse[page-subtype="channels"] ytd-channel-video-player-renderer,
+html[data-zm-yt_channel_hideTrailer] ytd-browse[page-subtype="channels"] ytd-channel-featured-content-renderer {
+  display: none !important;
+}
+
+/* Channel: Hide Banner (keeps avatar, header title, subscribe button, and tabs) */
+html[data-zm-yt_channel_hideBanner] ytd-browse[page-subtype="channels"] #page-header-banner,
+html[data-zm-yt_channel_hideBanner] ytd-browse[page-subtype="channels"] yt-image-banner-view-model,
+html[data-zm-yt_channel_hideBanner] ytd-browse[page-subtype="channels"] #channel-header-container #banner,
+html[data-zm-yt_channel_hideBanner] ytd-browse[page-subtype="channels"] ytd-c4-tabbed-header-renderer #banner,
+html[data-zm-yt_channel_hideBanner] ytd-browse[page-subtype="channels"] .yt-page-header-view-model__page-header-banner {
+  display: none !important;
+}
+
+/* Channel: Hide Posts (EN + zh-Hant + zh-Hans tabs; post threads/shelves only) */
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Posts" i],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Community" i],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="貼文"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="社群"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="帖子"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="社区"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Posts" i],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Community" i],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="貼文"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="社群"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="帖子"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="社区"],
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer),
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-shelf-renderer a[href*="/posts"], ytd-shelf-renderer a[href*="/post/"], ytd-shelf-renderer a[href*="/community"]),
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-shelf-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer, a[href*="/posts"], a[href*="/post/"], a[href*="/community"]),
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-backstage-post-thread-renderer,
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-backstage-post-renderer,
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-post-renderer,
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-shared-post-renderer {
+  display: none !important;
+}
+
+/* Channel: Hide Store (EN + zh-Hant + zh-Hans tabs; merch/product shelves only) */
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Store" i],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="Shop" i],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="商店"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="購物"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-tab-shape[tab-title="购物"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Store" i],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="Shop" i],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="商店"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="購物"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="购物"],
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-merch-shelf-renderer, yt-shopping-shelf-view-model, ytd-product-details-section-renderer, ytd-product-item-renderer, yt-product-item-view-model),
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-shelf-renderer a[href*="/store"]),
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-merch-shelf-renderer,
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] yt-shopping-shelf-view-model,
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-product-details-section-renderer,
+html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-shelf-renderer:has(ytd-product-item-renderer, yt-product-item-view-model, a[href*="/store"]) {
+  display: none !important;
+}
+
 /* Channel: Videos Per Row Auto */
 html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: 1 !important;
