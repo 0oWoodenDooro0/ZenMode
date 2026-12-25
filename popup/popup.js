@@ -164,6 +164,11 @@ const siteConfig = [
       {
         name: "Channel",
         options: [
+          { id: "hideShorts", label: "Hide Shorts", default: false },
+          { id: "hideTrailer", label: "Hide Autoplay Trailer", default: false },
+          { id: "hideBanner", label: "Hide Banner", default: false },
+          { id: "hidePosts", label: "Hide Posts", default: false },
+          { id: "hideStore", label: "Hide Store", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
           { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },

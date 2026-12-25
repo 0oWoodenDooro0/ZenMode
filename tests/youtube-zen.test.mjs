@@ -3034,7 +3034,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 134, `expected >= 134 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 139, `expected >= 139 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
@@ -4634,5 +4634,452 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.equal(typeof snapClassic.shorts.overlayInfoDisplay, 'string');
       }
     );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Issue #34: Channel page category (hideShorts, hideTrailer, hideBanner,
+  // hidePosts, hideStore) + ChannelTrailerStopper + GridFixer/DebugSnapshot.
+  // ---------------------------------------------------------------------------
+
+  const CHANNEL_FIXTURE = `<ytd-app>
+    <ytd-browse page-subtype="channels">
+      <yt-tab-shape tab-title="Home" id="tab-home"></yt-tab-shape>
+      <yt-tab-shape tab-title="Videos" id="tab-videos"></yt-tab-shape>
+      <yt-tab-shape tab-title="Shorts" id="tab-shorts"></yt-tab-shape>
+      <yt-tab-shape tab-title="Playlists" id="tab-playlists"></yt-tab-shape>
+      <yt-tab-shape tab-title="Posts" id="tab-posts"></yt-tab-shape>
+      <yt-tab-shape tab-title="Community" id="tab-community"></yt-tab-shape>
+      <yt-tab-shape tab-title="貼文" id="tab-tiewen"></yt-tab-shape>
+      <yt-tab-shape tab-title="帖子" id="tab-tiezi"></yt-tab-shape>
+      <yt-tab-shape tab-title="社区" id="tab-shequ"></yt-tab-shape>
+      <yt-tab-shape tab-title="Store" id="tab-store"></yt-tab-shape>
+      <yt-tab-shape tab-title="Shop" id="tab-shop"></yt-tab-shape>
+      <yt-tab-shape tab-title="商店" id="tab-shangdian"></yt-tab-shape>
+      <yt-tab-shape tab-title="購物" id="tab-gouwu"></yt-tab-shape>
+      <yt-tab-shape tab-title="购物" id="tab-gouwu2"></yt-tab-shape>
+      <tp-yt-paper-tab aria-label="Home" id="paper-tab-home"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="Shorts" id="paper-tab-shorts"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="Posts" id="paper-tab-posts"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="Community" id="paper-tab-community"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="貼文" id="paper-tab-tiewen"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="社群" id="paper-tab-shequ"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="Store" id="paper-tab-store"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="Shop" id="paper-tab-shop"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="商店" id="paper-tab-shangdian"></tp-yt-paper-tab>
+      <tp-yt-paper-tab aria-label="購物" id="paper-tab-gouwu"></tp-yt-paper-tab>
+
+      <div id="page-header-banner" class="banner-target"></div>
+      <yt-image-banner-view-model id="img-banner" class="banner-target"></yt-image-banner-view-model>
+      <div id="modern-banner" class="yt-page-header-view-model__page-header-banner banner-target"></div>
+      <div id="channel-header-container">
+        <div id="banner" class="banner-target"></div>
+        <img id="avatar" alt="avatar">
+        <h1 id="channel-title">@SecretHandle999</h1>
+        <button id="subscribe-btn">Subscribe</button>
+      </div>
+      <ytd-c4-tabbed-header-renderer>
+        <div id="banner" class="banner-target"></div>
+      </ytd-c4-tabbed-header-renderer>
+
+      <ytd-item-section-renderer id="trailer-section">
+        <ytd-channel-video-player-renderer id="trailer-player"><video id="trailer-video"></video></ytd-channel-video-player-renderer>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="featured-section">
+        <ytd-channel-featured-content-renderer id="featured-content"></ytd-channel-featured-content-renderer>
+      </ytd-item-section-renderer>
+      <ytd-channel-video-player-renderer id="standalone-trailer"></ytd-channel-video-player-renderer>
+
+      <ytd-item-section-renderer id="reel-section">
+        <ytd-reel-shelf-renderer id="reel-shelf"></ytd-reel-shelf-renderer>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="lockup-section">
+        <ytm-shorts-lockup-view-model id="lockup-v1"></ytm-shorts-lockup-view-model>
+        <ytm-shorts-lockup-view-model-v2 id="lockup-v2"></ytm-shorts-lockup-view-model-v2>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="gridshelf-section">
+        <grid-shelf-view-model id="grid-shelf"><a href="/@SecretHandle999/shorts" id="grid-shortcut"></a></grid-shelf-view-model>
+      </ytd-item-section-renderer>
+      <ytd-rich-section-renderer id="rich-short-section">
+        <ytd-rich-shelf-renderer is-shorts id="rich-shortshelf"></ytd-rich-shelf-renderer>
+      </ytd-rich-section-renderer>
+      <ytd-rich-item-renderer id="rich-short-item"><a href="/shorts/abc123"></a></ytd-rich-item-renderer>
+
+      <ytd-item-section-renderer id="posts-section">
+        <ytd-post-renderer id="post-1"></ytd-post-renderer>
+        <ytd-backstage-post-thread-renderer id="thread-1"></ytd-backstage-post-thread-renderer>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="shelf-posts-section">
+        <ytd-shelf-renderer id="posts-shelf"><a href="/@SecretHandle999/posts" id="shelf-post-link"></a></ytd-shelf-renderer>
+      </ytd-item-section-renderer>
+
+      <ytd-item-section-renderer id="merch-section">
+        <ytd-merch-shelf-renderer id="merch-shelf"></ytd-merch-shelf-renderer>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="store-grid-section">
+        <ytd-shelf-renderer id="store-shelf"><ytd-product-item-renderer id="product-1"></ytd-product-item-renderer></ytd-shelf-renderer>
+      </ytd-item-section-renderer>
+
+      <ytd-item-section-renderer id="videos-section">
+        <ytd-rich-shelf-renderer id="videos-shelf"><a href="/@SecretHandle999/videos"></a></ytd-rich-shelf-renderer>
+      </ytd-item-section-renderer>
+      <ytd-item-section-renderer id="playlists-section">
+        <ytd-shelf-renderer id="playlists-shelf"><a href="/playlist?list=PLsecret"></a></ytd-shelf-renderer>
+      </ytd-item-section-renderer>
+      <ytd-rich-item-renderer id="rich-video-item"><a href="/watch?v=xyz"></a></ytd-rich-item-renderer>
+    </ytd-browse>
+    <ytd-browse page-subtype="home">
+      <yt-tab-shape tab-title="Shorts" id="home-tab-shorts"></yt-tab-shape>
+      <div class="yt-page-header-view-model__page-header-banner" id="home-banner"></div>
+      <ytd-item-section-renderer id="home-reel-section"><ytd-reel-shelf-renderer id="home-reel"></ytd-reel-shelf-renderer></ytd-item-section-renderer>
+      <ytd-item-section-renderer id="home-trailer-section"><ytd-channel-video-player-renderer id="home-trailer"><video id="home-trailer-video"></video></ytd-channel-video-player-renderer></ytd-item-section-renderer>
+      <ytd-item-section-renderer id="home-posts-section"><ytd-post-renderer id="home-post"></ytd-post-renderer></ytd-item-section-renderer>
+      <ytd-item-section-renderer id="home-merch-section"><ytd-merch-shelf-renderer id="home-merch"></ytd-merch-shelf-renderer></ytd-item-section-renderer>
+    </ytd-browse>
+    <ytd-watch-flexy>
+      <video id="watch-video"></video>
+    </ytd-watch-flexy>
+  </ytd-app>`;
+
+  const CHANNEL_VIS_JS = `
+    const vis = (sel) => {
+      const nodes = document.querySelectorAll(sel);
+      if (!nodes.length) return 'missing';
+      return Array.from(nodes).every((n) => {
+        let el = n;
+        while (el && el.nodeType === 1) {
+          if (getComputedStyle(el).display === 'none') return false;
+          el = el.parentElement;
+        }
+        return true;
+      });
+    };
+    const check = (attr) => {
+      if (attr) document.documentElement.setAttribute(attr, 'true');
+      const out = {
+        // Shorts targets
+        tabShorts: vis('#tab-shorts'),
+        paperTabShorts: vis('#paper-tab-shorts'),
+        reelSection: vis('#reel-section'),
+        lockupSection: vis('#lockup-section'),
+        gridShelfSection: vis('#gridshelf-section'),
+        richShortSection: vis('#rich-short-section'),
+        richShortItem: vis('#rich-short-item'),
+        // Trailer targets
+        trailerSection: vis('#trailer-section'),
+        featuredSection: vis('#featured-section'),
+        standaloneTrailer: vis('#standalone-trailer'),
+        // Banner targets
+        bannersHiddenCount: Array.from(document.querySelectorAll('.banner-target')).filter((el) => {
+          let node = el;
+          while (node && node.nodeType === 1) {
+            if (getComputedStyle(node).display === 'none') return true;
+            node = node.parentElement;
+          }
+          return false;
+        }).length,
+        bannerTargetCount: document.querySelectorAll('.banner-target').length,
+        // Posts targets
+        tabPosts: vis('#tab-posts'),
+        tabCommunity: vis('#tab-community'),
+        tabTiewen: vis('#tab-tiewen'),
+        tabTiezi: vis('#tab-tiezi'),
+        tabShequ: vis('#tab-shequ'),
+        paperTabPosts: vis('#paper-tab-posts'),
+        paperTabCommunity: vis('#paper-tab-community'),
+        paperTabTiewen: vis('#paper-tab-tiewen'),
+        paperTabShequ: vis('#paper-tab-shequ'),
+        postsSection: vis('#posts-section'),
+        shelfPostsSection: vis('#shelf-posts-section'),
+        // Store targets
+        tabStore: vis('#tab-store'),
+        tabShop: vis('#tab-shop'),
+        tabShangdian: vis('#tab-shangdian'),
+        tabGouwu: vis('#tab-gouwu'),
+        tabGouwu2: vis('#tab-gouwu2'),
+        paperTabStore: vis('#paper-tab-store'),
+        paperTabShop: vis('#paper-tab-shop'),
+        paperTabShangdian: vis('#paper-tab-shangdian'),
+        paperTabGouwu: vis('#paper-tab-gouwu'),
+        merchSection: vis('#merch-section'),
+        storeGridSection: vis('#store-grid-section'),
+        // Preserved siblings
+        keepHomeTab: vis('#tab-home'),
+        keepVideosTab: vis('#tab-videos'),
+        keepPlaylistsTab: vis('#tab-playlists'),
+        keepPaperHomeTab: vis('#paper-tab-home'),
+        keepVideosSection: vis('#videos-section'),
+        keepPlaylistsSection: vis('#playlists-section'),
+        keepRichVideoItem: vis('#rich-video-item'),
+        keepAvatar: vis('#avatar'),
+        keepChannelTitle: vis('#channel-title'),
+        keepSubscribe: vis('#subscribe-btn'),
+        keepHeaderContainer: vis('#channel-header-container'),
+        // Off-page decoys (must never be touched by Channel rules)
+        homeTabShorts: vis('#home-tab-shorts'),
+        homeBanner: vis('#home-banner'),
+        homeReelSection: vis('#home-reel-section'),
+        homeTrailerSection: vis('#home-trailer-section'),
+        homePostsSection: vis('#home-posts-section'),
+        homeMerchSection: vis('#home-merch-section'),
+        watchVideo: vis('#watch-video'),
+      };
+      if (attr) document.documentElement.removeAttribute(attr);
+      return out;
+    };
+  `;
+
+  it('Channel hideShorts hides only Shorts tabs/shelves on Channel pages and preserves regular tabs and shelves', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+        const on = check('data-zm-yt_channel_hideShorts');
+        const off = check(null);
+        return { on, off };
+      })()`);
+
+      const shortsTargets = ['tabShorts', 'paperTabShorts', 'reelSection', 'lockupSection', 'gridShelfSection', 'richShortSection', 'richShortItem'];
+      for (const key of shortsTargets) {
+        assert.equal(res.on[key], false, `hideShorts must hide ${key}`);
+      }
+      for (const key of ['keepHomeTab', 'keepVideosTab', 'keepPlaylistsTab', 'keepPaperHomeTab', 'keepVideosSection', 'keepPlaylistsSection', 'keepRichVideoItem', 'tabPosts', 'tabStore', 'trailerSection', 'merchSection', 'postsSection']) {
+        assert.equal(res.on[key], true, `hideShorts must preserve ${key}`);
+      }
+      for (const key of ['homeTabShorts', 'homeReelSection', 'homeTrailerSection', 'homePostsSection', 'homeMerchSection', 'watchVideo']) {
+        assert.equal(res.on[key], true, `hideShorts bled off Channel into ${key}`);
+      }
+      for (const [key, val] of Object.entries(res.off)) {
+        if (typeof val === 'number') continue;
+        assert.equal(val, true, `after removal ${key} must be visible again`);
+      }
+      assert.equal(res.off.bannersHiddenCount, 0);
+    });
+  });
+
+  it('Channel hideTrailer hides only trailer/featured players and preserves sibling shelves', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+        const on = check('data-zm-yt_channel_hideTrailer');
+        const off = check(null);
+        return { on, off };
+      })()`);
+
+      for (const key of ['trailerSection', 'featuredSection', 'standaloneTrailer']) {
+        assert.equal(res.on[key], false, `hideTrailer must hide ${key}`);
+      }
+      for (const key of ['keepVideosSection', 'keepPlaylistsSection', 'keepRichVideoItem', 'tabShorts', 'tabPosts', 'tabStore', 'merchSection', 'postsSection', 'reelSection']) {
+        assert.equal(res.on[key], true, `hideTrailer must preserve ${key}`);
+      }
+      for (const key of ['homeTrailerSection', 'watchVideo', 'homeReelSection']) {
+        assert.equal(res.on[key], true, `hideTrailer bled off Channel into ${key}`);
+      }
+      for (const [key, val] of Object.entries(res.off)) {
+        if (typeof val === 'number') continue;
+        assert.equal(val, true, `after removal ${key} must be visible again`);
+      }
+    });
+  });
+
+  it('Channel hideBanner hides all banner variants while preserving avatar, header text, and tabs', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+        const on = check('data-zm-yt_channel_hideBanner');
+        const off = check(null);
+        return { on, off };
+      })()`);
+
+      assert.ok(res.on.bannerTargetCount >= 5, `fixture must contain >=5 banner variants, got ${res.on.bannerTargetCount}`);
+      assert.equal(res.on.bannersHiddenCount, res.on.bannerTargetCount, 'hideBanner must hide every banner variant');
+      for (const key of ['keepAvatar', 'keepChannelTitle', 'keepSubscribe', 'keepHeaderContainer', 'keepHomeTab', 'keepVideosTab', 'tabShorts', 'tabPosts', 'tabStore', 'keepVideosSection', 'keepPlaylistsSection']) {
+        assert.equal(res.on[key], true, `hideBanner must preserve ${key}`);
+      }
+      for (const key of ['homeBanner', 'homeTabShorts', 'watchVideo']) {
+        assert.equal(res.on[key], true, `hideBanner bled off Channel into ${key}`);
+      }
+      assert.equal(res.off.bannersHiddenCount, 0, 'banners must reappear after removal');
+    });
+  });
+
+  it('Channel hidePosts hides Posts/Community tabs (EN + zh-Hant + zh-Hans) and post shelves only', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+        const on = check('data-zm-yt_channel_hidePosts');
+        const off = check(null);
+        return { on, off };
+      })()`);
+
+      for (const key of ['tabPosts', 'tabCommunity', 'tabTiewen', 'tabTiezi', 'tabShequ', 'paperTabPosts', 'paperTabCommunity', 'paperTabTiewen', 'paperTabShequ', 'postsSection', 'shelfPostsSection']) {
+        assert.equal(res.on[key], false, `hidePosts must hide ${key}`);
+      }
+      for (const key of ['keepHomeTab', 'keepVideosTab', 'keepPlaylistsTab', 'keepPaperHomeTab', 'tabShorts', 'tabStore', 'tabShop', 'tabShangdian', 'keepVideosSection', 'keepPlaylistsSection', 'keepRichVideoItem', 'trailerSection', 'merchSection', 'storeGridSection']) {
+        assert.equal(res.on[key], true, `hidePosts must preserve ${key}`);
+      }
+      for (const key of ['homeTabShorts', 'homePostsSection', 'homeReelSection', 'watchVideo']) {
+        assert.equal(res.on[key], true, `hidePosts bled off Channel into ${key}`);
+      }
+      for (const [key, val] of Object.entries(res.off)) {
+        if (typeof val === 'number') continue;
+        assert.equal(val, true, `after removal ${key} must be visible again`);
+      }
+    });
+  });
+
+  it('Channel hideStore hides Store/Shop tabs (EN + zh-Hant + zh-Hans) and merch shelves only', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {${CHANNEL_VIS_JS}
+        const on = check('data-zm-yt_channel_hideStore');
+        const off = check(null);
+        return { on, off };
+      })()`);
+
+      for (const key of ['tabStore', 'tabShop', 'tabShangdian', 'tabGouwu', 'tabGouwu2', 'paperTabStore', 'paperTabShop', 'paperTabShangdian', 'paperTabGouwu', 'merchSection', 'storeGridSection']) {
+        assert.equal(res.on[key], false, `hideStore must hide ${key}`);
+      }
+      for (const key of ['keepHomeTab', 'keepVideosTab', 'keepPlaylistsTab', 'keepPaperHomeTab', 'tabShorts', 'tabPosts', 'tabCommunity', 'keepVideosSection', 'keepPlaylistsSection', 'keepRichVideoItem', 'trailerSection', 'postsSection', 'shelfPostsSection']) {
+        assert.equal(res.on[key], true, `hideStore must preserve ${key}`);
+      }
+      for (const key of ['homeMerchSection', 'homeTabShorts', 'homePostsSection', 'watchVideo']) {
+        assert.equal(res.on[key], true, `hideStore bled off Channel into ${key}`);
+      }
+      for (const [key, val] of Object.entries(res.off)) {
+        if (typeof val === 'number') continue;
+        assert.equal(val, true, `after removal ${key} must be visible again`);
+      }
+    });
+  });
+
+  it('ChannelTrailerStopper pauses channel trailer videos when hideTrailer is ON, ignores play elsewhere, and allows playback when OFF', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage, getExceptions }) => {
+      await evalPage(`(() => {
+        window.__pauses = { 'trailer-video': 0, 'home-trailer-video': 0, 'watch-video': 0 };
+        for (const id of Object.keys(window.__pauses)) {
+          const v = document.getElementById(id);
+          Object.defineProperty(v, 'paused', { get: () => false }); // simulate an actively playing video
+          const orig = id;
+          v.pause = () => { window.__pauses[orig] += 1; };
+        }
+      })()`);
+      const counts = () => evalPage(`({ ...window.__pauses })`);
+      const firePlay = (id) => evalPage(`document.getElementById('${id}').dispatchEvent(new Event('play', { bubbles: true }))`);
+
+      // Toggle OFF: play events must not pause anything.
+      await firePlay('trailer-video');
+      await firePlay('home-trailer-video');
+      await firePlay('watch-video');
+      assert.deepEqual(await counts(), { 'trailer-video': 0, 'home-trailer-video': 0, 'watch-video': 0 }, 'must not pause when hideTrailer is OFF');
+
+      // Toggle ON: already-playing trailer videos are stopped immediately.
+      await evalPage(`document.documentElement.setAttribute('data-zm-yt_channel_hideTrailer', 'true')`);
+      await evalPage(`new Promise((r) => setTimeout(r, 50))`);
+      let c = await counts();
+      assert.ok(c['trailer-video'] >= 1, 'toggling ON must pause the playing trailer video');
+      assert.equal(c['home-trailer-video'], 0, 'must never pause videos outside Channel trailers');
+      assert.equal(c['watch-video'], 0, 'must never pause Watch page videos');
+
+      // While ON: new play events on trailer videos are paused; elsewhere they are not.
+      await firePlay('trailer-video');
+      await firePlay('home-trailer-video');
+      await firePlay('watch-video');
+      c = await counts();
+      assert.ok(c['trailer-video'] >= 2, 'play events on trailer videos must be paused while ON');
+      assert.equal(c['home-trailer-video'], 0, 'Home-page videos must stay untouched while ON');
+      assert.equal(c['watch-video'], 0, 'Watch-page videos must stay untouched while ON');
+
+      // SPA navigation re-stops trailers.
+      const beforeNav = c['trailer-video'];
+      await evalPage(`window.dispatchEvent(new Event('yt-navigate-finish'))`);
+      assert.ok((await counts())['trailer-video'] > beforeNav, 'yt-navigate-finish must re-run trailer stop');
+
+      // Toggle OFF: playback is allowed again.
+      await evalPage(`document.documentElement.removeAttribute('data-zm-yt_channel_hideTrailer')`);
+      await evalPage(`new Promise((r) => setTimeout(r, 50))`);
+      const offCount = (await counts())['trailer-video'];
+      await firePlay('trailer-video');
+      assert.equal((await counts())['trailer-video'], offCount, 'must allow playback when toggled OFF');
+
+      assert.deepEqual(getExceptions(), []);
+    }, { injectMainJs: true });
+  });
+
+  it('GridFixer reschedules column alignment when data-zm-yt_channel_hideShorts toggles', async () => {
+    await withFixturePage(`<ytd-app>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-grid-renderer style="--ytd-rich-grid-items-per-row: 3">
+          <div id="contents">
+            <ytd-rich-item-renderer id="ci0"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="ci1"><a href="/shorts/abc123"></a></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="ci2"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="ci3"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="ci4"></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="ci5"></ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+    </ytd-app>`, async ({ evalPage }) => {
+      const firstColIds = () => evalPage(`
+        Array.from(document.querySelectorAll('#contents ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+      `);
+
+      await evalPage(`new Promise((resolve) => setTimeout(resolve, 700))`);
+      assert.deepEqual(await firstColIds(), ['ci0', 'ci3'], 'baseline 3-per-row alignment');
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-yt_channel_hideShorts', 'true')`);
+      await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+      // ci1 is hidden by CSS: ci0(col0), ci2(col1), ci3(col2), ci4(col0), ci5(col1)
+      assert.deepEqual(await firstColIds(), ['ci0', 'ci4'], 'GridFixer must re-run alignment after hideShorts hides a grid item');
+
+      await evalPage(`document.documentElement.removeAttribute('data-zm-yt_channel_hideShorts')`);
+      await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+      assert.deepEqual(await firstColIds(), ['ci0', 'ci3'], 'alignment must be restored after removal');
+    }, { injectMainJs: true });
+  });
+
+  it('DebugSnapshot reports Channel banner/trailer/tabs/shelves fields (privacy-safe) and nulls out when hidden', async () => {
+    await withFixturePage(CHANNEL_FIXTURE, async ({ evalPage }) => {
+      await evalPage(`window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`);
+      const snap = await evalPage(`window.ZenEngine.debugCollector()`);
+      assert.ok(snap.channel, 'expected channel field when visible ytd-browse[page-subtype=channels] exists');
+
+      const expectedKeys = [
+        'gridItemsPerRowVar', 'richItemCount', 'watchedProgressVisible',
+        'bannerDisplay', 'trailerDisplay', 'shortsTabDisplay', 'postsTabDisplay', 'storeTabDisplay',
+        'shortsShelfVisible', 'postsShelfVisible', 'storeShelfVisible',
+      ];
+      assert.deepEqual(Object.keys(snap.channel).sort(), [...expectedKeys].sort());
+      for (const key of ['bannerDisplay', 'trailerDisplay', 'shortsTabDisplay', 'postsTabDisplay', 'storeTabDisplay']) {
+        assert.equal(typeof snap.channel[key], 'string', `${key} should be a display string`);
+        assert.notEqual(snap.channel[key], 'none', `${key} should be visible in the baseline fixture`);
+      }
+      for (const key of ['shortsShelfVisible', 'postsShelfVisible', 'storeShelfVisible']) {
+        assert.equal(snap.channel[key], true, `${key} should be true in the baseline fixture`);
+      }
+
+      // Toggles flip the corresponding snapshot fields.
+      await evalPage(`
+        document.documentElement.setAttribute('data-zm-yt_channel_hideBanner', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hideShorts', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hidePosts', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hideStore', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hideTrailer', 'true');
+      `);
+      const toggled = await evalPage(`window.ZenEngine.debugCollector()`);
+      assert.equal(toggled.channel.bannerDisplay, 'none');
+      assert.equal(toggled.channel.trailerDisplay, 'none');
+      assert.equal(toggled.channel.shortsTabDisplay, 'none');
+      assert.equal(toggled.channel.postsTabDisplay, 'none');
+      assert.equal(toggled.channel.storeTabDisplay, 'none');
+      assert.equal(toggled.channel.shortsShelfVisible, false);
+      assert.equal(toggled.channel.postsShelfVisible, false);
+      assert.equal(toggled.channel.storeShelfVisible, false);
+
+      // Privacy: display strings/booleans only — no titles, handles, or channel IDs.
+      const serialized = JSON.stringify(snap.channel);
+      assert.ok(!serialized.includes('SecretHandle999'), 'channel snapshot must not leak handles');
+      assert.ok(!serialized.includes('UCSecret'), 'channel snapshot must not leak channel IDs');
+      assert.ok(!/href|title=|videoId/i.test(serialized), 'channel snapshot must not leak hrefs/titles: ' + serialized);
+
+      // Hidden channel browse yields null.
+      await evalPage(`document.querySelector('ytd-browse[page-subtype="channels"]').setAttribute('hidden', '')`);
+      const hidden = await evalPage(`window.ZenEngine.debugCollector()`);
+      assert.equal(hidden.channel, null);
+    });
   });
 });

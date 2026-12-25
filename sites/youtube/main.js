@@ -11,6 +11,7 @@
 
     GridFixer.init();
     ShortsRedirect.init();
+    ChannelTrailerStopper.init();
   }
 
   const ShortsRedirect = {
@@ -73,6 +74,52 @@
       }).observe(document.head || document.documentElement, { childList: true, subtree: true });
 
       this.checkAndRedirect();
+    },
+  };
+
+  const ChannelTrailerStopper = {
+    TRAILER_SELECTOR: 'ytd-browse[page-subtype="channels"] ytd-channel-video-player-renderer, ytd-browse[page-subtype="channels"] ytd-channel-featured-content-renderer',
+
+    isEnabled() {
+      return document.documentElement.getAttribute('data-zm-yt_channel_hideTrailer') === 'true';
+    },
+
+    pauseVideo(video) {
+      try {
+        if (video && typeof video.pause === 'function' && !video.paused) video.pause();
+      } catch (_) {}
+    },
+
+    stopTrailerVideos() {
+      if (!this.isEnabled()) return;
+      document.querySelectorAll(this.TRAILER_SELECTOR).forEach((container) => {
+        container.querySelectorAll('video').forEach((video) => this.pauseVideo(video));
+      });
+    },
+
+    init() {
+      // Pause any trailer video that starts playing while the toggle is ON.
+      document.addEventListener('play', (e) => {
+        if (!this.isEnabled()) return;
+        const target = e.target;
+        if (target && target.tagName === 'VIDEO' && target.closest(this.TRAILER_SELECTOR)) {
+          this.pauseVideo(target);
+        }
+      }, true);
+
+      // Toggling hideTrailer ON stops trailers that are already playing.
+      new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.attributeName?.toLowerCase() === 'data-zm-yt_channel_hidetrailer') {
+            this.stopTrailerVideos();
+            return;
+          }
+        }
+      }).observe(document.documentElement, { attributes: true });
+
+      window.addEventListener('yt-navigate-finish', () => this.stopTrailerVideos());
+
+      this.stopTrailerVideos();
     },
   };
 
@@ -320,7 +367,15 @@
       const channel = chanBrowse ? {
         gridItemsPerRowVar: chanGrid ? getComputedStyle(chanGrid).getPropertyValue('--ytd-rich-grid-items-per-row').trim() : null,
         richItemCount: chanBrowse.querySelectorAll('ytd-rich-item-renderer').length,
-        watchedProgressVisible: Array.from(chanBrowse.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none')
+        watchedProgressVisible: Array.from(chanBrowse.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
+        bannerDisplay: this.displayOf(chanBrowse.querySelector('#page-header-banner, yt-image-banner-view-model, #channel-header-container #banner, ytd-c4-tabbed-header-renderer #banner')),
+        trailerDisplay: this.displayOf(chanBrowse.querySelector('ytd-channel-video-player-renderer, ytd-channel-featured-content-renderer')),
+        shortsTabDisplay: this.displayOf(chanBrowse.querySelector('yt-tab-shape[tab-title="Shorts" i], tp-yt-paper-tab[aria-label="Shorts" i]')),
+        postsTabDisplay: this.displayOf(chanBrowse.querySelector('yt-tab-shape[tab-title="Posts" i], yt-tab-shape[tab-title="Community" i], yt-tab-shape[tab-title="貼文"], yt-tab-shape[tab-title="社群"], yt-tab-shape[tab-title="帖子"], yt-tab-shape[tab-title="社区"], tp-yt-paper-tab[aria-label="Posts" i], tp-yt-paper-tab[aria-label="Community" i], tp-yt-paper-tab[aria-label="貼文"], tp-yt-paper-tab[aria-label="社群"]')),
+        storeTabDisplay: this.displayOf(chanBrowse.querySelector('yt-tab-shape[tab-title="Store" i], yt-tab-shape[tab-title="Shop" i], yt-tab-shape[tab-title="商店"], yt-tab-shape[tab-title="購物"], yt-tab-shape[tab-title="购物"], tp-yt-paper-tab[aria-label="Store" i], tp-yt-paper-tab[aria-label="Shop" i], tp-yt-paper-tab[aria-label="商店"], tp-yt-paper-tab[aria-label="購物"]')),
+        shortsShelfVisible: Array.from(chanBrowse.querySelectorAll('ytd-reel-shelf-renderer, grid-shelf-view-model:has(a[href*="/shorts"]), ytd-rich-shelf-renderer[is-shorts]')).some((el) => getComputedStyle(el).display !== 'none'),
+        postsShelfVisible: Array.from(chanBrowse.querySelectorAll('ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
+        storeShelfVisible: Array.from(chanBrowse.querySelectorAll('ytd-merch-shelf-renderer, yt-shopping-shelf-view-model, ytd-product-details-section-renderer')).some((el) => getComputedStyle(el).display !== 'none')
       } : null;
 
       const shortsPage = document.querySelector('ytd-shorts:not([hidden])');
@@ -368,6 +423,7 @@
             attr.startsWith('data-zm-yt_home_videosperrow') ||
             attr.startsWith('data-zm-yt_subscriptions_videosperrow') ||
             attr.startsWith('data-zm-yt_channel_videosperrow') ||
+            attr === 'data-zm-yt_channel_hideshorts' ||
             attr === 'data-zm-yt_home_hideads' ||
             attr === 'data-zm-yt_home_hideshorts' ||
             attr === 'data-zm-yt_home_hidefeedshelves' ||
