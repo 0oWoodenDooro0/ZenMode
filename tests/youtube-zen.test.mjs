@@ -1482,13 +1482,6 @@ describe('YouTube ZenMode browser behavior', () => {
           <ytd-watch-metadata>
             <div id="actions">
               <div id="flexible-item-buttons">
-                <yt-list-item-view-model id="li-share"><button aria-label="Share"><svg><path d="M10 3.158c.226 1.112 1.196 1.948 2.35 2.03"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-save"><button aria-label="Save"><svg><path d="M19 2H5a2 2 0 00-2 2v16"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-thanks"><button aria-label="Thanks"><svg><path d="M16.25 2A6.75 6.75 0 009.5 8.75"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-download"><button aria-label="Download"><svg><path d="M12 2a1 1 0 011 1v10.58"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-clip"><button aria-label="Clip"><svg><path d="M6 2.002a4 4 0 00-4 4"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-report"><button aria-label="Report"><svg><path d="m4 2.999 8-2v18l-8-2"></path></svg></button></yt-list-item-view-model>
-                <yt-list-item-view-model id="li-ask"><button aria-label="Ask"><svg><path d="M480-80q0-83"></path></svg></button></yt-list-item-view-model>
                 <yt-button-view-model id="btn-shop-en"><button aria-label="Shop">Shop</button></yt-button-view-model>
                 <yt-button-view-model id="btn-shop-zh"><button aria-label="購物">購物</button></yt-button-view-model>
                 <yt-button-view-model id="btn-workshop-keep"><button aria-label="Workshop">Workshop</button></yt-button-view-model>
@@ -1523,9 +1516,19 @@ describe('YouTube ZenMode browser behavior', () => {
         </div>
       </ytd-watch-flexy>
       <ytd-popup-container>
+        <yt-list-item-view-model id="li-share"><button aria-label="Share"><svg><path d="M10 3.158c.226 1.112 1.196 1.948 2.35 2.03"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-save"><button aria-label="Save"><svg><path d="M19 2H5a2 2 0 00-2 2v16"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-thanks"><button aria-label="Thanks"><svg><path d="M16.25 2A6.75 6.75 0 009.5 8.75"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-download"><button aria-label="Download"><svg><path d="M12 2a1 1 0 011 1v10.58"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-clip"><button aria-label="Clip"><svg><path d="M6 2.002a4 4 0 00-4 4"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-report"><button aria-label="Report"><svg><path d="m4 2.999 8-2v18l-8-2"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-ask"><button aria-label="Ask"><svg><path d="M480-80q0-83"></path></svg></button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-tasks-playlist"><div aria-label="Tasks">Tasks</div></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-eclipse-playlist"><div aria-label="Eclipse">Eclipse</div></yt-list-item-view-model>
         <yt-list-item-view-model id="li-shop-zh"><div aria-label="購物">購物</div></yt-list-item-view-model>
         <yt-list-item-view-model id="li-photoshop-playlist"><div aria-label="Photoshop Tutorials">Photoshop Tutorials</div></yt-list-item-view-model>
-      </ytd-popup-container>`,
+      </ytd-popup-container>
+      <yt-list-item-view-model id="li-outside-popup-ask"><div aria-label="Ask">Ask</div></yt-list-item-view-model>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const vis = (sel) => {
@@ -1548,9 +1551,17 @@ describe('YouTube ZenMode browser behavior', () => {
             save: toggle('data-zm-yt_video_hideSaveButton', () => vis('#li-save')),
             thanks: toggle('data-zm-yt_video_hideThanksButton', () => vis('#li-thanks')),
             download: toggle('data-zm-yt_video_hideDownloadButton', () => vis('#li-download')),
-            clip: toggle('data-zm-yt_video_hideClipButton', () => vis('#li-clip')),
+            clip: toggle('data-zm-yt_video_hideClipButton', () => ({
+              listItem: vis('#li-clip'),
+              eclipsePreserved: vis('#li-eclipse-playlist'),
+            })),
             report: toggle('data-zm-yt_video_hideReportButton', () => vis('#li-report')),
-            ask: toggle('data-zm-yt_video_hideAskButton', () => ({ listItem: vis('#li-ask'), payou: vis('#payou-chat') })),
+            ask: toggle('data-zm-yt_video_hideAskButton', () => ({
+              listItem: vis('#li-ask'),
+              payou: vis('#payou-chat'),
+              tasksPreserved: vis('#li-tasks-playlist'),
+              outsidePopupPreserved: vis('#li-outside-popup-ask'),
+            })),
             bizChat: toggle('data-zm-yt_video_hideAdPanel', () => vis('#panel-biz')),
             subscribe: toggle('data-zm-yt_video_hideSubscribeButton', () => vis('#sub-vm')),
             store: toggle('data-zm-yt_video_hideStore', () => ({
@@ -1584,9 +1595,9 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.equal(res.save, false);
         assert.equal(res.thanks, false);
         assert.equal(res.download, false);
-        assert.equal(res.clip, false);
+        assert.deepEqual(res.clip, { listItem: false, eclipsePreserved: true });
         assert.equal(res.report, false);
-        assert.deepEqual(res.ask, { listItem: false, payou: false });
+        assert.deepEqual(res.ask, { listItem: false, payou: false, tasksPreserved: true, outsidePopupPreserved: true });
         assert.equal(res.bizChat, false);
         assert.equal(res.subscribe, false);
         assert.deepEqual(res.store, {
@@ -1769,6 +1780,103 @@ describe('YouTube ZenMode browser behavior', () => {
         findUnscopedSelectors(selectorTexts),
         [],
         'Found page-specific YouTube CSS selectors missing their required page scope'
+      );
+    });
+  });
+
+  it('all yt_video_* action-bar/menu CSS selectors are scoped and avoid loose English aria-label*= substring matches', async () => {
+    const splitTopLevelSelectors = (selectorText) => {
+      const parts = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < selectorText.length; i += 1) {
+        const ch = selectorText[i];
+        if (ch === '(' || ch === '[') depth += 1;
+        else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+        else if (ch === ',' && depth === 0) {
+          parts.push(selectorText.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      parts.push(selectorText.slice(start).trim());
+      return parts.filter(Boolean);
+    };
+
+    const findVideoSelectorViolations = (selectorTexts) => {
+      const violations = [];
+      for (const raw of selectorTexts) {
+        for (const sel of splitTopLevelSelectors(raw)) {
+          if (!/data-zm-yt_video_/i.test(sel)) continue;
+
+          if (
+            /\b(yt-list-item-view-model|ytd-menu-service-item-renderer)\b/i.test(sel) &&
+            !/\bytd-popup-container\b/i.test(sel)
+          ) {
+            violations.push({ selector: sel, reason: 'missing ytd-popup-container scope for menu item' });
+          }
+
+          if (
+            /(#flexible-item-buttons|#top-level-buttons-computed)\b/i.test(sel) &&
+            !/\bytd-watch-flexy\b/i.test(sel)
+          ) {
+            violations.push({ selector: sel, reason: 'missing ytd-watch-flexy scope for watch action bar' });
+          }
+
+          const substrRe = /\[aria-label\*="([^"]+)"[^\]]*\]/gi;
+          let m;
+          while ((m = substrRe.exec(sel))) {
+            if (/[a-z]/i.test(m[1])) {
+              violations.push({
+                selector: sel,
+                reason: `loose English substring aria-label*="${m[1]}" (use word-bounded ~= or exact =)`,
+              });
+            }
+          }
+        }
+      }
+      return violations;
+    };
+
+    // Non-tautological sanity checks: validator must flag all three anti-patterns and allow valid ones.
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideStore] yt-list-item-view-model:has([aria-label="購物"])',
+      ]).length,
+      1
+    );
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideStore] #flexible-item-buttons yt-button-view-model:has(button[aria-label="Shop" i])',
+      ]).length,
+      1
+    );
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label*="Shop" i])',
+      ]).length,
+      1
+    );
+    assert.deepEqual(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideSaveButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Save" i], button[aria-label*="儲存"])',
+        'html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"])',
+      ]),
+      []
+    );
+
+    await withFixturePage('<div></div>', async ({ evalPage }) => {
+      const selectorTexts = await evalPage(`(() => {
+        const sheet = document.styleSheets[0];
+        const flatten = (rules) => Array.from(rules).flatMap((r) =>
+          r.cssRules && r.cssRules.length > 0 ? flatten(r.cssRules) : (r.selectorText ? [r.selectorText] : [])
+        );
+        return flatten(sheet.cssRules);
+      })()`);
+
+      assert.deepEqual(
+        findVideoSelectorViolations(selectorTexts),
+        [],
+        'Found yt_video_* CSS selectors violating menu/watch scoping or English aria-label*= guardrail'
       );
     });
   });
@@ -2089,12 +2197,14 @@ describe('YouTube ZenMode browser behavior', () => {
   it('yt-list-item-view-model hides Chinese non-button aria-labels, SYSTEM_CHANNELS preserves public Explore IDs, and subscriptions.hasRichShelf excludes grid-shelf-view-model', async () => {
     await withFixturePage(
       `<ytd-app>
-        <yt-list-item-view-model id="li-share-zh"><div aria-label="分享">分享</div></yt-list-item-view-model>
-        <yt-list-item-view-model id="li-save-zh"><div aria-label="儲存">儲存</div></yt-list-item-view-model>
-        <yt-list-item-view-model id="li-thanks-zh"><div aria-label="超級感謝">超級感謝</div></yt-list-item-view-model>
-        <yt-list-item-view-model id="li-dl-zh"><div aria-label="下載">下載</div></yt-list-item-view-model>
-        <yt-list-item-view-model id="li-clip-zh"><div aria-label="剪輯">剪輯</div></yt-list-item-view-model>
-        <yt-list-item-view-model id="li-report-zh"><div aria-label="檢舉">檢舉</div></yt-list-item-view-model>
+        <ytd-popup-container>
+          <yt-list-item-view-model id="li-share-zh"><div aria-label="分享">分享</div></yt-list-item-view-model>
+          <yt-list-item-view-model id="li-save-zh"><div aria-label="儲存">儲存</div></yt-list-item-view-model>
+          <yt-list-item-view-model id="li-thanks-zh"><div aria-label="超級感謝">超級感謝</div></yt-list-item-view-model>
+          <yt-list-item-view-model id="li-dl-zh"><div aria-label="下載">下載</div></yt-list-item-view-model>
+          <yt-list-item-view-model id="li-clip-zh"><div aria-label="剪輯">剪輯</div></yt-list-item-view-model>
+          <yt-list-item-view-model id="li-report-zh"><div aria-label="檢舉">檢舉</div></yt-list-item-view-model>
+        </ytd-popup-container>
         <ytd-guide-renderer>
           <div id="sections">
             <ytd-guide-section-renderer>
