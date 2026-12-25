@@ -18,10 +18,15 @@ import {
 import {
   evaluateYouTubeCase,
   diffSessionSnapshots,
+  createKeyedMatcher,
 } from '../scripts/lib/youtube-assertions.mjs';
 import { writeMatrixReport } from '../scripts/lib/report-html.mjs';
+import vm from 'node:vm';
+import { MessageChannel } from 'node:worker_threads';
 import {
   buildTestExtensionDir,
+  callBridge,
+  connectBridge,
   resolveBrowserExecutable,
   resolveGuiEnv,
   runWithConcurrency,
@@ -2361,6 +2366,66 @@ describe('youtube deterministic assertions and snapshot diff', () => {
   });
 });
 
+describe('youtube assertion helpers: createKeyedMatcher', () => {
+  const keyFn = (item) => item.key;
+
+  it('pairs base items with active items sharing a key, in arrival order', () => {
+    const active = [
+      { key: 'a', id: 1 },
+      { key: 'b', id: 2 },
+      { key: 'a', id: 3 },
+    ];
+    const match = createKeyedMatcher(active, keyFn);
+    const base = [{ key: 'a' }, { key: 'b' }, { key: 'a' }];
+    assert.deepEqual(base.map(match), [
+      { key: 'a', id: 1 },
+      { key: 'b', id: 2 },
+      { key: 'a', id: 3 },
+    ]);
+  });
+
+  it('never double-consumes an active item when duplicate keys are exhausted', () => {
+    const active = [{ key: 'a', id: 1 }];
+    const match = createKeyedMatcher(active, keyFn);
+    assert.deepEqual(match({ key: 'a' }), { key: 'a', id: 1 });
+    assert.equal(match({ key: 'a' }), undefined);
+    // A different key must not steal the exhausted group's slot.
+    assert.equal(match({ key: 'b' }), undefined);
+  });
+
+  it('returns undefined for keys missing from the active snapshot', () => {
+    const match = createKeyedMatcher([{ key: 'a', id: 1 }], keyFn);
+    assert.equal(match({ key: 'missing' }), undefined);
+  });
+
+  it('tolerates null or empty active collections', () => {
+    assert.equal(createKeyedMatcher(null, keyFn)({ key: 'a' }), undefined);
+    assert.equal(createKeyedMatcher([], keyFn)({ key: 'a' }), undefined);
+  });
+
+  it('keeps separate matchers independent (no shared consumption state)', () => {
+    const active = [{ key: 'a', id: 1 }];
+    const first = createKeyedMatcher(active, keyFn);
+    const second = createKeyedMatcher(active, keyFn);
+    assert.deepEqual(first({ key: 'a' }), { key: 'a', id: 1 });
+    assert.equal(first({ key: 'a' }), undefined);
+    assert.deepEqual(second({ key: 'a' }), { key: 'a', id: 1 });
+  });
+
+  it('preserves multiset order when interleaved keys are consumed out of sequence', () => {
+    const active = [
+      { key: 'x', id: 'x1' },
+      { key: 'y', id: 'y1' },
+      { key: 'x', id: 'x2' },
+    ];
+    const match = createKeyedMatcher(active, keyFn);
+    // Consuming 'y' first must not shift which 'x' pairs come next.
+    assert.deepEqual(match({ key: 'y' }), { key: 'y', id: 'y1' });
+    assert.deepEqual(match({ key: 'x' }), { key: 'x', id: 'x1' });
+    assert.deepEqual(match({ key: 'x' }), { key: 'x', id: 'x2' });
+  });
+});
+
 describe('html matrix report generation', () => {
   let tmpReportRoot;
 
@@ -2726,3 +2791,525 @@ describe('live-matrix CLI argument parsing', () => {
 
 
 
+
+function makeBridgeRepoFixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-bridge-fixture-'));
+  for (const item of ['core', 'sites', 'popup', 'icons']) {
+    fs.mkdirSync(path.join(dir, item));
+  }
+  fs.writeFileSync(path.join(dir, 'core', 'content.js'), '// content\n');
+  const manifest = {
+    manifest_version: 3,
+    name: 'ZenMode',
+    version: '2.0',
+    content_scripts: [{ js: ['core/content.js'], matches: ['*://*.youtube.com/*'] }],
+  };
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  return dir;
+}
+
+// Load the real generated bridge source from buildTestExtensionDir, then run it
+// inside a vm with a minimal window/chrome/MessageChannel harness so the
+// handshake + private-port protocol can be exercised without a browser.
+function loadBridgeSource(token, allowedOrigins = null) {
+  const repoRoot = makeBridgeRepoFixture();
+  let built;
+  try {
+    built = buildTestExtensionDir({ repoRoot, token, allowedOrigins });
+    return fs.readFileSync(path.join(built.extDir, 'zm-test-bridge.js'), 'utf8');
+  } finally {
+    if (built) built.cleanup();
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+}
+
+function createBridgeSandbox(source, { origin = 'https://www.youtube.com' } = {}) {
+  const listeners = [];
+  const windowPostMessages = [];
+  const fakeWindow = {
+    location: { origin },
+    postMessage(...args) {
+      windowPostMessages.push(args);
+    },
+    addEventListener(type, fn, capture) {
+      listeners.push({ type, fn, capture: Boolean(capture) });
+    },
+    removeEventListener(type, fn, capture) {
+      const idx = listeners.findIndex(
+        (l) => l.type === type && l.fn === fn && l.capture === Boolean(capture)
+      );
+      if (idx !== -1) listeners.splice(idx, 1);
+    },
+  };
+  const storedSettings = [];
+  const chrome = {
+    storage: {
+      local: {
+        async set(value) {
+          storedSettings.push(structuredClone(value));
+        },
+      },
+    },
+  };
+  fakeWindow.ZenEngine = {
+    siteKey: 'youtube',
+    collectDebugSnapshot: async () => ({ schema: 'zenmode-debug/v1', site: 'youtube', count: 42 }),
+  };
+
+  const context = vm.createContext({
+    window: fakeWindow,
+    chrome,
+    MessageChannel,
+    URL,
+    console,
+  });
+  vm.runInContext(source, context);
+
+  return {
+    fakeWindow,
+    storedSettings,
+    windowPostMessages,
+    listenerCount: () => listeners.filter((l) => l.type === 'message').length,
+    captureListenerCount: () => listeners.filter((l) => l.type === 'message' && l.capture).length,
+    dispatch(event) {
+      for (const listener of listeners.slice()) {
+        if (listener.type === 'message') listener.fn(event);
+      }
+    },
+  };
+}
+
+function collectPortMessages(port, ms = 30) {
+  const messages = [];
+  return new Promise((resolve) => {
+    const handler = (event) => messages.push(event.data);
+    port.addEventListener('message', handler);
+    if (typeof port.start === 'function') port.start();
+    setTimeout(() => {
+      port.removeEventListener('message', handler);
+      resolve(messages);
+    }, ms);
+  });
+}
+
+function waitForPortMessage(port, predicate, timeoutMs = 200) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      port.removeEventListener('message', onMsg);
+      reject(new Error('Timed out waiting for MessagePort reply'));
+    }, timeoutMs);
+    function onMsg(event) {
+      if (!predicate(event.data)) return;
+      clearTimeout(timer);
+      port.removeEventListener('message', onMsg);
+      resolve(event.data);
+    }
+    port.addEventListener('message', onMsg);
+    if (typeof port.start === 'function') port.start();
+  });
+}
+
+function closeChannel(channel) {
+  channel.port1.close();
+  channel.port2.close();
+}
+
+describe('buildTestExtensionDir bridge guardrails', () => {
+  it('rejects empty or missing tokens and invalid allowedOrigins', () => {
+    const repoRoot = makeBridgeRepoFixture();
+    try {
+      assert.throws(() => buildTestExtensionDir({ repoRoot, token: '' }), /token/i);
+      assert.throws(() => buildTestExtensionDir({ repoRoot, token: '   ' }), /token/i);
+      assert.throws(() => buildTestExtensionDir({ repoRoot }), /token/i);
+      assert.throws(() => buildTestExtensionDir({ repoRoot, token: 42 }), /token/i);
+      assert.throws(
+        () => buildTestExtensionDir({ repoRoot, token: 'tok', allowedOrigins: 'https://a.test' }),
+        /allowedOrigins/i
+      );
+      assert.throws(
+        () => buildTestExtensionDir({ repoRoot, token: 'tok', allowedOrigins: [''] }),
+        /allowedOrigins/i
+      );
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses when zm-test-bridge.js already exists in the repo', () => {
+    const repoRoot = makeBridgeRepoFixture();
+    try {
+      fs.writeFileSync(path.join(repoRoot, 'zm-test-bridge.js'), '// stray\n');
+      assert.throws(
+        () => buildTestExtensionDir({ repoRoot, token: 'tok' }),
+        /ephemeral|zm-test-bridge/i
+      );
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses when the tracked manifest references zm-test-bridge.js', () => {
+    const repoRoot = makeBridgeRepoFixture();
+    try {
+      const manifestPath = path.join(repoRoot, 'manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest.content_scripts[0].js.push('zm-test-bridge.js');
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      assert.throws(
+        () => buildTestExtensionDir({ repoRoot, token: 'tok' }),
+        /ephemeral|manifest/i
+      );
+    } finally {
+      fs.rmSync(repoRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('generated bridge sandbox behavior', () => {
+  it('ignores a handshake with the wrong token', async () => {
+    const source = loadBridgeSource('correct-token');
+    const sandbox = createBridgeSandbox(source);
+    const channel = new MessageChannel();
+    try {
+      let stopped = false;
+      const received = collectPortMessages(channel.port1);
+
+      assert.equal(sandbox.captureListenerCount(), 1);
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'wrong-token' },
+        ports: [channel.port2],
+        stopImmediatePropagation: () => {
+          stopped = true;
+        },
+      });
+
+      assert.equal(stopped, false);
+      assert.equal(sandbox.listenerCount(), 1, 'handshake listener must stay registered');
+      assert.deepEqual(await received, []);
+    } finally {
+      closeChannel(channel);
+    }
+  });
+
+  it('ignores disallowed or non-HTTPS origins even with a valid token', async () => {
+    const source = loadBridgeSource('valid-token');
+    for (const badOrigin of ['https://evil.example.com', 'http://www.youtube.com']) {
+      const sandbox = createBridgeSandbox(source, { origin: badOrigin });
+      const channel = new MessageChannel();
+      try {
+        let stopped = false;
+        const received = collectPortMessages(channel.port1);
+        sandbox.dispatch({
+          source: sandbox.fakeWindow,
+          origin: badOrigin,
+          data: { __zmBridgeInit: 'valid-token' },
+          ports: [channel.port2],
+          stopImmediatePropagation: () => {
+            stopped = true;
+          },
+        });
+        assert.equal(stopped, false, `${badOrigin} must not stop propagation`);
+        assert.equal(sandbox.listenerCount(), 1, `${badOrigin} must not bind bridge`);
+        assert.deepEqual(await received, []);
+      } finally {
+        closeChannel(channel);
+      }
+    }
+  });
+
+  it('accepts the default allowed origin and posts ready on the private port', async () => {
+    const source = loadBridgeSource('tok');
+    const sandbox = createBridgeSandbox(source);
+    const channel = new MessageChannel();
+    try {
+      let stopped = false;
+      const readyPromise = waitForPortMessage(channel.port1, (d) => d && d.__zmBridgeReady === true);
+
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [channel.port2],
+        stopImmediatePropagation: () => {
+          stopped = true;
+        },
+      });
+
+      assert.equal(stopped, true);
+      assert.equal(sandbox.listenerCount(), 0, 'handshake listener removed after binding');
+      assert.deepEqual(await readyPromise, { __zmBridgeReady: true });
+      assert.equal(sandbox.windowPostMessages.length, 0);
+    } finally {
+      closeChannel(channel);
+    }
+  });
+
+  it('honors a custom allowedOrigins allow-list', async () => {
+    const source = loadBridgeSource('tok', ['http://127.0.0.1:4321']);
+    const defaultSandbox = createBridgeSandbox(source, { origin: 'https://www.youtube.com' });
+    const defaultChannel = new MessageChannel();
+    const customSandbox = createBridgeSandbox(source, { origin: 'http://127.0.0.1:4321' });
+    const customChannel = new MessageChannel();
+    try {
+      // Default suffix origin must be rejected when an explicit allow-list is set.
+      const defaultReceived = collectPortMessages(defaultChannel.port1);
+      defaultSandbox.dispatch({
+        source: defaultSandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [defaultChannel.port2],
+        stopImmediatePropagation: () => {},
+      });
+      assert.deepEqual(await defaultReceived, []);
+      assert.equal(defaultSandbox.listenerCount(), 1);
+
+      const readyPromise = waitForPortMessage(
+        customChannel.port1,
+        (d) => d && d.__zmBridgeReady === true
+      );
+      customSandbox.dispatch({
+        source: customSandbox.fakeWindow,
+        origin: 'http://127.0.0.1:4321',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [customChannel.port2],
+        stopImmediatePropagation: () => {},
+      });
+      assert.deepEqual(await readyPromise, { __zmBridgeReady: true });
+      assert.equal(customSandbox.listenerCount(), 0);
+    } finally {
+      closeChannel(defaultChannel);
+      closeChannel(customChannel);
+    }
+  });
+
+  it('ignores a second handshake after binding', async () => {
+    const source = loadBridgeSource('tok');
+    const sandbox = createBridgeSandbox(source);
+    const first = new MessageChannel();
+    const second = new MessageChannel();
+    try {
+      const firstReady = waitForPortMessage(first.port1, (d) => d && d.__zmBridgeReady === true);
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [first.port2],
+        stopImmediatePropagation: () => {},
+      });
+      assert.deepEqual(await firstReady, { __zmBridgeReady: true });
+
+      // A second handshake must be ignored entirely.
+      let secondStopped = false;
+      const secondReceived = collectPortMessages(second.port1);
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [second.port2],
+        stopImmediatePropagation: () => {
+          secondStopped = true;
+        },
+      });
+      assert.equal(secondStopped, false);
+      assert.equal(sandbox.listenerCount(), 0);
+      assert.deepEqual(await secondReceived, []);
+    } finally {
+      closeChannel(first);
+      closeChannel(second);
+    }
+  });
+
+  it('serves PING, SET_SETTINGS and GET_SNAPSHOT over the private port without calling window.postMessage', async () => {
+    const source = loadBridgeSource('tok');
+    const sandbox = createBridgeSandbox(source);
+    const channel = new MessageChannel();
+    try {
+      const ready = waitForPortMessage(channel.port1, (d) => d && d.__zmBridgeReady === true);
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [channel.port2],
+        stopImmediatePropagation: () => {},
+      });
+      await ready;
+
+      const pingReplyPromise = waitForPortMessage(channel.port1, (d) => d && d.id === 'p1');
+      channel.port1.postMessage({ id: 'p1', action: 'PING', payload: {} });
+      const pingReply = await pingReplyPromise;
+      assert.equal(pingReply.ok, true);
+      assert.deepEqual(pingReply.result, { ok: true, site: 'youtube' });
+
+      const setReplyPromise = waitForPortMessage(channel.port1, (d) => d && d.id === 's1');
+      channel.port1.postMessage({
+        id: 's1',
+        action: 'SET_SETTINGS',
+        payload: { site: 'youtube', settings: { yt_home_hideShorts: true } },
+      });
+      const setReply = await setReplyPromise;
+      assert.equal(setReply.ok, true);
+      assert.deepEqual(sandbox.storedSettings.at(-1), {
+        zm_settings_youtube: { yt_home_hideShorts: true },
+      });
+
+      const snapReplyPromise = waitForPortMessage(channel.port1, (d) => d && d.id === 's2');
+      channel.port1.postMessage({ id: 's2', action: 'GET_SNAPSHOT', payload: {} });
+      const snapReply = await snapReplyPromise;
+      assert.equal(snapReply.ok, true);
+      assert.deepEqual(snapReply.result, {
+        schema: 'zenmode-debug/v1',
+        site: 'youtube',
+        count: 42,
+      });
+
+      assert.equal(
+        sandbox.windowPostMessages.length,
+        0,
+        'bridge must never reply over window.postMessage'
+      );
+    } finally {
+      closeChannel(channel);
+    }
+  });
+
+  it('returns ok:false for unknown actions and malformed SET_SETTINGS', async () => {
+    const source = loadBridgeSource('tok');
+    const sandbox = createBridgeSandbox(source);
+    const channel = new MessageChannel();
+    try {
+      const ready = waitForPortMessage(channel.port1, (d) => d && d.__zmBridgeReady === true);
+      sandbox.dispatch({
+        source: sandbox.fakeWindow,
+        origin: 'https://www.youtube.com',
+        data: { __zmBridgeInit: 'tok' },
+        ports: [channel.port2],
+        stopImmediatePropagation: () => {},
+      });
+      await ready;
+
+      const badActionPromise = waitForPortMessage(channel.port1, (d) => d && d.id === 'u1');
+      channel.port1.postMessage({ id: 'u1', action: 'NOPE', payload: {} });
+      const badAction = await badActionPromise;
+      assert.equal(badAction.ok, false);
+      assert.match(badAction.error, /unsupported/i);
+
+      for (const [id, payload] of [
+        ['u2', 'not-an-object'],
+        ['u3', { site: '', settings: {} }],
+        ['u4', { site: 'youtube', settings: [] }],
+      ]) {
+        const replyPromise = waitForPortMessage(channel.port1, (d) => d && d.id === id);
+        channel.port1.postMessage({ id, action: 'SET_SETTINGS', payload });
+        const reply = await replyPromise;
+        assert.equal(reply.ok, false);
+        assert.match(reply.error, /payload/i);
+      }
+    } finally {
+      closeChannel(channel);
+    }
+  });
+});
+
+describe('connectBridge / callBridge puppeteer harness', () => {
+  afterEach(() => {
+    delete globalThis.window;
+  });
+
+  it('connectBridge resolves a private port on a successful handshake', async () => {
+    let transferredPort = null;
+    globalThis.window = {
+      location: { origin: 'https://www.youtube.com' },
+      postMessage(data, targetOrigin, ports) {
+        if (data && data.__zmBridgeInit && Array.isArray(ports) && ports[0]) {
+          transferredPort = ports[0];
+          queueMicrotask(() => {
+            try {
+              transferredPort.postMessage({ __zmBridgeReady: true });
+            } catch {
+              // ignore
+            }
+          });
+        }
+      },
+    };
+    const page = {
+      evaluateHandle: async (fn, ...args) => fn(...args),
+    };
+    const port = await connectBridge(page, 'tok', { timeoutMs: 200 });
+    try {
+      assert.ok(port);
+      assert.equal(typeof port.postMessage, 'function');
+    } finally {
+      port.close();
+      transferredPort?.close();
+    }
+  });
+
+  it('connectBridge rejects with a timeout when no bridge responds', async () => {
+    let transferredPort = null;
+    globalThis.window = {
+      location: { origin: 'https://www.youtube.com' },
+      postMessage(_data, _origin, ports) {
+        transferredPort = ports?.[0] || null;
+      },
+    };
+    const page = {
+      evaluateHandle: async (fn, ...args) => fn(...args),
+    };
+    try {
+      await assert.rejects(
+        () => connectBridge(page, 'tok', { timeoutMs: 30 }),
+        /Bridge handshake timeout/i
+      );
+    } finally {
+      transferredPort?.close();
+    }
+  });
+
+  it('callBridge round-trips a request by id over the private port', async () => {
+    const channel = new MessageChannel();
+    try {
+      channel.port2.addEventListener('message', (event) => {
+        const { id, action } = event.data;
+        // Send an unrelated reply id first to verify id correlation.
+        channel.port2.postMessage({ __zmBridgeReply: true, id: 'stale-id', ok: true, result: { stale: true } });
+        if (action === 'PING') {
+          channel.port2.postMessage({ __zmBridgeReply: true, id, ok: true, result: { ok: true } });
+        }
+      });
+      if (typeof channel.port2.start === 'function') channel.port2.start();
+
+      const page = {
+        evaluate: async (fn, ...args) => fn(...args),
+      };
+      const result = await callBridge(page, channel.port1, 'PING', {}, { timeoutMs: 200 });
+      assert.deepEqual(result, { ok: true });
+    } finally {
+      closeChannel(channel);
+    }
+  });
+
+  it('callBridge surfaces bridge-reported errors', async () => {
+    const channel = new MessageChannel();
+    try {
+      channel.port2.addEventListener('message', (event) => {
+        channel.port2.postMessage({
+          __zmBridgeReply: true,
+          id: event.data.id,
+          ok: false,
+          error: 'snapshot exploded',
+        });
+      });
+      if (typeof channel.port2.start === 'function') channel.port2.start();
+
+      const page = {
+        evaluate: async (fn, ...args) => fn(...args),
+      };
+      await assert.rejects(() => callBridge(page, channel.port1, 'GET_SNAPSHOT'), /snapshot exploded/);
+    } finally {
+      closeChannel(channel);
+    }
+  });
+});

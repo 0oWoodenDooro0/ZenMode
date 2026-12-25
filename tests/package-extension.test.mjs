@@ -333,3 +333,69 @@ describe('package CLI', () => {
     }
   });
 });
+
+describe('packageExtension test-bridge exclusion guardrail', () => {
+  it('never ships zm-test-bridge.js in packaged Chrome or Firefox archives or manifests', () => {
+    const tmpDir = makeTempDir();
+    try {
+      copyRepoFixture(tmpDir);
+      const result = packageExtension({ repoRoot: tmpDir, bump: 'minor' });
+      for (const artifact of result.artifacts) {
+        const entries = listZipEntries(artifact.filePath);
+        assert.ok(
+          !entries.includes('zm-test-bridge.js'),
+          `${artifact.fileName} must not contain zm-test-bridge.js`
+        );
+        assert.ok(
+          !entries.some((entry) => path.posix.basename(entry) === 'zm-test-bridge.js'),
+          `${artifact.fileName} must not include zm-test-bridge.js by basename`
+        );
+        const packedManifest = execFileSync('unzip', ['-p', artifact.filePath, 'manifest.json'], {
+          encoding: 'utf8',
+        });
+        assert.doesNotMatch(packedManifest, /zm-test-bridge\.js/);
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('throws when zm-test-bridge.js exists at the repo root or inside an extension asset directory', () => {
+    const tmpDir = makeTempDir();
+    try {
+      copyRepoFixture(tmpDir);
+      fs.writeFileSync(path.join(tmpDir, 'zm-test-bridge.js'), '// stray bridge\n');
+      assert.throws(
+        () => packageExtension({ repoRoot: tmpDir, targets: ['chrome'] }),
+        /zm-test-bridge\.js/i
+      );
+      fs.rmSync(path.join(tmpDir, 'zm-test-bridge.js'));
+
+      fs.writeFileSync(path.join(tmpDir, 'core', 'zm-test-bridge.js'), '// nested stray bridge\n');
+      assert.throws(
+        () => packageExtension({ repoRoot: tmpDir, targets: ['chrome'] }),
+        /forbidden test-only file/i
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('throws when the tracked manifest references zm-test-bridge.js', () => {
+    const tmpDir = makeTempDir();
+    try {
+      copyRepoFixture(tmpDir);
+      const manifestPath = path.join(tmpDir, 'manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      const cs = manifest.content_scripts[0];
+      cs.js = [...(cs.js || []), 'zm-test-bridge.js'];
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      assert.throws(
+        () => packageExtension({ repoRoot: tmpDir, targets: ['chrome'] }),
+        /forbidden production file/i
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

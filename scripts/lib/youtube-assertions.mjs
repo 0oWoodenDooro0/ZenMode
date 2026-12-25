@@ -148,18 +148,6 @@ function headerButtonKey(btn) {
   return `${btn.tag}|${btn.id || ''}|${btn.hasAvatar ? 1 : 0}|${btn.href || ''}|${btn.svg || ''}`;
 }
 
-function findActiveHeaderButton(baseBtn, activeButtons, consumedIndexes) {
-  const key = headerButtonKey(baseBtn);
-  for (let i = 0; i < (activeButtons || []).length; i += 1) {
-    if (consumedIndexes.has(i)) continue;
-    if (headerButtonKey(activeButtons[i]) === key) {
-      consumedIndexes.add(i);
-      return activeButtons[i];
-    }
-  }
-  return null;
-}
-
 function visibleMiniMoreEntries(sidebar) {
   return (sidebar?.miniEntries || []).filter(
     (e) => String(e.svg || '').startsWith(MINIGUIDE_MORE_SVG) && isVisible(e.display)
@@ -216,6 +204,919 @@ function addCheck(checks, id, status, detail) {
   checks.push({ id, status, detail });
 }
 
+
+// ---------------------------------------------------------------------------
+// Reusable assertion helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * O(N) keyed multiset matcher over `activeItems`. Each call consumes the next
+ * unconsumed active item whose key equals the base item's key, so duplicate
+ * keys pair up in arrival order and are never double-consumed. Returns
+ * `undefined` once a key's group is exhausted or the key is absent.
+ */
+export function createKeyedMatcher(activeItems, keyFn) {
+  const groups = new Map();
+  for (const item of activeItems || []) {
+    const key = keyFn(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const cursors = new Map();
+  return function matchItem(baseItem) {
+    const key = keyFn(baseItem);
+    const group = groups.get(key);
+    if (!group) return undefined;
+    const index = cursors.get(key) || 0;
+    if (index >= group.length) return undefined;
+    cursors.set(key, index + 1);
+    return group[index];
+  };
+}
+
+/** Consume keyed matches for every base item, in order. */
+function matchKeyedGroup(baseItems, activeItems, keyFn) {
+  const match = createKeyedMatcher(activeItems, keyFn);
+  return baseItems.map((item) => match(item));
+}
+
+/**
+ * Single display value: visible in baseline, must be hidden in active.
+ * `activePresent` models snapshots where a missing container means "not
+ * hidden" rather than "hidden"; `enabled` gates the whole check.
+ */
+function checkDisplayHidden(checks, id, {
+  getBase,
+  getActive,
+  label,
+  skipDetail,
+  enabled = true,
+  activePresent = () => true,
+}) {
+  if (!enabled || !isVisible(getBase())) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  const hidden = activePresent() && !isVisible(getActive());
+  addCheck(
+    checks,
+    id,
+    hidden ? 'pass' : 'fail',
+    `${label}: ${getBase()} -> ${getActive()}`
+  );
+}
+
+/**
+ * Boolean flag must flip from truthy (baseline) to hidden (active). With
+ * `strict`, baseline must be exactly `true` and active exactly `false`;
+ * otherwise plain truthiness decides both sides.
+ */
+function checkBooleanHidden(checks, id, {
+  getBase,
+  getActive,
+  label,
+  skipDetail,
+  enabled = true,
+  strict = false,
+}) {
+  const baseValue = getBase();
+  const gated = strict ? baseValue === true : Boolean(baseValue);
+  if (!enabled || !gated) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  const activeValue = getActive();
+  const hidden = strict ? activeValue === false : !activeValue;
+  addCheck(
+    checks,
+    id,
+    hidden ? 'pass' : 'fail',
+    `${label}: ${baseValue} -> ${activeValue}`
+  );
+}
+
+/** Boolean flag visible in baseline must stay exactly `true` in active. */
+function checkBooleanPreserved(checks, id, {
+  getBase,
+  getActive,
+  label,
+  skipDetail,
+  enabled = true,
+}) {
+  if (!enabled || !getBase()) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  const preserved = getActive() === true;
+  addCheck(
+    checks,
+    id,
+    preserved ? 'pass' : 'fail',
+    `${label}: ${getBase()} -> ${getActive()}`
+  );
+}
+
+/**
+ * Baseline collection (already filtered) must empty out in active. When
+ * `listFailPrefix` is set, failures list the surviving items instead of
+ * counts.
+ */
+function checkCollectionHidden(checks, id, {
+  baseItems,
+  activeItems,
+  label,
+  skipDetail,
+  listFailPrefix = null,
+  listItem = (item) => item,
+}) {
+  if (baseItems.length === 0) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  if (activeItems.length === 0) {
+    addCheck(checks, id, 'pass', `${label}: ${baseItems.length} -> 0`);
+    return;
+  }
+  const detail = listFailPrefix
+    ? `${listFailPrefix}: ${activeItems.map(listItem).join(', ')}`
+    : `${label}: ${baseItems.length} -> ${activeItems.length}`;
+  addCheck(checks, id, 'fail', detail);
+}
+
+/** Baseline collection (already filtered) must stay non-empty in active. */
+function checkCollectionPreserved(checks, id, {
+  baseItems,
+  activeItems,
+  label,
+  skipDetail,
+}) {
+  if (baseItems.length === 0) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  addCheck(
+    checks,
+    id,
+    activeItems.length > 0 ? 'pass' : 'fail',
+    `${label}: ${baseItems.length} -> ${activeItems.length}`
+  );
+}
+
+/** Grid column count driven by a per-row setting; skips when unset/empty. */
+function checkGridColumns(checks, id, { feed, videosPerRow, actualCols, skipDetail }) {
+  if (feed && feed.richItemCount > 0 && videosPerRow) {
+    const expectedCols = String(videosPerRow);
+    addCheck(
+      checks,
+      id,
+      actualCols === expectedCols ? 'pass' : 'fail',
+      `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
+    );
+  } else {
+    addCheck(checks, id, 'skip', skipDetail);
+  }
+}
+
+/**
+ * Group of baseline-visible targets (already filtered) must all hide. Each
+ * target is `{ label, activeValue }`. Failures either list `label=value`
+ * pairs (`failWithValues`) or bare labels under `failPrefix`.
+ */
+function checkDisplayGroupHidden(checks, id, {
+  targets,
+  unitLabel,
+  skipDetail,
+  failPrefix = null,
+  failWithValues = false,
+}) {
+  if (targets.length === 0) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  const stillVisible = targets.filter((t) => isVisible(t.activeValue));
+  if (stillVisible.length === 0) {
+    addCheck(checks, id, 'pass', `All ${targets.length} visible ${unitLabel} hidden`);
+    return;
+  }
+  const detail = failWithValues
+    ? `Still visible: ${stillVisible.map((t) => `${t.label}=${t.activeValue}`).join(', ')}`
+    : `${failPrefix}: ${stillVisible.map((t) => t.label).join(', ')}`;
+  addCheck(checks, id, 'fail', detail);
+}
+
+function evaluateHomeZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseHome = baseDom.home;
+  const activeHome = activeDom.home;
+
+  checkDisplayHidden(checks, 'home_tabs_hidden', {
+    getBase: () => baseHome?.chipBarDisplay,
+    getActive: () => activeHome?.chipBarDisplay,
+    activePresent: () => Boolean(activeHome),
+    label: 'chipBarDisplay',
+    skipDetail: 'Chip bar not present in baseline',
+  });
+
+  const isShortsSection = (s) =>
+    (s.isShortsAttr || s.hasShortsLink) && isVisible(s.display);
+  checkCollectionHidden(checks, 'home_shorts_hidden', {
+    baseItems: (baseHome?.sections || []).filter(isShortsSection),
+    activeItems: (activeHome?.sections || []).filter(isShortsSection),
+    label: 'Visible Shorts sections',
+    skipDetail: 'No Shorts section in baseline',
+  });
+
+  const isAdSection = (s) => s.hasAdSlot && isVisible(s.display);
+  checkCollectionHidden(checks, 'home_ads_hidden', {
+    baseItems: (baseHome?.sections || []).filter(isAdSection),
+    activeItems: (activeHome?.sections || []).filter(isAdSection),
+    label: 'Visible Ad sections',
+    skipDetail: 'No Ad section in baseline',
+  });
+
+  checkGridColumns(checks, 'home_grid_columns', {
+    feed: baseHome,
+    videosPerRow: settings.yt_home_videosPerRow,
+    actualCols: activeHome?.gridItemsPerRowVar,
+    skipDetail: 'No rich items in baseline home feed',
+  });
+
+  if (baseHome && isVisible(baseHome.contentsDisplay)) {
+    const preserved = activeHome && isVisible(activeHome.contentsDisplay);
+    addCheck(
+      checks,
+      'home_main_feed_preserved',
+      preserved ? 'pass' : 'fail',
+      `contentsDisplay: ${activeHome?.contentsDisplay}`
+    );
+  } else {
+    addCheck(checks, 'home_main_feed_preserved', 'skip', 'No home contents in baseline');
+  }
+
+  checkBooleanHidden(checks, 'home_watched_progress_hidden', {
+    getBase: () => baseHome?.watchedProgressVisible,
+    getActive: () => activeHome?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    strict: true,
+    skipDetail: 'No watched progress indicator in baseline',
+  });
+
+  const isFeedShelf = (s) =>
+    Boolean(s.hasRichShelf) && !s.isShortsAttr && !s.hasShortsLink && !s.hasAdSlot;
+  checkCollectionHidden(checks, 'home_feed_shelves_hidden', {
+    baseItems: (baseHome?.sections || []).filter(
+      (s) => isFeedShelf(s) && isVisible(s.display)
+    ),
+    activeItems: (activeHome?.sections || []).filter(
+      (s) => isFeedShelf(s) && isVisible(s.display)
+    ),
+    label: 'Visible feed shelf sections',
+    skipDetail: 'No feed shelf sections in baseline',
+  });
+}
+
+function evaluateHeaderZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseHeader = baseDom.header;
+  const activeHeader = activeDom.header;
+
+  // header_core_hidden: guide button, logo, voice button, and visible search boxes must hide.
+  const coreTargets = [];
+  const pushCoreTarget = (label, value, activeValue) => {
+    if (isVisible(value)) coreTargets.push({ label, activeValue });
+  };
+  pushCoreTarget('guideBtn', baseHeader?.guideBtn, activeHeader?.guideBtn);
+  pushCoreTarget('logo', baseHeader?.logo, activeHeader?.logo);
+  pushCoreTarget('voiceBtn', baseHeader?.voiceBtn, activeHeader?.voiceBtn);
+
+  const searchBoxKey = (b) => `${b.tag}|${b.id || ''}`;
+  // The narrow search button only counts when it is actually visible.
+  const consideredBoxes = (baseHeader?.searchBoxes || []).filter(
+    (b) => !(b.id === 'search-button-narrow' && !isVisible(b.display))
+  );
+  const boxMatches = matchKeyedGroup(consideredBoxes, activeHeader?.searchBoxes, searchBoxKey);
+  consideredBoxes.forEach((b, idx) => {
+    coreTargets.push({
+      label: `searchBox(${b.id || b.tag || 'unknown'})`,
+      activeValue: boxMatches[idx] ? boxMatches[idx].display : null,
+    });
+  });
+
+  checkDisplayGroupHidden(checks, 'header_core_hidden', {
+    targets: coreTargets,
+    unitLabel: 'header core element(s)',
+    skipDetail: 'No visible header core elements in baseline',
+    failWithValues: true,
+  });
+
+  const baseButtons = (baseHeader?.buttons || []).filter((b) => isVisible(b.display));
+
+  // header_signedin_buttons_hidden: Create / Notifications / Account must hide.
+  const signedInPresent = baseButtons.filter(
+    (b) => isCreateButton(b) || isNotificationsButton(b) || isAccountButton(b)
+  );
+  if (signedInPresent.length === 0) {
+    addCheck(
+      checks,
+      'header_signedin_buttons_hidden',
+      'skip',
+      'No Create/Notifications/Account buttons visible in baseline'
+    );
+  } else {
+    const activeMatches = matchKeyedGroup(signedInPresent, activeHeader?.buttons, headerButtonKey);
+    const stillVisible = [];
+    signedInPresent.forEach((b, idx) => {
+      const activeMatch = activeMatches[idx];
+      if (activeMatch && isVisible(activeMatch.display)) stillVisible.push(b);
+    });
+    addCheck(
+      checks,
+      'header_signedin_buttons_hidden',
+      stillVisible.length === 0 ? 'pass' : 'fail',
+      stillVisible.length === 0
+        ? `All ${signedInPresent.length} signed-in header button(s) hidden`
+        : `Still visible signed-in buttons: ${stillVisible
+            .map((b) => b.tag)
+            .join(', ')}`
+    );
+  }
+
+  // header_guest_controls_preserved: Sign-In and the settings menu must stay visible.
+  const guestPresent = baseButtons.filter(
+    (b) => isSignInButton(b) || isSettingsMenuButton(b)
+  );
+  if (guestPresent.length === 0) {
+    addCheck(
+      checks,
+      'header_guest_controls_preserved',
+      'skip',
+      'No Sign-In or settings menu buttons visible in baseline'
+    );
+  } else {
+    const activeMatches = matchKeyedGroup(guestPresent, activeHeader?.buttons, headerButtonKey);
+    const missing = [];
+    guestPresent.forEach((b, idx) => {
+      const activeMatch = activeMatches[idx];
+      if (!activeMatch || !isVisible(activeMatch.display)) missing.push(b);
+    });
+    addCheck(
+      checks,
+      'header_guest_controls_preserved',
+      missing.length === 0 ? 'pass' : 'fail',
+      missing.length === 0
+        ? `All ${guestPresent.length} guest header control(s) preserved`
+        : `Missing guest header controls: ${missing
+            .map((b) => (isSignInButton(b) ? 'SignIn' : 'SettingsMenu'))
+            .join(', ')}`
+    );
+  }
+}
+
+function evaluateSidebarHomePanel({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseEntries = collectEffectiveSidebarEntries(baseDom.sidebar);
+  const activeEntries = collectEffectiveSidebarEntries(activeDom.sidebar);
+
+  const isHomeEntry = (e) => e.href === '/' && e.visible;
+  checkCollectionHidden(checks, 'sidebar_home_hidden', {
+    baseItems: baseEntries.filter(isHomeEntry),
+    activeItems: activeEntries.filter(isHomeEntry),
+    label: 'Visible Home entries',
+    skipDetail: 'Sidebar Home entry not visible in baseline',
+  });
+
+  const baseOtherEntries = baseEntries.filter((e) => !HOME_PANEL_HREFS.has(e.href) && e.visible);
+  if (baseOtherEntries.length > 0) {
+    const activeOtherVisible = activeEntries.filter(
+      (e) => !HOME_PANEL_HREFS.has(e.href) && e.visible
+    );
+    const drawerOk = isVisible(activeDom.sidebar?.drawerDisplay);
+    const passed = drawerOk && activeOtherVisible.length > 0;
+    addCheck(
+      checks,
+      'sidebar_other_sections_preserved',
+      passed ? 'pass' : 'fail',
+      `Non-home visible sidebar entries: ${baseOtherEntries.length} -> ${activeOtherVisible.length} (drawer=${activeDom.sidebar?.drawerDisplay})`
+    );
+  } else {
+    addCheck(
+      checks,
+      'sidebar_other_sections_preserved',
+      'skip',
+      'No non-home sidebar entries visible in baseline'
+    );
+  }
+
+  // sidebar_miniguide_more_preserved: hideHomePanel must not collapse the mini-guide More button.
+  checkCollectionPreserved(checks, 'sidebar_miniguide_more_preserved', {
+    baseItems: visibleMiniMoreEntries(baseDom.sidebar),
+    activeItems: visibleMiniMoreEntries(activeDom.sidebar),
+    label: 'Visible mini-guide More entries',
+    skipDetail: 'Mini-guide More button not visible in baseline',
+  });
+}
+
+function evaluateSidebarExploreFooter({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  checkDisplayHidden(checks, 'sidebar_footer_hidden', {
+    getBase: () => baseDom.sidebar?.footerDisplay,
+    getActive: () => activeDom.sidebar?.footerDisplay,
+    label: 'footerDisplay',
+    skipDetail: 'Sidebar footer not visible in baseline',
+  });
+
+  const isExploreYoutubeEntry = (e) => isExploreOrYoutubeHref(e.href) && e.visible;
+  checkCollectionHidden(checks, 'sidebar_explore_youtube_hidden', {
+    baseItems: collectEffectiveSidebarEntries(baseDom.sidebar).filter(isExploreYoutubeEntry),
+    activeItems: collectEffectiveSidebarEntries(activeDom.sidebar).filter(isExploreYoutubeEntry),
+    label: 'Visible Explore/YouTube entries',
+    listFailPrefix: 'Still visible Explore/YouTube entries',
+    listItem: (e) => e.href,
+    skipDetail: 'No Explore/YouTube sidebar entries visible in baseline',
+  });
+
+  const isHomeEntry = (e) => e.href === '/' && e.visible;
+  checkCollectionPreserved(checks, 'sidebar_home_preserved', {
+    baseItems: collectEffectiveSidebarEntries(baseDom.sidebar).filter(isHomeEntry),
+    activeItems: collectEffectiveSidebarEntries(activeDom.sidebar).filter(isHomeEntry),
+    label: 'Visible Home entries',
+    skipDetail: 'Sidebar Home entry not visible in baseline',
+  });
+
+  // sidebar_miniguide_more_hidden: hideExplorePanel + hideYoutubePanel hide the mini-guide More button.
+  checkCollectionHidden(checks, 'sidebar_miniguide_more_hidden', {
+    baseItems: visibleMiniMoreEntries(baseDom.sidebar),
+    activeItems: visibleMiniMoreEntries(activeDom.sidebar),
+    label: 'Visible mini-guide More entries',
+    skipDetail: 'Mini-guide More button not visible in baseline',
+  });
+}
+
+function evaluateSidebarYouSubs({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  // sidebar_your_videos_hidden: studio / Your-videos entries must disappear.
+  const isYourVideosEntry = (e) => isYourVideosHref(e.href) && e.visible;
+  checkCollectionHidden(checks, 'sidebar_your_videos_hidden', {
+    baseItems: collectEffectiveSidebarEntries(baseDom.sidebar).filter(isYourVideosEntry),
+    activeItems: collectEffectiveSidebarEntries(activeDom.sidebar).filter(isYourVideosEntry),
+    label: 'Visible Your-videos entries',
+    listFailPrefix: 'Still visible Your-videos entries',
+    listItem: (e) => e.href,
+    skipDetail: 'No Your-videos sidebar entry visible in baseline',
+  });
+
+  // sidebar_your_channel_hidden: You-section /@handle entries must disappear
+  // while Subscriptions-section /@handle entries stay visible.
+  const baseYouHandles = collectSectionHandles(baseDom.sidebar, { you: true });
+  const baseSubHandles = collectSectionHandles(baseDom.sidebar, { subs: true });
+  if (baseYouHandles.length === 0 && baseSubHandles.length === 0) {
+    addCheck(
+      checks,
+      'sidebar_your_channel_hidden',
+      'skip',
+      'No You-section or Subscriptions /@handle entries visible in baseline'
+    );
+  } else {
+    const activeYouHandles = collectSectionHandles(activeDom.sidebar, { you: true });
+    const activeSubHrefs = new Set(
+      collectSectionHandles(activeDom.sidebar, { subs: true }).map((e) => e.href)
+    );
+    const lostSubs = baseSubHandles.filter((e) => !activeSubHrefs.has(e.href));
+    const passed = activeYouHandles.length === 0 && lostSubs.length === 0;
+    addCheck(
+      checks,
+      'sidebar_your_channel_hidden',
+      passed ? 'pass' : 'fail',
+      `You-section handles: ${baseYouHandles.length} -> ${activeYouHandles.length}; ` +
+        `Subscriptions handles preserved: ${baseSubHandles.length - lostSubs.length}/${baseSubHandles.length}`
+    );
+  }
+
+  // sidebar_signin_promo_hidden: the sign-in promo renderer must disappear.
+  const basePromo = (baseDom.sidebar?.sections || []).find(
+    (s) => s.tag === 'ytd-guide-signin-promo-renderer' && isVisible(s.display)
+  );
+  if (!basePromo) {
+    addCheck(
+      checks,
+      'sidebar_signin_promo_hidden',
+      'skip',
+      'Sign-in promo not visible in baseline'
+    );
+  } else {
+    const activePromo = (activeDom.sidebar?.sections || []).find(
+      (s) => s.tag === 'ytd-guide-signin-promo-renderer'
+    );
+    const hidden = Boolean(activePromo) && !isVisible(activePromo.display);
+    addCheck(
+      checks,
+      'sidebar_signin_promo_hidden',
+      hidden ? 'pass' : 'fail',
+      `Sign-in promo display: ${basePromo.display} -> ${activePromo?.display ?? 'absent'}`
+    );
+  }
+
+  // sidebar_youtube_panel_without_explore: hideYoutubePanel must hide More-from-YouTube
+  // entries while keeping Explore entries visible.
+  const baseEntriesAll = collectEffectiveSidebarEntries(baseDom.sidebar);
+  const activeEntriesAll = collectEffectiveSidebarEntries(activeDom.sidebar);
+  const baseExplore = baseEntriesAll.filter((e) => isExploreOnlyHref(e.href) && e.visible);
+  const baseYoutube = baseEntriesAll.filter((e) => isYoutubePanelOnlyHref(e.href) && e.visible);
+  if (baseExplore.length === 0 && baseYoutube.length === 0) {
+    addCheck(
+      checks,
+      'sidebar_youtube_panel_without_explore',
+      'skip',
+      'No Explore or More-from-YouTube sidebar entries visible in baseline'
+    );
+  } else {
+    const activeVisibleHrefs = new Set(
+      activeEntriesAll.filter((e) => e.visible).map((e) => e.href)
+    );
+    const lostExplore = baseExplore.filter((e) => !activeVisibleHrefs.has(e.href));
+    const leakedYoutube = activeEntriesAll.filter(
+      (e) => isYoutubePanelOnlyHref(e.href) && e.visible
+    );
+    const passed = lostExplore.length === 0 && leakedYoutube.length === 0;
+    addCheck(
+      checks,
+      'sidebar_youtube_panel_without_explore',
+      passed ? 'pass' : 'fail',
+      passed
+        ? `YouTube entries: ${baseYoutube.length} -> 0; Explore entries preserved: ${baseExplore.length}/${baseExplore.length}`
+        : [
+            leakedYoutube.length > 0
+              ? `Still visible YouTube entries: ${leakedYoutube.map((e) => e.href).join(', ')}`
+              : null,
+            lostExplore.length > 0
+              ? `Lost Explore entries: ${lostExplore.map((e) => e.href).join(', ')}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join('; ')
+    );
+  }
+}
+
+function evaluateSearchZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const isShortsShelf = (s) => s.hasShortsLink && isVisible(s.display);
+  checkCollectionHidden(checks, 'search_shorts_hidden', {
+    baseItems: (baseDom.search?.gridShelves || []).filter(isShortsShelf),
+    activeItems: (activeDom.search?.gridShelves || []).filter(isShortsShelf),
+    label: 'Visible Shorts grid shelves',
+    skipDetail: 'No Shorts grid shelf in baseline',
+  });
+
+  const isRefinementCard = (c) => isVisible(c.display);
+  checkCollectionHidden(checks, 'search_refinement_hidden', {
+    baseItems: (baseDom.search?.refinementCards || []).filter(isRefinementCard),
+    activeItems: (activeDom.search?.refinementCards || []).filter(isRefinementCard),
+    label: 'Visible refinement cards',
+    skipDetail: 'No refinement cards in baseline',
+  });
+
+  checkBooleanHidden(checks, 'search_ai_summaries_hidden', {
+    getBase: () => baseDom.search?.aiSummaryVisible,
+    getActive: () => activeDom.search?.aiSummaryVisible,
+    label: 'aiSummaryVisible',
+    skipDetail: 'No AI summary visible in baseline',
+  });
+
+  checkBooleanPreserved(checks, 'search_chapters_preserved', {
+    getBase: () => baseDom.search?.chaptersVisible,
+    getActive: () => activeDom.search?.chaptersVisible,
+    label: 'chaptersVisible',
+    enabled: !settings.yt_search_hideChapters,
+    skipDetail: 'No chapter expanders visible in baseline (or hideChapters enabled)',
+  });
+
+  checkBooleanHidden(checks, 'search_watched_progress_hidden', {
+    getBase: () => baseDom.search?.watchedProgressVisible,
+    getActive: () => activeDom.search?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    enabled: Boolean(settings.yt_search_hideWatchedProgress),
+    strict: true,
+    skipDetail: 'No watched progress indicator in baseline search results',
+  });
+
+  if (typeof domMetrics.searchResultCount === 'number') {
+    addCheck(
+      checks,
+      'search_results_preserved',
+      domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
+      `Visible search video renderers: ${domMetrics.searchResultCount}`
+    );
+  }
+}
+
+function evaluateSearchChapters({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  checkBooleanHidden(checks, 'search_chapters_hidden', {
+    getBase: () => baseDom.search?.chaptersVisible,
+    getActive: () => activeDom.search?.chaptersVisible,
+    label: 'chaptersVisible',
+    skipDetail: 'No chapter expanders visible in baseline',
+  });
+
+  checkBooleanPreserved(checks, 'search_ai_summaries_preserved', {
+    getBase: () => baseDom.search?.aiSummaryVisible,
+    getActive: () => activeDom.search?.aiSummaryVisible,
+    label: 'aiSummaryVisible',
+    enabled: !settings.yt_search_hideAiSummaries,
+    skipDetail: 'No AI summary visible in baseline (or hideAiSummaries enabled)',
+  });
+
+  if (typeof domMetrics.searchResultCount === 'number') {
+    addCheck(
+      checks,
+      'search_results_preserved',
+      domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
+      `Visible search video renderers: ${domMetrics.searchResultCount}`
+    );
+  }
+}
+
+function evaluateWatchZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseWatch = baseDom.watch;
+  const activeWatch = activeDom.watch;
+
+  checkDisplayHidden(checks, 'watch_comments_hidden', {
+    getBase: () => baseWatch?.commentsDisplay,
+    getActive: () => activeWatch?.commentsDisplay,
+    activePresent: () => Boolean(activeWatch),
+    label: 'commentsDisplay',
+    skipDetail: 'Comments not visible in baseline',
+  });
+
+  checkDisplayHidden(checks, 'watch_suggested_hidden', {
+    getBase: () => baseWatch?.secondaryResultsDisplay,
+    getActive: () => activeWatch?.secondaryResultsDisplay,
+    activePresent: () => Boolean(activeWatch),
+    label: 'secondaryResultsDisplay',
+    skipDetail: 'Secondary results not visible in baseline',
+  });
+
+  checkDisplayHidden(checks, 'watch_join_hidden', {
+    getBase: () => baseWatch?.sponsorDisplay,
+    getActive: () => activeWatch?.sponsorDisplay,
+    activePresent: () => Boolean(activeWatch),
+    label: 'sponsorDisplay',
+    skipDetail: 'Join button not visible in baseline',
+  });
+
+  if (typeof domMetrics.playerVisible === 'boolean') {
+    addCheck(
+      checks,
+      'watch_player_preserved',
+      domMetrics.playerVisible ? 'pass' : 'fail',
+      `playerVisible=${domMetrics.playerVisible}`
+    );
+  }
+
+  // watch_metadata_hidden: title, subscriber count, subscribe button, like/dislike, and description must hide.
+  const META_KEYS = [
+    { key: 'titleDisplay', label: 'title' },
+    { key: 'subCountDisplay', label: 'subCount' },
+    { key: 'subBtnDisplay', label: 'subscribeButton' },
+    { key: 'likeDislikeDisplay', label: 'likeDislike' },
+    { key: 'descDisplay', label: 'description' },
+  ];
+  checkDisplayGroupHidden(checks, 'watch_metadata_hidden', {
+    targets: META_KEYS.filter((m) => baseWatch && isVisible(baseWatch[m.key])).map((m) => ({
+      label: m.label,
+      activeValue: activeWatch?.[m.key],
+    })),
+    unitLabel: 'metadata element(s)',
+    skipDetail: 'No watch metadata visible in baseline',
+    failPrefix: 'Still visible metadata',
+  });
+
+  // watch_action_buttons_hidden: only buttons targeted by enabled watch-zen toggles must hide.
+  const isTargetedWatchAction = (b) => {
+    if (b.parent === 'ytd-menu-renderer') {
+      return Boolean(settings.yt_video_hideCollaspedButton);
+    }
+    const svg = b.svg || '';
+    if (b.tag?.includes('segmented-like-dislike')) {
+      return Boolean(settings.yt_video_hideLikesDislikesButton);
+    }
+    if (svg.startsWith('M10 3.158') || svg.startsWith('M15 5.63')) {
+      return Boolean(settings.yt_video_hideShareButton);
+    }
+    if (svg.startsWith('M480-80q0-83')) {
+      return Boolean(settings.yt_video_hideAskButton);
+    }
+    if (svg.startsWith('M19 2H5a2 2')) {
+      return Boolean(settings.yt_video_hideSaveButton);
+    }
+    if (b.tag === 'ytd-download-button-renderer' || svg.startsWith('M12 2a1 1')) {
+      return Boolean(settings.yt_video_hideDownloadButton);
+    }
+    return false;
+  };
+
+  const baseActionButtons = (baseWatch?.actionButtons || []).filter(
+    (b) => isVisible(b.display) && isTargetedWatchAction(b)
+  );
+  if (baseActionButtons.length === 0) {
+    addCheck(
+      checks,
+      'watch_action_buttons_hidden',
+      'skip',
+      'No targeted action buttons visible in baseline'
+    );
+  } else {
+    const actionKey = (b) => `${b.parent}|${b.tag}|${b.id || ''}|${b.svg || ''}`;
+    const activeMatches = matchKeyedGroup(baseActionButtons, activeWatch?.actionButtons, actionKey);
+    const stillVisible = [];
+    baseActionButtons.forEach((b, idx) => {
+      const activeMatch = activeMatches[idx];
+      if (activeMatch && isVisible(activeMatch.display)) stillVisible.push(b);
+    });
+    addCheck(
+      checks,
+      'watch_action_buttons_hidden',
+      stillVisible.length === 0 ? 'pass' : 'fail',
+      stillVisible.length === 0
+        ? `All ${baseActionButtons.length} targeted action button(s) hidden`
+        : `Still visible action buttons: ${stillVisible
+            .map((b) => b.parent || b.tag)
+            .join(', ')}`
+    );
+  }
+
+  // watch_suggested_tabs_hidden: related-video chip bars/tabs must hide.
+  const isChipVisible = (c) => isVisible(c.display);
+  checkCollectionHidden(checks, 'watch_suggested_tabs_hidden', {
+    baseItems: (baseWatch?.secondaryChips || []).filter(isChipVisible),
+    activeItems: (activeWatch?.secondaryChips || []).filter(isChipVisible),
+    label: 'Visible suggested tabs/chips',
+    skipDetail: 'No suggested-video tabs/chips visible in baseline',
+  });
+
+  // watch_player_ui_hidden: player overlays and the comment input must hide.
+  const PLAYER_UI_KEYS = [
+    'cinematicsDisplay',
+    'autoplayDisplay',
+    'chaptersDisplay',
+    'heatMapDisplay',
+    'paidPromoDisplay',
+    'commentInputDisplay',
+  ];
+  checkDisplayGroupHidden(checks, 'watch_player_ui_hidden', {
+    targets: PLAYER_UI_KEYS.filter((k) =>
+      isVisible(baseWatch?.playerUi?.[k])
+    ).map((k) => ({ label: k, activeValue: activeWatch?.playerUi?.[k] })),
+    unitLabel: 'player UI element(s)',
+    skipDetail: 'No player UI elements visible in baseline',
+    failPrefix: 'Still visible player UI',
+  });
+
+  // watch_shop_button_hidden: action-bar Shop button must hide when hideStore is enabled.
+  checkDisplayHidden(checks, 'watch_shop_button_hidden', {
+    getBase: () => baseWatch?.shopButtonDisplay,
+    getActive: () => activeWatch?.shopButtonDisplay,
+    label: 'shopButtonDisplay',
+    enabled: Boolean(settings.yt_video_hideStore),
+    skipDetail: 'No visible Shop action button in baseline',
+  });
+
+  // watch_watched_progress_hidden: suggested/watch thumbnail progress bars must hide.
+  checkBooleanHidden(checks, 'watch_watched_progress_hidden', {
+    getBase: () => baseWatch?.watchedProgressVisible,
+    getActive: () => activeWatch?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    enabled: Boolean(settings.yt_video_hideWatchedProgress),
+    strict: true,
+    skipDetail: 'No watched progress indicator in baseline watch page',
+  });
+}
+
+function evaluateChannelHomeZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  if (typeof domMetrics.channelContentsVisible === 'boolean') {
+    addCheck(
+      checks,
+      'channel_not_affected_by_home_rules',
+      domMetrics.channelContentsVisible ? 'pass' : 'fail',
+      `channelContentsVisible=${domMetrics.channelContentsVisible}`
+    );
+  } else {
+    addCheck(
+      checks,
+      'channel_not_affected_by_home_rules',
+      'skip',
+      'channelContentsVisible metric unavailable'
+    );
+  }
+}
+
+function evaluateChannelZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseChan = baseDom.channel;
+  const activeChan = activeDom.channel;
+
+  checkBooleanHidden(checks, 'channel_watched_progress_hidden', {
+    getBase: () => baseChan?.watchedProgressVisible,
+    getActive: () => activeChan?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    enabled: Boolean(settings.yt_channel_hideWatchedProgress),
+    strict: true,
+    skipDetail: 'No watched progress indicator in baseline channel grid',
+  });
+
+  checkGridColumns(checks, 'channel_grid_columns', {
+    feed: baseChan,
+    videosPerRow: settings.yt_channel_videosPerRow,
+    actualCols: activeChan?.gridItemsPerRowVar,
+    skipDetail: 'No rich items in baseline channel grid',
+  });
+}
+
+function evaluateSubscriptionsZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+  const baseShorts = baselineDomMetrics?.subscriptionsVisibleShortsShelves;
+  const activeShorts = domMetrics?.subscriptionsVisibleShortsShelves;
+  if (typeof baseShorts === 'number' && baseShorts > 0) {
+    addCheck(
+      checks,
+      'subscriptions_shorts_hidden',
+      activeShorts === 0 ? 'pass' : 'fail',
+      `Visible Subscriptions Shorts shelves: ${baseShorts} -> ${activeShorts}`
+    );
+  } else {
+    addCheck(
+      checks,
+      'subscriptions_shorts_hidden',
+      'skip',
+      'No Shorts shelf present in baseline subscriptions feed'
+    );
+  }
+
+  // subscriptions_most_relevant_hidden: non-Shorts rich shelves must hide while
+  // non-rich-shelf sections (plain headers/ads) stay visible.
+  const isMostRelevantSection = (s) =>
+    Boolean(s.hasRichShelf) && !s.isShortsAttr && !s.hasShortsLink;
+  const baseSubSections = baseDom.subscriptions?.sections || [];
+  const activeSubSections = activeDom.subscriptions?.sections || [];
+  const baseMostRelevant = baseSubSections.filter(
+    (s) => isMostRelevantSection(s) && isVisible(s.display)
+  );
+  const basePlainSections = baseSubSections.filter(
+    (s) => !s.hasRichShelf && isVisible(s.display)
+  );
+
+  if (baseMostRelevant.length === 0 && basePlainSections.length === 0) {
+    addCheck(
+      checks,
+      'subscriptions_most_relevant_hidden',
+      'skip',
+      'No most-relevant or plain sections visible in baseline'
+    );
+  } else {
+    const activeMostRelevant = activeSubSections.filter(
+      (s) => isMostRelevantSection(s) && isVisible(s.display)
+    );
+    const plainLost = [];
+    baseSubSections.forEach((s, idx) => {
+      if (!s.hasRichShelf && isVisible(s.display)) {
+        const activeSec = activeSubSections[idx];
+        if (!activeSec || !isVisible(activeSec.display)) plainLost.push(idx);
+      }
+    });
+    const passed = activeMostRelevant.length === 0 && plainLost.length === 0;
+    addCheck(
+      checks,
+      'subscriptions_most_relevant_hidden',
+      passed ? 'pass' : 'fail',
+      `Visible most-relevant shelves: ${baseMostRelevant.length} -> ${activeMostRelevant.length}; plain sections lost: ${plainLost.length}`
+    );
+  }
+
+  const baseSubs = baseDom.subscriptions;
+  const activeSubs = activeDom.subscriptions;
+  checkBooleanHidden(checks, 'subscriptions_watched_progress_hidden', {
+    getBase: () => baseSubs?.watchedProgressVisible,
+    getActive: () => activeSubs?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    enabled: Boolean(settings.yt_subscriptions_hideWatchedProgress),
+    strict: true,
+    skipDetail: 'No watched progress indicator in baseline subscriptions feed',
+  });
+
+  checkGridColumns(checks, 'subscriptions_grid_columns', {
+    feed: baseSubs,
+    videosPerRow: settings.yt_subscriptions_videosPerRow,
+    actualCols: activeSubs?.gridItemsPerRowVar,
+    skipDetail: 'No rich items in baseline subscriptions grid',
+  });
+}
+
+const PRESET_EVALUATORS = new Map([
+  ['home/home-zen', evaluateHomeZen],
+  ['home/header-zen', evaluateHeaderZen],
+  ['home/sidebar-home-panel', evaluateSidebarHomePanel],
+  ['home/sidebar-explore-footer', evaluateSidebarExploreFooter],
+  ['home/sidebar-you-subs', evaluateSidebarYouSubs],
+  ['search/search-zen', evaluateSearchZen],
+  ['search/search-chapters', evaluateSearchChapters],
+  ['watch/watch-zen', evaluateWatchZen],
+  ['channel/home-zen', evaluateChannelHomeZen],
+  ['channel/channel-zen', evaluateChannelZen],
+  ['subscriptions/subscriptions-zen', evaluateSubscriptionsZen],
+]);
+
 export function evaluateYouTubeCase({
   routeId,
   presetId,
@@ -270,998 +1171,9 @@ export function evaluateYouTubeCase({
   const baseDom = baselineSnapshot?.dom || {};
   const activeDom = activeSnapshot?.dom || {};
 
-  if (routeId === 'home' && presetId === 'home-zen') {
-    const baseHome = baseDom.home;
-    const activeHome = activeDom.home;
-
-    if (baseHome && isVisible(baseHome.chipBarDisplay)) {
-      const hidden = activeHome && !isVisible(activeHome.chipBarDisplay);
-      addCheck(
-        checks,
-        'home_tabs_hidden',
-        hidden ? 'pass' : 'fail',
-        `chipBarDisplay: ${baseHome.chipBarDisplay} -> ${activeHome?.chipBarDisplay}`
-      );
-    } else {
-      addCheck(checks, 'home_tabs_hidden', 'skip', 'Chip bar not present in baseline');
-    }
-
-    const baseShorts = (baseHome?.sections || []).filter((s) => (s.isShortsAttr || s.hasShortsLink) && isVisible(s.display));
-    if (baseShorts.length > 0) {
-      const activeShortsVisible = (activeHome?.sections || []).filter(
-        (s) => (s.isShortsAttr || s.hasShortsLink) && isVisible(s.display)
-      );
-      addCheck(
-        checks,
-        'home_shorts_hidden',
-        activeShortsVisible.length === 0 ? 'pass' : 'fail',
-        `Visible Shorts sections: ${baseShorts.length} -> ${activeShortsVisible.length}`
-      );
-    } else {
-      addCheck(checks, 'home_shorts_hidden', 'skip', 'No Shorts section in baseline');
-    }
-
-    const baseAds = (baseHome?.sections || []).filter((s) => s.hasAdSlot && isVisible(s.display));
-    if (baseAds.length > 0) {
-      const activeAdsVisible = (activeHome?.sections || []).filter(
-        (s) => s.hasAdSlot && isVisible(s.display)
-      );
-      addCheck(
-        checks,
-        'home_ads_hidden',
-        activeAdsVisible.length === 0 ? 'pass' : 'fail',
-        `Visible Ad sections: ${baseAds.length} -> ${activeAdsVisible.length}`
-      );
-    } else {
-      addCheck(checks, 'home_ads_hidden', 'skip', 'No Ad section in baseline');
-    }
-
-    if (baseHome && baseHome.richItemCount > 0 && settings.yt_home_videosPerRow) {
-      const expectedCols = String(settings.yt_home_videosPerRow);
-      const actualCols = activeHome?.gridItemsPerRowVar;
-      addCheck(
-        checks,
-        'home_grid_columns',
-        actualCols === expectedCols ? 'pass' : 'fail',
-        `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
-      );
-    } else {
-      addCheck(checks, 'home_grid_columns', 'skip', 'No rich items in baseline home feed');
-    }
-
-    if (baseHome && isVisible(baseHome.contentsDisplay)) {
-      const preserved = activeHome && isVisible(activeHome.contentsDisplay);
-      addCheck(
-        checks,
-        'home_main_feed_preserved',
-        preserved ? 'pass' : 'fail',
-        `contentsDisplay: ${activeHome?.contentsDisplay}`
-      );
-    } else {
-      addCheck(checks, 'home_main_feed_preserved', 'skip', 'No home contents in baseline');
-    }
-
-    if (baseHome?.watchedProgressVisible === true) {
-      const hidden = activeHome?.watchedProgressVisible === false;
-      addCheck(
-        checks,
-        'home_watched_progress_hidden',
-        hidden ? 'pass' : 'fail',
-        `watchedProgressVisible: ${baseHome.watchedProgressVisible} -> ${activeHome?.watchedProgressVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'home_watched_progress_hidden',
-        'skip',
-        'No watched progress indicator in baseline'
-      );
-    }
-
-    const isFeedShelf = (s) =>
-      Boolean(s.hasRichShelf) && !s.isShortsAttr && !s.hasShortsLink && !s.hasAdSlot;
-    const baseFeedShelves = (baseHome?.sections || []).filter(
-      (s) => isFeedShelf(s) && isVisible(s.display)
-    );
-    if (baseFeedShelves.length > 0) {
-      const activeFeedShelves = (activeHome?.sections || []).filter(
-        (s) => isFeedShelf(s) && isVisible(s.display)
-      );
-      addCheck(
-        checks,
-        'home_feed_shelves_hidden',
-        activeFeedShelves.length === 0 ? 'pass' : 'fail',
-        `Visible feed shelf sections: ${baseFeedShelves.length} -> ${activeFeedShelves.length}`
-      );
-    } else {
-      addCheck(checks, 'home_feed_shelves_hidden', 'skip', 'No feed shelf sections in baseline');
-    }
-  }
-
-  if (routeId === 'home' && presetId === 'header-zen') {
-    const baseHeader = baseDom.header;
-    const activeHeader = activeDom.header;
-
-    // header_core_hidden: guide button, logo, voice button, and visible search boxes must hide.
-    const coreTargets = [];
-    if (isVisible(baseHeader?.guideBtn)) {
-      coreTargets.push({ label: 'guideBtn', active: activeHeader?.guideBtn });
-    }
-    if (isVisible(baseHeader?.logo)) {
-      coreTargets.push({ label: 'logo', active: activeHeader?.logo });
-    }
-    if (isVisible(baseHeader?.voiceBtn)) {
-      coreTargets.push({ label: 'voiceBtn', active: activeHeader?.voiceBtn });
-    }
-
-    const searchBoxKey = (b) => `${b.tag}|${b.id || ''}`;
-    const activeBoxesByKey = new Map();
-    for (const b of activeHeader?.searchBoxes || []) {
-      const k = searchBoxKey(b);
-      if (!activeBoxesByKey.has(k)) activeBoxesByKey.set(k, []);
-      activeBoxesByKey.get(k).push(b);
-    }
-    const consumedBoxCounts = new Map();
-    for (const b of baseHeader?.searchBoxes || []) {
-      // The narrow search button only counts when it is actually visible.
-      if (b.id === 'search-button-narrow' && !isVisible(b.display)) continue;
-      const k = searchBoxKey(b);
-      const candidates = activeBoxesByKey.get(k) || [];
-      const used = consumedBoxCounts.get(k) || 0;
-      const activeMatch = candidates[used];
-      if (activeMatch) consumedBoxCounts.set(k, used + 1);
-      coreTargets.push({
-        label: `searchBox(${b.id || b.tag || 'unknown'})`,
-        active: activeMatch ? activeMatch.display : null,
-      });
-    }
-
-    if (coreTargets.length === 0) {
-      addCheck(checks, 'header_core_hidden', 'skip', 'No visible header core elements in baseline');
-    } else {
-      const stillVisible = coreTargets.filter((t) => isVisible(t.active));
-      addCheck(
-        checks,
-        'header_core_hidden',
-        stillVisible.length === 0 ? 'pass' : 'fail',
-        stillVisible.length === 0
-          ? `All ${coreTargets.length} visible header core element(s) hidden`
-          : `Still visible: ${stillVisible
-              .map((t) => `${t.label}=${t.active}`)
-              .join(', ')}`
-      );
-    }
-
-    const baseButtons = (baseHeader?.buttons || []).filter((b) => isVisible(b.display));
-
-    // header_signedin_buttons_hidden: Create / Notifications / Account must hide.
-    const signedInPresent = baseButtons.filter(
-      (b) => isCreateButton(b) || isNotificationsButton(b) || isAccountButton(b)
-    );
-    if (signedInPresent.length === 0) {
-      addCheck(
-        checks,
-        'header_signedin_buttons_hidden',
-        'skip',
-        'No Create/Notifications/Account buttons visible in baseline'
-      );
-    } else {
-      const consumed = new Set();
-      const stillVisible = [];
-      for (const b of signedInPresent) {
-        const activeMatch = findActiveHeaderButton(b, activeHeader?.buttons, consumed);
-        if (activeMatch && isVisible(activeMatch.display)) stillVisible.push(b);
-      }
-      addCheck(
-        checks,
-        'header_signedin_buttons_hidden',
-        stillVisible.length === 0 ? 'pass' : 'fail',
-        stillVisible.length === 0
-          ? `All ${signedInPresent.length} signed-in header button(s) hidden`
-          : `Still visible signed-in buttons: ${stillVisible
-              .map((b) => b.tag)
-              .join(', ')}`
-      );
-    }
-
-    // header_guest_controls_preserved: Sign-In and the settings menu must stay visible.
-    const guestPresent = baseButtons.filter(
-      (b) => isSignInButton(b) || isSettingsMenuButton(b)
-    );
-    if (guestPresent.length === 0) {
-      addCheck(
-        checks,
-        'header_guest_controls_preserved',
-        'skip',
-        'No Sign-In or settings menu buttons visible in baseline'
-      );
-    } else {
-      const consumed = new Set();
-      const missing = [];
-      for (const b of guestPresent) {
-        const activeMatch = findActiveHeaderButton(b, activeHeader?.buttons, consumed);
-        if (!activeMatch || !isVisible(activeMatch.display)) missing.push(b);
-      }
-      addCheck(
-        checks,
-        'header_guest_controls_preserved',
-        missing.length === 0 ? 'pass' : 'fail',
-        missing.length === 0
-          ? `All ${guestPresent.length} guest header control(s) preserved`
-          : `Missing guest header controls: ${missing
-              .map((b) => (isSignInButton(b) ? 'SignIn' : 'SettingsMenu'))
-              .join(', ')}`
-      );
-    }
-  }
-
-  if (routeId === 'home' && presetId === 'sidebar-home-panel') {
-    const baseEntries = collectEffectiveSidebarEntries(baseDom.sidebar);
-    const activeEntries = collectEffectiveSidebarEntries(activeDom.sidebar);
-
-    const baseHomeEntries = baseEntries.filter((e) => e.href === '/' && e.visible);
-    if (baseHomeEntries.length > 0) {
-      const activeHomeVisible = activeEntries.filter((e) => e.href === '/' && e.visible);
-      addCheck(
-        checks,
-        'sidebar_home_hidden',
-        activeHomeVisible.length === 0 ? 'pass' : 'fail',
-        `Visible Home entries: ${baseHomeEntries.length} -> ${activeHomeVisible.length}`
-      );
-    } else {
-      addCheck(checks, 'sidebar_home_hidden', 'skip', 'Sidebar Home entry not visible in baseline');
-    }
-
-    const baseOtherEntries = baseEntries.filter((e) => !HOME_PANEL_HREFS.has(e.href) && e.visible);
-    if (baseOtherEntries.length > 0) {
-      const activeOtherVisible = activeEntries.filter(
-        (e) => !HOME_PANEL_HREFS.has(e.href) && e.visible
-      );
-      const drawerOk = isVisible(activeDom.sidebar?.drawerDisplay);
-      const passed = drawerOk && activeOtherVisible.length > 0;
-      addCheck(
-        checks,
-        'sidebar_other_sections_preserved',
-        passed ? 'pass' : 'fail',
-        `Non-home visible sidebar entries: ${baseOtherEntries.length} -> ${activeOtherVisible.length} (drawer=${activeDom.sidebar?.drawerDisplay})`
-      );
-    } else {
-      addCheck(
-        checks,
-        'sidebar_other_sections_preserved',
-        'skip',
-        'No non-home sidebar entries visible in baseline'
-      );
-    }
-
-    // sidebar_miniguide_more_preserved: hideHomePanel must not collapse the mini-guide More button.
-    const baseMiniMore = visibleMiniMoreEntries(baseDom.sidebar);
-    if (baseMiniMore.length === 0) {
-      addCheck(
-        checks,
-        'sidebar_miniguide_more_preserved',
-        'skip',
-        'Mini-guide More button not visible in baseline'
-      );
-    } else {
-      const activeMiniMore = visibleMiniMoreEntries(activeDom.sidebar);
-      addCheck(
-        checks,
-        'sidebar_miniguide_more_preserved',
-        activeMiniMore.length > 0 ? 'pass' : 'fail',
-        `Visible mini-guide More entries: ${baseMiniMore.length} -> ${activeMiniMore.length}`
-      );
-    }
-  }
-
-  if (routeId === 'home' && presetId === 'sidebar-explore-footer') {
-    if (isVisible(baseDom.sidebar?.footerDisplay)) {
-      const hidden = !isVisible(activeDom.sidebar?.footerDisplay);
-      addCheck(
-        checks,
-        'sidebar_footer_hidden',
-        hidden ? 'pass' : 'fail',
-        `footerDisplay: ${baseDom.sidebar.footerDisplay} -> ${activeDom.sidebar?.footerDisplay}`
-      );
-    } else {
-      addCheck(checks, 'sidebar_footer_hidden', 'skip', 'Sidebar footer not visible in baseline');
-    }
-
-    const baseExploreYoutube = collectEffectiveSidebarEntries(baseDom.sidebar).filter(
-      (e) => isExploreOrYoutubeHref(e.href) && e.visible
-    );
-    if (baseExploreYoutube.length > 0) {
-      const activeExploreYoutube = collectEffectiveSidebarEntries(activeDom.sidebar).filter(
-        (e) => isExploreOrYoutubeHref(e.href) && e.visible
-      );
-      addCheck(
-        checks,
-        'sidebar_explore_youtube_hidden',
-        activeExploreYoutube.length === 0 ? 'pass' : 'fail',
-        activeExploreYoutube.length === 0
-          ? `Visible Explore/YouTube entries: ${baseExploreYoutube.length} -> 0`
-          : `Still visible Explore/YouTube entries: ${activeExploreYoutube.map((e) => e.href).join(', ')}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'sidebar_explore_youtube_hidden',
-        'skip',
-        'No Explore/YouTube sidebar entries visible in baseline'
-      );
-    }
-
-    const baseHomeEntries = collectEffectiveSidebarEntries(baseDom.sidebar).filter(
-      (e) => e.href === '/' && e.visible
-    );
-    if (baseHomeEntries.length > 0) {
-      const activeHomeEntries = collectEffectiveSidebarEntries(activeDom.sidebar).filter(
-        (e) => e.href === '/' && e.visible
-      );
-      addCheck(
-        checks,
-        'sidebar_home_preserved',
-        activeHomeEntries.length > 0 ? 'pass' : 'fail',
-        `Visible Home entries: ${baseHomeEntries.length} -> ${activeHomeEntries.length}`
-      );
-    } else {
-      addCheck(checks, 'sidebar_home_preserved', 'skip', 'Sidebar Home entry not visible in baseline');
-    }
-
-    // sidebar_miniguide_more_hidden: hideExplorePanel + hideYoutubePanel hide the mini-guide More button.
-    const baseMiniMore = visibleMiniMoreEntries(baseDom.sidebar);
-    if (baseMiniMore.length === 0) {
-      addCheck(
-        checks,
-        'sidebar_miniguide_more_hidden',
-        'skip',
-        'Mini-guide More button not visible in baseline'
-      );
-    } else {
-      const activeMiniMore = visibleMiniMoreEntries(activeDom.sidebar);
-      addCheck(
-        checks,
-        'sidebar_miniguide_more_hidden',
-        activeMiniMore.length === 0 ? 'pass' : 'fail',
-        `Visible mini-guide More entries: ${baseMiniMore.length} -> ${activeMiniMore.length}`
-      );
-    }
-  }
-
-  if (routeId === 'home' && presetId === 'sidebar-you-subs') {
-    // sidebar_your_videos_hidden: studio / Your-videos entries must disappear.
-    const baseYourVideos = collectEffectiveSidebarEntries(baseDom.sidebar).filter(
-      (e) => isYourVideosHref(e.href) && e.visible
-    );
-    if (baseYourVideos.length === 0) {
-      addCheck(
-        checks,
-        'sidebar_your_videos_hidden',
-        'skip',
-        'No Your-videos sidebar entry visible in baseline'
-      );
-    } else {
-      const activeYourVideos = collectEffectiveSidebarEntries(activeDom.sidebar).filter(
-        (e) => isYourVideosHref(e.href) && e.visible
-      );
-      addCheck(
-        checks,
-        'sidebar_your_videos_hidden',
-        activeYourVideos.length === 0 ? 'pass' : 'fail',
-        activeYourVideos.length === 0
-          ? `Visible Your-videos entries: ${baseYourVideos.length} -> 0`
-          : `Still visible Your-videos entries: ${activeYourVideos
-              .map((e) => e.href)
-              .join(', ')}`
-      );
-    }
-
-    // sidebar_your_channel_hidden: You-section /@handle entries must disappear
-    // while Subscriptions-section /@handle entries stay visible.
-    const baseYouHandles = collectSectionHandles(baseDom.sidebar, { you: true });
-    const baseSubHandles = collectSectionHandles(baseDom.sidebar, { subs: true });
-    if (baseYouHandles.length === 0 && baseSubHandles.length === 0) {
-      addCheck(
-        checks,
-        'sidebar_your_channel_hidden',
-        'skip',
-        'No You-section or Subscriptions /@handle entries visible in baseline'
-      );
-    } else {
-      const activeYouHandles = collectSectionHandles(activeDom.sidebar, { you: true });
-      const activeSubHrefs = new Set(
-        collectSectionHandles(activeDom.sidebar, { subs: true }).map((e) => e.href)
-      );
-      const lostSubs = baseSubHandles.filter((e) => !activeSubHrefs.has(e.href));
-      const passed = activeYouHandles.length === 0 && lostSubs.length === 0;
-      addCheck(
-        checks,
-        'sidebar_your_channel_hidden',
-        passed ? 'pass' : 'fail',
-        `You-section handles: ${baseYouHandles.length} -> ${activeYouHandles.length}; ` +
-          `Subscriptions handles preserved: ${baseSubHandles.length - lostSubs.length}/${baseSubHandles.length}`
-      );
-    }
-
-    // sidebar_signin_promo_hidden: the sign-in promo renderer must disappear.
-    const basePromo = (baseDom.sidebar?.sections || []).find(
-      (s) => s.tag === 'ytd-guide-signin-promo-renderer' && isVisible(s.display)
-    );
-    if (!basePromo) {
-      addCheck(
-        checks,
-        'sidebar_signin_promo_hidden',
-        'skip',
-        'Sign-in promo not visible in baseline'
-      );
-    } else {
-      const activePromo = (activeDom.sidebar?.sections || []).find(
-        (s) => s.tag === 'ytd-guide-signin-promo-renderer'
-      );
-      const hidden = Boolean(activePromo) && !isVisible(activePromo.display);
-      addCheck(
-        checks,
-        'sidebar_signin_promo_hidden',
-        hidden ? 'pass' : 'fail',
-        `Sign-in promo display: ${basePromo.display} -> ${activePromo?.display ?? 'absent'}`
-      );
-    }
-
-    // sidebar_youtube_panel_without_explore: hideYoutubePanel must hide More-from-YouTube
-    // entries while keeping Explore entries visible.
-    const baseEntriesAll = collectEffectiveSidebarEntries(baseDom.sidebar);
-    const activeEntriesAll = collectEffectiveSidebarEntries(activeDom.sidebar);
-    const baseExplore = baseEntriesAll.filter((e) => isExploreOnlyHref(e.href) && e.visible);
-    const baseYoutube = baseEntriesAll.filter((e) => isYoutubePanelOnlyHref(e.href) && e.visible);
-    if (baseExplore.length === 0 && baseYoutube.length === 0) {
-      addCheck(
-        checks,
-        'sidebar_youtube_panel_without_explore',
-        'skip',
-        'No Explore or More-from-YouTube sidebar entries visible in baseline'
-      );
-    } else {
-      const activeVisibleHrefs = new Set(
-        activeEntriesAll.filter((e) => e.visible).map((e) => e.href)
-      );
-      const lostExplore = baseExplore.filter((e) => !activeVisibleHrefs.has(e.href));
-      const leakedYoutube = activeEntriesAll.filter(
-        (e) => isYoutubePanelOnlyHref(e.href) && e.visible
-      );
-      const passed = lostExplore.length === 0 && leakedYoutube.length === 0;
-      addCheck(
-        checks,
-        'sidebar_youtube_panel_without_explore',
-        passed ? 'pass' : 'fail',
-        passed
-          ? `YouTube entries: ${baseYoutube.length} -> 0; Explore entries preserved: ${baseExplore.length}/${baseExplore.length}`
-          : [
-              leakedYoutube.length > 0
-                ? `Still visible YouTube entries: ${leakedYoutube.map((e) => e.href).join(', ')}`
-                : null,
-              lostExplore.length > 0
-                ? `Lost Explore entries: ${lostExplore.map((e) => e.href).join(', ')}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join('; ')
-      );
-    }
-  }
-
-  if (routeId === 'search' && presetId === 'search-zen') {
-    const baseShorts = (baseDom.search?.gridShelves || []).filter(
-      (s) => s.hasShortsLink && isVisible(s.display)
-    );
-    if (baseShorts.length > 0) {
-      const activeShorts = (activeDom.search?.gridShelves || []).filter(
-        (s) => s.hasShortsLink && isVisible(s.display)
-      );
-      addCheck(
-        checks,
-        'search_shorts_hidden',
-        activeShorts.length === 0 ? 'pass' : 'fail',
-        `Visible Shorts grid shelves: ${baseShorts.length} -> ${activeShorts.length}`
-      );
-    } else {
-      addCheck(checks, 'search_shorts_hidden', 'skip', 'No Shorts grid shelf in baseline');
-    }
-
-    const baseRefinements = (baseDom.search?.refinementCards || []).filter((c) =>
-      isVisible(c.display)
-    );
-    if (baseRefinements.length > 0) {
-      const activeRefinements = (activeDom.search?.refinementCards || []).filter((c) =>
-        isVisible(c.display)
-      );
-      addCheck(
-        checks,
-        'search_refinement_hidden',
-        activeRefinements.length === 0 ? 'pass' : 'fail',
-        `Visible refinement cards: ${baseRefinements.length} -> ${activeRefinements.length}`
-      );
-    } else {
-      addCheck(checks, 'search_refinement_hidden', 'skip', 'No refinement cards in baseline');
-    }
-
-    if (baseDom.search?.aiSummaryVisible) {
-      const hidden = !activeDom.search?.aiSummaryVisible;
-      addCheck(
-        checks,
-        'search_ai_summaries_hidden',
-        hidden ? 'pass' : 'fail',
-        `aiSummaryVisible: ${baseDom.search.aiSummaryVisible} -> ${activeDom.search?.aiSummaryVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'search_ai_summaries_hidden',
-        'skip',
-        'No AI summary visible in baseline'
-      );
-    }
-
-    if (baseDom.search?.chaptersVisible && !settings.yt_search_hideChapters) {
-      const preserved = activeDom.search?.chaptersVisible === true;
-      addCheck(
-        checks,
-        'search_chapters_preserved',
-        preserved ? 'pass' : 'fail',
-        `chaptersVisible: ${baseDom.search.chaptersVisible} -> ${activeDom.search?.chaptersVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'search_chapters_preserved',
-        'skip',
-        'No chapter expanders visible in baseline (or hideChapters enabled)'
-      );
-    }
-
-    if (baseDom.search?.watchedProgressVisible === true && settings.yt_search_hideWatchedProgress) {
-      const hidden = activeDom.search?.watchedProgressVisible === false;
-      addCheck(
-        checks,
-        'search_watched_progress_hidden',
-        hidden ? 'pass' : 'fail',
-        `watchedProgressVisible: ${baseDom.search.watchedProgressVisible} -> ${activeDom.search?.watchedProgressVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'search_watched_progress_hidden',
-        'skip',
-        'No watched progress indicator in baseline search results'
-      );
-    }
-
-    if (typeof domMetrics.searchResultCount === 'number') {
-      addCheck(
-        checks,
-        'search_results_preserved',
-        domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
-        `Visible search video renderers: ${domMetrics.searchResultCount}`
-      );
-    }
-  }
-
-  if (routeId === 'search' && presetId === 'search-chapters') {
-    if (baseDom.search?.chaptersVisible) {
-      const hidden = !activeDom.search?.chaptersVisible;
-      addCheck(
-        checks,
-        'search_chapters_hidden',
-        hidden ? 'pass' : 'fail',
-        `chaptersVisible: ${baseDom.search.chaptersVisible} -> ${activeDom.search?.chaptersVisible}`
-      );
-    } else {
-      addCheck(checks, 'search_chapters_hidden', 'skip', 'No chapter expanders visible in baseline');
-    }
-
-    if (baseDom.search?.aiSummaryVisible && !settings.yt_search_hideAiSummaries) {
-      const preserved = activeDom.search?.aiSummaryVisible === true;
-      addCheck(
-        checks,
-        'search_ai_summaries_preserved',
-        preserved ? 'pass' : 'fail',
-        `aiSummaryVisible: ${baseDom.search.aiSummaryVisible} -> ${activeDom.search?.aiSummaryVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'search_ai_summaries_preserved',
-        'skip',
-        'No AI summary visible in baseline (or hideAiSummaries enabled)'
-      );
-    }
-
-    if (typeof domMetrics.searchResultCount === 'number') {
-      addCheck(
-        checks,
-        'search_results_preserved',
-        domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
-        `Visible search video renderers: ${domMetrics.searchResultCount}`
-      );
-    }
-  }
-
-  if (routeId === 'watch' && presetId === 'watch-zen') {
-    const baseWatch = baseDom.watch;
-    const activeWatch = activeDom.watch;
-
-    if (baseWatch && isVisible(baseWatch.commentsDisplay)) {
-      const hidden = activeWatch && !isVisible(activeWatch.commentsDisplay);
-      addCheck(
-        checks,
-        'watch_comments_hidden',
-        hidden ? 'pass' : 'fail',
-        `commentsDisplay: ${baseWatch.commentsDisplay} -> ${activeWatch?.commentsDisplay}`
-      );
-    } else {
-      addCheck(checks, 'watch_comments_hidden', 'skip', 'Comments not visible in baseline');
-    }
-
-    if (baseWatch && isVisible(baseWatch.secondaryResultsDisplay)) {
-      const hidden = activeWatch && !isVisible(activeWatch.secondaryResultsDisplay);
-      addCheck(
-        checks,
-        'watch_suggested_hidden',
-        hidden ? 'pass' : 'fail',
-        `secondaryResultsDisplay: ${baseWatch.secondaryResultsDisplay} -> ${activeWatch?.secondaryResultsDisplay}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'watch_suggested_hidden',
-        'skip',
-        'Secondary results not visible in baseline'
-      );
-    }
-
-    if (baseWatch && isVisible(baseWatch.sponsorDisplay)) {
-      const hidden = activeWatch && !isVisible(activeWatch.sponsorDisplay);
-      addCheck(
-        checks,
-        'watch_join_hidden',
-        hidden ? 'pass' : 'fail',
-        `sponsorDisplay: ${baseWatch.sponsorDisplay} -> ${activeWatch?.sponsorDisplay}`
-      );
-    } else {
-      addCheck(checks, 'watch_join_hidden', 'skip', 'Join button not visible in baseline');
-    }
-
-    if (typeof domMetrics.playerVisible === 'boolean') {
-      addCheck(
-        checks,
-        'watch_player_preserved',
-        domMetrics.playerVisible ? 'pass' : 'fail',
-        `playerVisible=${domMetrics.playerVisible}`
-      );
-    }
-
-    // watch_metadata_hidden: title, subscriber count, subscribe button, like/dislike, and description must hide.
-    const META_KEYS = [
-      { key: 'titleDisplay', label: 'title' },
-      { key: 'subCountDisplay', label: 'subCount' },
-      { key: 'subBtnDisplay', label: 'subscribeButton' },
-      { key: 'likeDislikeDisplay', label: 'likeDislike' },
-      { key: 'descDisplay', label: 'description' },
-    ];
-    const baseMetaVisible = META_KEYS.filter((m) => baseWatch && isVisible(baseWatch[m.key]));
-    if (baseMetaVisible.length === 0) {
-      addCheck(checks, 'watch_metadata_hidden', 'skip', 'No watch metadata visible in baseline');
-    } else {
-      const stillVisible = baseMetaVisible.filter((m) =>
-        isVisible(activeWatch?.[m.key])
-      );
-      addCheck(
-        checks,
-        'watch_metadata_hidden',
-        stillVisible.length === 0 ? 'pass' : 'fail',
-        stillVisible.length === 0
-          ? `All ${baseMetaVisible.length} visible metadata element(s) hidden`
-          : `Still visible metadata: ${stillVisible.map((m) => m.label).join(', ')}`
-      );
-    }
-
-    // watch_action_buttons_hidden: only buttons targeted by enabled watch-zen toggles must hide.
-    const isTargetedWatchAction = (b) => {
-      if (b.parent === 'ytd-menu-renderer') {
-        return Boolean(settings.yt_video_hideCollaspedButton);
-      }
-      const svg = b.svg || '';
-      if (b.tag?.includes('segmented-like-dislike')) {
-        return Boolean(settings.yt_video_hideLikesDislikesButton);
-      }
-      if (svg.startsWith('M10 3.158') || svg.startsWith('M15 5.63')) {
-        return Boolean(settings.yt_video_hideShareButton);
-      }
-      if (svg.startsWith('M480-80q0-83')) {
-        return Boolean(settings.yt_video_hideAskButton);
-      }
-      if (svg.startsWith('M19 2H5a2 2')) {
-        return Boolean(settings.yt_video_hideSaveButton);
-      }
-      if (b.tag === 'ytd-download-button-renderer' || svg.startsWith('M12 2a1 1')) {
-        return Boolean(settings.yt_video_hideDownloadButton);
-      }
-      return false;
-    };
-
-    const baseActionButtons = (baseWatch?.actionButtons || []).filter(
-      (b) => isVisible(b.display) && isTargetedWatchAction(b)
-    );
-    if (baseActionButtons.length === 0) {
-      addCheck(
-        checks,
-        'watch_action_buttons_hidden',
-        'skip',
-        'No targeted action buttons visible in baseline'
-      );
-    } else {
-      const actionKey = (b) => `${b.parent}|${b.tag}|${b.id || ''}|${b.svg || ''}`;
-      const activeByKey = new Map();
-      for (const b of activeWatch?.actionButtons || []) {
-        const k = actionKey(b);
-        if (!activeByKey.has(k)) activeByKey.set(k, []);
-        activeByKey.get(k).push(b);
-      }
-      const consumed = new Map();
-      const stillVisible = [];
-      for (const b of baseActionButtons) {
-        const k = actionKey(b);
-        const candidates = activeByKey.get(k) || [];
-        const used = consumed.get(k) || 0;
-        const activeMatch = candidates[used];
-        if (activeMatch) consumed.set(k, used + 1);
-        if (activeMatch && isVisible(activeMatch.display)) stillVisible.push(b);
-      }
-      addCheck(
-        checks,
-        'watch_action_buttons_hidden',
-        stillVisible.length === 0 ? 'pass' : 'fail',
-        stillVisible.length === 0
-          ? `All ${baseActionButtons.length} targeted action button(s) hidden`
-          : `Still visible action buttons: ${stillVisible
-              .map((b) => b.parent || b.tag)
-              .join(', ')}`
-      );
-    }
-
-    // watch_suggested_tabs_hidden: related-video chip bars/tabs must hide.
-    const baseChips = (baseWatch?.secondaryChips || []).filter((c) => isVisible(c.display));
-    if (baseChips.length === 0) {
-      addCheck(
-        checks,
-        'watch_suggested_tabs_hidden',
-        'skip',
-        'No suggested-video tabs/chips visible in baseline'
-      );
-    } else {
-      const activeChips = (activeWatch?.secondaryChips || []).filter((c) =>
-        isVisible(c.display)
-      );
-      addCheck(
-        checks,
-        'watch_suggested_tabs_hidden',
-        activeChips.length === 0 ? 'pass' : 'fail',
-        `Visible suggested tabs/chips: ${baseChips.length} -> ${activeChips.length}`
-      );
-    }
-
-    // watch_player_ui_hidden: player overlays and the comment input must hide.
-    const PLAYER_UI_KEYS = [
-      'cinematicsDisplay',
-      'autoplayDisplay',
-      'chaptersDisplay',
-      'heatMapDisplay',
-      'paidPromoDisplay',
-      'commentInputDisplay',
-    ];
-    const baseUiVisible = PLAYER_UI_KEYS.filter((k) =>
-      isVisible(baseWatch?.playerUi?.[k])
-    );
-    if (baseUiVisible.length === 0) {
-      addCheck(
-        checks,
-        'watch_player_ui_hidden',
-        'skip',
-        'No player UI elements visible in baseline'
-      );
-    } else {
-      const stillVisible = baseUiVisible.filter((k) =>
-        isVisible(activeWatch?.playerUi?.[k])
-      );
-      addCheck(
-        checks,
-        'watch_player_ui_hidden',
-        stillVisible.length === 0 ? 'pass' : 'fail',
-        stillVisible.length === 0
-          ? `All ${baseUiVisible.length} visible player UI element(s) hidden`
-          : `Still visible player UI: ${stillVisible.join(', ')}`
-      );
-    }
-
-    // watch_shop_button_hidden: action-bar Shop button must hide when hideStore is enabled.
-    if (isVisible(baseWatch?.shopButtonDisplay) && settings.yt_video_hideStore) {
-      const hidden = !isVisible(activeWatch?.shopButtonDisplay);
-      addCheck(
-        checks,
-        'watch_shop_button_hidden',
-        hidden ? 'pass' : 'fail',
-        `shopButtonDisplay: ${baseWatch.shopButtonDisplay} -> ${activeWatch?.shopButtonDisplay}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'watch_shop_button_hidden',
-        'skip',
-        'No visible Shop action button in baseline'
-      );
-    }
-
-    // watch_watched_progress_hidden: suggested/watch thumbnail progress bars must hide.
-    if (baseWatch?.watchedProgressVisible === true && settings.yt_video_hideWatchedProgress) {
-      const hidden = activeWatch?.watchedProgressVisible === false;
-      addCheck(
-        checks,
-        'watch_watched_progress_hidden',
-        hidden ? 'pass' : 'fail',
-        `watchedProgressVisible: ${baseWatch.watchedProgressVisible} -> ${activeWatch?.watchedProgressVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'watch_watched_progress_hidden',
-        'skip',
-        'No watched progress indicator in baseline watch page'
-      );
-    }
-  }
-
-  if (routeId === 'channel' && presetId === 'home-zen') {
-    if (typeof domMetrics.channelContentsVisible === 'boolean') {
-      addCheck(
-        checks,
-        'channel_not_affected_by_home_rules',
-        domMetrics.channelContentsVisible ? 'pass' : 'fail',
-        `channelContentsVisible=${domMetrics.channelContentsVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'channel_not_affected_by_home_rules',
-        'skip',
-        'channelContentsVisible metric unavailable'
-      );
-    }
-  }
-
-  if (routeId === 'channel' && presetId === 'channel-zen') {
-    const baseChan = baseDom.channel;
-    const activeChan = activeDom.channel;
-
-    if (baseChan?.watchedProgressVisible === true && settings.yt_channel_hideWatchedProgress) {
-      const hidden = activeChan?.watchedProgressVisible === false;
-      addCheck(
-        checks,
-        'channel_watched_progress_hidden',
-        hidden ? 'pass' : 'fail',
-        `watchedProgressVisible: ${baseChan.watchedProgressVisible} -> ${activeChan?.watchedProgressVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'channel_watched_progress_hidden',
-        'skip',
-        'No watched progress indicator in baseline channel grid'
-      );
-    }
-
-    if (baseChan && baseChan.richItemCount > 0 && settings.yt_channel_videosPerRow) {
-      const expectedCols = String(settings.yt_channel_videosPerRow);
-      const actualCols = activeChan?.gridItemsPerRowVar;
-      addCheck(
-        checks,
-        'channel_grid_columns',
-        actualCols === expectedCols ? 'pass' : 'fail',
-        `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
-      );
-    } else {
-      addCheck(checks, 'channel_grid_columns', 'skip', 'No rich items in baseline channel grid');
-    }
-  }
-
-  if (routeId === 'subscriptions' && presetId === 'subscriptions-zen') {
-    const baseShorts = baselineDomMetrics?.subscriptionsVisibleShortsShelves;
-    const activeShorts = domMetrics?.subscriptionsVisibleShortsShelves;
-    if (typeof baseShorts === 'number' && baseShorts > 0) {
-      addCheck(
-        checks,
-        'subscriptions_shorts_hidden',
-        activeShorts === 0 ? 'pass' : 'fail',
-        `Visible Subscriptions Shorts shelves: ${baseShorts} -> ${activeShorts}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'subscriptions_shorts_hidden',
-        'skip',
-        'No Shorts shelf present in baseline subscriptions feed'
-      );
-    }
-
-    // subscriptions_most_relevant_hidden: non-Shorts rich shelves must hide while
-    // non-rich-shelf sections (plain headers/ads) stay visible.
-    const isMostRelevantSection = (s) =>
-      Boolean(s.hasRichShelf) && !s.isShortsAttr && !s.hasShortsLink;
-    const baseSubSections = baseDom.subscriptions?.sections || [];
-    const activeSubSections = activeDom.subscriptions?.sections || [];
-    const baseMostRelevant = baseSubSections.filter(
-      (s) => isMostRelevantSection(s) && isVisible(s.display)
-    );
-    const basePlainSections = baseSubSections.filter(
-      (s) => !s.hasRichShelf && isVisible(s.display)
-    );
-
-    if (baseMostRelevant.length === 0 && basePlainSections.length === 0) {
-      addCheck(
-        checks,
-        'subscriptions_most_relevant_hidden',
-        'skip',
-        'No most-relevant or plain sections visible in baseline'
-      );
-    } else {
-      const activeMostRelevant = activeSubSections.filter(
-        (s) => isMostRelevantSection(s) && isVisible(s.display)
-      );
-      const plainLost = [];
-      baseSubSections.forEach((s, idx) => {
-        if (!s.hasRichShelf && isVisible(s.display)) {
-          const activeSec = activeSubSections[idx];
-          if (!activeSec || !isVisible(activeSec.display)) plainLost.push(idx);
-        }
-      });
-      const passed = activeMostRelevant.length === 0 && plainLost.length === 0;
-      addCheck(
-        checks,
-        'subscriptions_most_relevant_hidden',
-        passed ? 'pass' : 'fail',
-        `Visible most-relevant shelves: ${baseMostRelevant.length} -> ${activeMostRelevant.length}; plain sections lost: ${plainLost.length}`
-      );
-    }
-
-    const baseSubs = baseDom.subscriptions;
-    const activeSubs = activeDom.subscriptions;
-    if (baseSubs?.watchedProgressVisible === true && settings.yt_subscriptions_hideWatchedProgress) {
-      const hidden = activeSubs?.watchedProgressVisible === false;
-      addCheck(
-        checks,
-        'subscriptions_watched_progress_hidden',
-        hidden ? 'pass' : 'fail',
-        `watchedProgressVisible: ${baseSubs.watchedProgressVisible} -> ${activeSubs?.watchedProgressVisible}`
-      );
-    } else {
-      addCheck(
-        checks,
-        'subscriptions_watched_progress_hidden',
-        'skip',
-        'No watched progress indicator in baseline subscriptions feed'
-      );
-    }
-
-    if (baseSubs && baseSubs.richItemCount > 0 && settings.yt_subscriptions_videosPerRow) {
-      const expectedCols = String(settings.yt_subscriptions_videosPerRow);
-      const actualCols = activeSubs?.gridItemsPerRowVar;
-      addCheck(
-        checks,
-        'subscriptions_grid_columns',
-        actualCols === expectedCols ? 'pass' : 'fail',
-        `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
-      );
-    } else {
-      addCheck(checks, 'subscriptions_grid_columns', 'skip', 'No rich items in baseline subscriptions grid');
-    }
+  const evaluate = PRESET_EVALUATORS.get(`${routeId}/${presetId}`);
+  if (evaluate) {
+    evaluate({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics });
   }
 
   const failed = checks.some((c) => c.status === 'fail');

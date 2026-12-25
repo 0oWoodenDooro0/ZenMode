@@ -10,6 +10,100 @@ import { evaluateYouTubeCase } from './youtube-assertions.mjs';
 
 const EXTENSION_ITEMS = ['manifest.json', 'core', 'sites', 'popup', 'icons'];
 
+export const TEST_BRIDGE_FILENAME = 'zm-test-bridge.js';
+
+// Suffixes used when no explicit allow-list is supplied. An origin is allowed
+// when it uses https: and its hostname equals a suffix or is a subdomain of it.
+export const DEFAULT_ALLOWED_BRIDGE_HOST_SUFFIXES = [
+  'youtube.com',
+  'twitch.tv',
+  'bilibili.com',
+];
+
+// Handshake + port helpers shared by the extension bridge script and the
+// Node-side puppeteer wrappers. They reference only globals available both in
+// a browser main world and in a Node test harness.
+function bridgeHandshake(token, timeoutMs) {
+  const channel = new MessageChannel();
+  const port = channel.port1;
+  let settled = false;
+  let timer = null;
+
+  return new Promise((resolve, reject) => {
+    function onReady(event) {
+      const data = event && event.data;
+      if (!data || data.__zmBridgeReady !== true) return;
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(port);
+    }
+
+    function cleanup() {
+      if (timer) clearTimeout(timer);
+      port.removeEventListener('message', onReady);
+    }
+
+    timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        port.close();
+      } catch {
+        // ignore
+      }
+      reject(new Error('Bridge handshake timeout'));
+    }, timeoutMs);
+
+    port.addEventListener('message', onReady);
+    port.start();
+    // Hand the private port to the extension bridge over a one-time window.postMessage.
+    window.postMessage({ __zmBridgeInit: token }, window.location.origin, [channel.port2]);
+  });
+}
+
+function invokeBridgePort(port, action, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const id = Date.now() + '-' + Math.random().toString(36).slice(2);
+    let settled = false;
+
+    function onReply(event) {
+      const data = event && event.data;
+      if (!data || data.__zmBridgeReply !== true || data.id !== id) return;
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (data.ok) resolve(data.result);
+      else reject(new Error(String(data.error || 'Bridge call failed')));
+    }
+
+    function cleanup() {
+      if (timer) clearTimeout(timer);
+      port.removeEventListener('message', onReply);
+    }
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(`Bridge timeout for action "${action}"`));
+    }, timeoutMs);
+
+    port.addEventListener('message', onReply);
+    if (typeof port.start === 'function') port.start();
+    port.postMessage({ id, action, payload });
+  });
+}
+
+export async function connectBridge(page, token, { timeoutMs = 8000 } = {}) {
+  return page.evaluateHandle(bridgeHandshake, token, timeoutMs);
+}
+
+export async function callBridge(page, portHandle, action, payload = {}, { timeoutMs = 8000 } = {}) {
+  return page.evaluate(invokeBridgePort, portHandle, action, payload, timeoutMs);
+}
+
 export function resolveBrowserExecutable({ browser, overrideBin } = {}) {
   const normalizedBrowser = normalizeBrowser(browser);
 
@@ -52,7 +146,40 @@ export function resolveBrowserExecutable({ browser, overrideBin } = {}) {
   );
 }
 
-export function buildTestExtensionDir({ repoRoot, token }) {
+export function buildTestExtensionDir({ repoRoot, token, allowedOrigins = null }) {
+  if (typeof token !== 'string' || token.trim().length === 0) {
+    throw new Error('buildTestExtensionDir requires a non-empty string token');
+  }
+  if (
+    allowedOrigins !== null &&
+    (!Array.isArray(allowedOrigins) ||
+      allowedOrigins.some((o) => typeof o !== 'string' || o.trim().length === 0))
+  ) {
+    throw new Error('buildTestExtensionDir allowedOrigins must be null or an array of non-empty origin strings');
+  }
+
+  // Guardrail: the ephemeral test bridge must never be written into the tracked
+  // repo. Refuse to build if it already exists there or is referenced by the
+  // tracked manifest, so the copy-under-test stays strictly ephemeral.
+  const bridgeInRepo = path.join(repoRoot, TEST_BRIDGE_FILENAME);
+  if (fs.existsSync(bridgeInRepo)) {
+    throw new Error(
+      `Refusing to build test extension: "${TEST_BRIDGE_FILENAME}" already exists at ${bridgeInRepo}. The test bridge must stay ephemeral and never enter the tracked repo.`
+    );
+  }
+  const trackedManifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf8')
+  );
+  for (const cs of trackedManifest.content_scripts || []) {
+    for (const ref of [...(cs.js || []), ...(cs.css || [])]) {
+      if (path.posix.basename(String(ref).replaceAll('\\', '/')) === TEST_BRIDGE_FILENAME) {
+        throw new Error(
+          `Refusing to build test extension: tracked manifest.json references "${TEST_BRIDGE_FILENAME}". The test bridge must stay ephemeral.`
+        );
+      }
+    }
+  }
+
   const extDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-ext-'));
   for (const item of EXTENSION_ITEMS) {
     fs.cpSync(path.join(repoRoot, item), path.join(extDir, item), { recursive: true });
@@ -60,39 +187,105 @@ export function buildTestExtensionDir({ repoRoot, token }) {
 
   const bridgeCode = `(function () {
   const TOKEN = ${JSON.stringify(token)};
-  window.addEventListener("message", async (event) => {
-    if (
-      event.source !== window ||
-      event.origin !== window.location.origin ||
-      !event.data ||
-      event.data.__zmBridge !== TOKEN
-    ) return;
-    const { id, action, payload } = event.data;
+  const ALLOWED_ORIGINS = ${JSON.stringify(allowedOrigins)};
+  const DEFAULT_SUFFIXES = ${JSON.stringify(DEFAULT_ALLOWED_BRIDGE_HOST_SUFFIXES)};
+  let bound = false;
+  let activePort = null;
+
+  function originAllowed(origin) {
+    if (ALLOWED_ORIGINS) {
+      return ALLOWED_ORIGINS.indexOf(origin) !== -1;
+    }
     try {
-      let result = null;
-      if (action === "PING") {
-        result = { ok: true, site: window.ZenEngine?.siteKey || null };
-      } else if (action === "SET_SETTINGS") {
-        const key = "zm_settings_" + payload.site;
+      const parsed = new URL(origin);
+      if (parsed.protocol !== 'https:') return false;
+      const host = parsed.hostname;
+      for (let i = 0; i < DEFAULT_SUFFIXES.length; i++) {
+        const suffix = DEFAULT_SUFFIXES[i];
+        if (host === suffix || host.slice(-(suffix.length + 1)) === '.' + suffix) {
+          return true;
+        }
+      }
+    } catch (err) {
+      return false;
+    }
+    return false;
+  }
+
+  async function onPortMessage(event) {
+    const msg = event && event.data;
+    const id = msg ? msg.id : undefined;
+    const action = msg ? msg.action : undefined;
+    const payload = msg ? msg.payload : undefined;
+    try {
+      let result;
+      if (action === 'PING') {
+        result = { ok: true, site: (window.ZenEngine && window.ZenEngine.siteKey) || null };
+      } else if (action === 'SET_SETTINGS') {
+        if (
+          !payload ||
+          typeof payload !== 'object' ||
+          Array.isArray(payload) ||
+          typeof payload.site !== 'string' ||
+          payload.site.trim().length === 0 ||
+          !payload.settings ||
+          typeof payload.settings !== 'object' ||
+          Array.isArray(payload.settings)
+        ) {
+          throw new Error('SET_SETTINGS payload must include a non-empty site and plain settings object');
+        }
+        const key = 'zm_settings_' + payload.site;
         await chrome.storage.local.set({ [key]: payload.settings });
         result = { ok: true };
-      } else if (action === "GET_SNAPSHOT") {
+      } else if (action === 'GET_SNAPSHOT') {
         result = await window.ZenEngine.collectDebugSnapshot();
+      } else {
+        throw new Error('Unsupported bridge action: ' + String(action));
       }
-      window.postMessage({ __zmBridgeReply: TOKEN, id, ok: true, result }, window.location.origin);
+      activePort.postMessage({ __zmBridgeReply: true, id, ok: true, result });
     } catch (err) {
-      window.postMessage({ __zmBridgeReply: TOKEN, id, ok: false, error: String(err) }, window.location.origin);
+      activePort.postMessage({
+        __zmBridgeReply: true,
+        id,
+        ok: false,
+        error: String((err && err.message) || err),
+      });
     }
-  });
+  }
+
+  function onHandshake(event) {
+    if (bound) return;
+    if (event.source !== window) return;
+    if (event.origin !== window.location.origin) return;
+    if (!event.data || event.data.__zmBridgeInit !== TOKEN) return;
+    if (!originAllowed(event.origin)) return;
+    if (!event.ports || event.ports.length !== 1) return;
+
+    bound = true;
+    try {
+      event.stopImmediatePropagation();
+    } catch (err) {
+      // stopImmediatePropagation may be unavailable in some hosts
+    }
+    window.removeEventListener('message', onHandshake, true);
+
+    const port = event.ports[0];
+    activePort = port;
+    port.addEventListener('message', onPortMessage);
+    port.start();
+    port.postMessage({ __zmBridgeReady: true });
+  }
+
+  window.addEventListener('message', onHandshake, true);
 })();
 `;
 
-  fs.writeFileSync(path.join(extDir, 'zm-test-bridge.js'), bridgeCode);
+  fs.writeFileSync(path.join(extDir, TEST_BRIDGE_FILENAME), bridgeCode);
 
   const manifestPath = path.join(extDir, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   for (const cs of manifest.content_scripts || []) {
-    cs.js = [...(cs.js || []), 'zm-test-bridge.js'];
+    cs.js = [...(cs.js || []), TEST_BRIDGE_FILENAME];
   }
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
@@ -103,6 +296,7 @@ export function buildTestExtensionDir({ repoRoot, token }) {
     },
   };
 }
+
 
 export async function runWithConcurrency(items, concurrency, worker) {
   const limit = Math.max(1, Math.min(Number(concurrency) || 1, items.length || 1));
@@ -207,39 +401,6 @@ export async function launchLoginBrowser({
   });
 
   return { profileDir, executablePath, exitCode };
-}
-
-async function callBridge(page, token, action, payload = {}) {
-  return page.evaluate(
-    ({ token, action, payload }) =>
-      new Promise((resolve, reject) => {
-        const id = Math.random().toString(36).slice(2);
-        const timer = setTimeout(() => {
-          window.removeEventListener('message', onMsg);
-          reject(new Error(`Bridge timeout for ${action}`));
-        }, 8000);
-
-        function onMsg(event) {
-          if (
-            event.source !== window ||
-            event.origin !== window.location.origin ||
-            !event.data ||
-            event.data.__zmBridgeReply !== token ||
-            event.data.id !== id
-          ) {
-            return;
-          }
-          clearTimeout(timer);
-          window.removeEventListener('message', onMsg);
-          if (event.data.ok) resolve(event.data.result);
-          else reject(new Error(event.data.error));
-        }
-
-        window.addEventListener('message', onMsg);
-        window.postMessage({ __zmBridge: token, id, action, payload }, window.location.origin);
-      }),
-    { token, action, payload }
-  );
 }
 
 async function dismissYouTubeConsentIfPresent(page) {
@@ -493,7 +654,7 @@ export async function runSessionRoutes({
 }) {
   const browserName = normalizeBrowser(rawBrowserName);
   const sessionKey = `${browserName}:${profile}`;
-  const token = crypto.randomBytes(12).toString('hex');
+  const token = crypto.randomBytes(24).toString('hex');
 
   let preparedProfile = null;
   let testExt = null;
@@ -550,11 +711,15 @@ export async function runSessionRoutes({
     for (const route of routes) {
       let baselineSnapshot = null;
       let baselineDomMetrics = null;
+      let bridgePort = null;
 
       try {
         await page.goto(route.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
         await dismissYouTubeConsentIfPresent(page);
         await waitForYouTubeHydration(page, route);
+        // Connect the private bridge once per route. A handshake failure here
+        // fails every preset for this route rather than silently degrading.
+        bridgePort = await connectBridge(page, token);
       } catch (navErr) {
         for (const preset of route.presets) {
           results.push({
@@ -570,74 +735,90 @@ export async function runSessionRoutes({
             screenshotRelPath: null,
           });
         }
+        if (bridgePort) await bridgePort.dispose().catch(() => {});
         continue;
       }
 
-      for (const preset of route.presets) {
-        currentErrors = [];
-        onProgress({ sessionKey, routeId: route.id, presetId: preset.id });
+      try {
+        for (const preset of route.presets) {
+          currentErrors = [];
+          onProgress({ sessionKey, routeId: route.id, presetId: preset.id });
 
-        try {
-          await callBridge(page, token, 'SET_SETTINGS', {
-            site: 'youtube',
-            settings: preset.settings,
-          });
-          await waitForSettingsSynced(page, preset.settings);
-          await waitForLayoutSettle(page, 350);
+          try {
+            await callBridge(page, bridgePort, 'SET_SETTINGS', {
+              site: 'youtube',
+              settings: preset.settings,
+            });
+            await waitForSettingsSynced(page, preset.settings);
+            await waitForLayoutSettle(page, 350);
 
-          const snapshot = await callBridge(page, token, 'GET_SNAPSHOT', {});
-          const domMetrics = await collectRouteMetrics(page, route.id);
+            const snapshot = await callBridge(page, bridgePort, 'GET_SNAPSHOT', {});
+            const domMetrics = await collectRouteMetrics(page, route.id);
 
-          if (preset.id === 'baseline') {
-            baselineSnapshot = snapshot;
-            baselineDomMetrics = domMetrics;
+            if (preset.id === 'baseline') {
+              baselineSnapshot = snapshot;
+              baselineDomMetrics = domMetrics;
+            }
+
+            let screenshotRelPath = null;
+            if (screenshotsDir) {
+              fs.mkdirSync(screenshotsDir, { recursive: true });
+              const filename = `${browserName}__${profile}__${route.id}__${preset.id}.png`;
+              const fullPath = path.join(screenshotsDir, filename);
+              await page.screenshot({ path: fullPath, fullPage: false });
+              screenshotRelPath = path.posix.join('screenshots', filename);
+            }
+
+            const evaluation = evaluateYouTubeCase({
+              routeId: route.id,
+              presetId: preset.id,
+              settings: preset.settings,
+              baselineSnapshot: baselineSnapshot || snapshot,
+              activeSnapshot: snapshot,
+              pageErrors: [...currentErrors],
+              domMetrics,
+              baselineDomMetrics: baselineDomMetrics || domMetrics,
+            });
+
+            results.push({
+              sessionKey,
+              browser: browserName,
+              profile,
+              routeId: route.id,
+              presetId: preset.id,
+              status: evaluation.status,
+              checks: evaluation.checks,
+              snapshot,
+              domMetrics,
+              screenshotRelPath,
+            });
+          } catch (caseErr) {
+            results.push({
+              sessionKey,
+              browser: browserName,
+              profile,
+              routeId: route.id,
+              presetId: preset.id,
+              status: 'fail',
+              error: String(caseErr?.stack || caseErr),
+              checks: [],
+              snapshot: null,
+              screenshotRelPath: null,
+            });
           }
-
-          let screenshotRelPath = null;
-          if (screenshotsDir) {
-            fs.mkdirSync(screenshotsDir, { recursive: true });
-            const filename = `${browserName}__${profile}__${route.id}__${preset.id}.png`;
-            const fullPath = path.join(screenshotsDir, filename);
-            await page.screenshot({ path: fullPath, fullPage: false });
-            screenshotRelPath = path.posix.join('screenshots', filename);
-          }
-
-          const evaluation = evaluateYouTubeCase({
-            routeId: route.id,
-            presetId: preset.id,
-            settings: preset.settings,
-            baselineSnapshot: baselineSnapshot || snapshot,
-            activeSnapshot: snapshot,
-            pageErrors: [...currentErrors],
-            domMetrics,
-            baselineDomMetrics: baselineDomMetrics || domMetrics,
-          });
-
-          results.push({
-            sessionKey,
-            browser: browserName,
-            profile,
-            routeId: route.id,
-            presetId: preset.id,
-            status: evaluation.status,
-            checks: evaluation.checks,
-            snapshot,
-            domMetrics,
-            screenshotRelPath,
-          });
-        } catch (caseErr) {
-          results.push({
-            sessionKey,
-            browser: browserName,
-            profile,
-            routeId: route.id,
-            presetId: preset.id,
-            status: 'fail',
-            error: String(caseErr?.stack || caseErr),
-            checks: [],
-            snapshot: null,
-            screenshotRelPath: null,
-          });
+        }
+      } finally {
+        if (bridgePort) {
+          await page
+            .evaluate((port) => {
+              try {
+                port.close();
+              } catch {
+                // ignore
+              }
+            }, bridgePort)
+            .catch(() => {});
+          await bridgePort.dispose().catch(() => {});
         }
       }
     }
