@@ -8,6 +8,10 @@ export const SUPPORTED_TARGETS = ['chrome', 'firefox'];
 export const EXTENSION_ASSET_PATHS = ['core', 'sites', 'popup', 'icons', 'LICENSE'];
 const IGNORED_BASENAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
 
+// Files that are only ever allowed to exist inside the ephemeral test extension
+// copy and must never be packaged into a production extension.
+export const FORBIDDEN_PRODUCTION_BASENAMES = new Set(['zm-test-bridge.js']);
+
 export function normalizeTarget(raw) {
   const value = String(raw || '')
     .trim()
@@ -191,6 +195,22 @@ export function packageExtension({
   }
 
   const baseManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+
+  // Guardrail: the ephemeral test bridge must never ship in a production package.
+  const bridgePath = path.join(repoRoot, 'zm-test-bridge.js');
+  if (fs.existsSync(bridgePath)) {
+    throw new Error(
+      `Refusing to package: test-only file "zm-test-bridge.js" found at repo root (${bridgePath}). It must stay out of tracked repositories.`
+    );
+  }
+  for (const ref of getManifestReferencedPaths(baseManifest)) {
+    const normalizedRef = ref.replaceAll('\\', '/');
+    if (FORBIDDEN_PRODUCTION_BASENAMES.has(path.posix.basename(normalizedRef))) {
+      throw new Error(
+        `Refusing to package: manifest.json references forbidden production file "${normalizedRef}".`
+      );
+    }
+  }
   const previousVersion = validateVersion(baseManifest.version);
 
   let nextVersion = previousVersion;
@@ -204,6 +224,13 @@ export function packageExtension({
   const assetEntries = [];
   for (const relPath of EXTENSION_ASSET_PATHS) {
     collectFilesRecursive(repoRoot, relPath, assetEntries);
+  }
+  for (const entry of assetEntries) {
+    if (FORBIDDEN_PRODUCTION_BASENAMES.has(path.posix.basename(entry.name))) {
+      throw new Error(
+        `Refusing to package: forbidden test-only file "${entry.name}" would be included in the archive.`
+      );
+    }
   }
   const assetNames = new Set(assetEntries.map((entry) => entry.name));
 
