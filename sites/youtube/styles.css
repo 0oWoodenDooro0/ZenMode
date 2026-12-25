@@ -71,34 +71,47 @@ html[data-zm-yt_home_hideFeedNudge] ytd-browse[page-subtype="home"] ytd-feed-nud
   display: none !important;
 }
 
-/* Videos Per Row Auto */
-html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 1 !important;
+/* Videos Per Row Auto (shared across Home, Subscriptions, and Channel pages;
+   each selector stays strictly scoped to its own ytd-browse page subtype) */
+html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: 1 !important;
 }
 @media (min-width: 600px) {
-    html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-        --ytd-rich-grid-items-per-row: 2 !important;
-    }
+  html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 2 !important;
+  }
 }
 @media (min-width: 950px) {
-    html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-        --ytd-rich-grid-items-per-row: 3 !important;
-    }
+  html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 3 !important;
+  }
 }
 @media (min-width: 1300px) {
-    html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-        --ytd-rich-grid-items-per-row: 4 !important;
-    }
+  html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 4 !important;
+  }
 }
 @media (min-width: 1650px) {
-    html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-        --ytd-rich-grid-items-per-row: 5 !important;
-    }
+  html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 5 !important;
+  }
 }
 @media (min-width: 2000px) {
-    html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
-        --ytd-rich-grid-items-per-row: 6 !important;
-    }
+  html[data-zm-yt_home_videosPerRowAuto="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
+  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer,
+  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: 6 !important;
+  }
 }
 
 /* Videos Per Row (Master Pause drops even this default so YouTube's native layout wins) */
@@ -896,37 +909,7 @@ html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subsc
   display: none !important;
 }
 
-/* Subscriptions: Videos Per Row Auto */
-html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-  --ytd-rich-grid-items-per-row: 1 !important;
-}
-@media (min-width: 600px) {
-  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 2 !important;
-  }
-}
-@media (min-width: 950px) {
-  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 3 !important;
-  }
-}
-@media (min-width: 1300px) {
-  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 4 !important;
-  }
-}
-@media (min-width: 1650px) {
-  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 5 !important;
-  }
-}
-@media (min-width: 2000px) {
-  html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 6 !important;
-  }
-}
-
-/* Subscriptions: Videos Per Row */
+/* Subscriptions: Videos Per Row (auto columns shared above) */
 html[data-zm-yt_subscriptions_videosPerRow]:not([data-zm-yt_subscriptions_videosPerRowAuto]) ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: var(--zm-yt_subscriptions_videosPerRow, 3) !important;
 }
@@ -1013,37 +996,7 @@ html[data-zm-yt_channel_hideStore] ytd-browse[page-subtype="channels"] ytd-shelf
   display: none !important;
 }
 
-/* Channel: Videos Per Row Auto */
-html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-  --ytd-rich-grid-items-per-row: 1 !important;
-}
-@media (min-width: 600px) {
-  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 2 !important;
-  }
-}
-@media (min-width: 950px) {
-  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 3 !important;
-  }
-}
-@media (min-width: 1300px) {
-  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 4 !important;
-  }
-}
-@media (min-width: 1650px) {
-  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 5 !important;
-  }
-}
-@media (min-width: 2000px) {
-  html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
-    --ytd-rich-grid-items-per-row: 6 !important;
-  }
-}
-
-/* Channel: Videos Per Row */
+/* Channel: Videos Per Row (auto columns shared above) */
 html[data-zm-yt_channel_videosPerRow]:not([data-zm-yt_channel_videosPerRowAuto]) ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: var(--zm-yt_channel_videosPerRow, 3) !important;
 }
