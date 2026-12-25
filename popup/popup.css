@@ -86,10 +86,45 @@ body.is-paused .master-status {
   gap: 10px;
 }
 
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .search-wrap {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  background: #0f172a; /* Slate-900 */
+  border: 1px solid #334155; /* Slate-700 */
+  border-radius: 8px;
+  color: #94a3b8; /* Slate-400 */
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pick-btn:hover {
+  color: #34d399; /* Emerald-400 */
+  border-color: #10b981; /* Emerald-500 */
+  background-color: rgba(16, 185, 129, 0.08);
+}
+
+.pick-btn-icon {
+  flex-shrink: 0;
 }
 
 #option-search {
@@ -252,6 +287,66 @@ main {
 .option-item:last-child,
 .option-item.is-last-visible {
   border-bottom: none;
+}
+
+/* Indented child rows within a subgroup (e.g. sidebar panel buttons) */
+.option-item.is-indented {
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 2px solid #1e293b; /* Slate-800 rail */
+}
+
+/* Subgroup divider labels inside a category */
+.subgroup-header {
+  padding: 12px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b; /* Slate-500 */
+}
+
+.option-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.option-preview-hint {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1e293b; /* Slate-800 */
+  border: 1px solid #334155; /* Slate-700 */
+  color: #94a3b8; /* Slate-400 */
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Hover-preview hint states (Slice 2): visible = emerald, hidden = amber,
+   muted = the neutral slate base defined above. */
+.option-preview-hint.is-visible {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #34d399; /* Emerald-400 */
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.option-preview-hint.is-hidden {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fbbf24; /* Amber-400 */
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.option-preview-hint.is-muted {
+  border-color: #475569; /* Slate-600 */
+  color: #94a3b8; /* Slate-400 */
+  background: #1e293b; /* Slate-800 */
 }
 
 .option-label {

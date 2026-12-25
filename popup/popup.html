@@ -24,9 +24,21 @@
   <div id="paused-banner" class="paused-banner" hidden>ZenMode is paused on this site.</div>
 
   <div id="popup-toolbar" class="popup-toolbar">
-    <div class="search-wrap">
-      <input type="search" id="option-search" placeholder="Filter options..." autocomplete="off" aria-label="Filter options">
-      <button id="clear-search-btn" type="button" aria-label="Clear filter" hidden>&times;</button>
+    <div class="search-row">
+      <div class="search-wrap">
+        <input type="search" id="option-search" placeholder="Filter options..." autocomplete="off" aria-label="Filter options">
+        <button id="clear-search-btn" type="button" aria-label="Clear filter" hidden>&times;</button>
+      </div>
+      <button id="pick-element-btn" class="pick-btn" type="button" title="Pick an element on the page to find its toggle" aria-label="Pick element on page" hidden>
+        <svg class="pick-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="7"></circle>
+          <line x1="12" y1="2" x2="12" y2="6"></line>
+          <line x1="12" y1="18" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="6" y2="12"></line>
+          <line x1="18" y1="12" x2="22" y2="12"></line>
+        </svg>
+        <span>Pick</span>
+      </button>
     </div>
     <div id="presets-bar" class="presets-bar" hidden></div>
   </div>
