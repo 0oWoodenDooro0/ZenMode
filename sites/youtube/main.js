@@ -300,7 +300,11 @@
             attr === 'data-zm-yt_home_hidelivevideos' ||
             attr === 'data-zm-yt_home_hidefeednudge' ||
             attr === 'data-zm-yt_subscriptions_hideshorts' ||
-            attr === 'data-zm-yt_subscriptions_hidemostrelevant'
+            attr === 'data-zm-yt_subscriptions_hidemostrelevant' ||
+            attr === 'data-zm-yt_subscriptions_hidewatchedvideos' ||
+            attr === 'data-zm-yt_subscriptions_hidelivevideos' ||
+            attr === 'data-zm-yt_subscriptions_hidemembersonly' ||
+            attr === 'data-zm-yt_subscriptions_hideheadercontrols'
           ) {
             this.scheduleUpdate();
             break;

@@ -3033,7 +3033,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 117, `expected >= 117 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 130, `expected >= 130 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
@@ -3920,6 +3920,409 @@ describe('YouTube ZenMode browser behavior', () => {
           chanMsgVal: false,
           homeAdsInStorage: false,
         });
+      }
+    );
+  });
+
+  it('Subscriptions hideWatchedVideos hides watched rich/grid/video renderers without bleeding into Home or Channel', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer id="sub-watched-vm">
+          <yt-thumbnail-overlay-progress-bar-view-model></yt-thumbnail-overlay-progress-bar-view-model>
+        </ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="sub-watched-old">
+          <ytd-thumbnail-overlay-resume-playback-renderer></ytd-thumbnail-overlay-resume-playback-renderer>
+        </ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="sub-grid-watched">
+          <yt-thumbnail-overlay-progress-bar-view-model></yt-thumbnail-overlay-progress-bar-view-model>
+        </ytd-grid-video-renderer>
+        <ytd-video-renderer id="sub-list-watched">
+          <ytd-thumbnail-overlay-resume-playback-renderer></ytd-thumbnail-overlay-resume-playback-renderer>
+        </ytd-video-renderer>
+        <ytd-rich-item-renderer id="sub-unwatched"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="sub-grid-unwatched"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-grid-video-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-item-renderer id="home-watched">
+          <yt-thumbnail-overlay-progress-bar-view-model></yt-thumbnail-overlay-progress-bar-view-model>
+        </ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-watched">
+          <ytd-thumbnail-overlay-resume-playback-renderer></ytd-thumbnail-overlay-resume-playback-renderer>
+        </ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_hideWatchedVideos', 'true');
+          const on = {
+            watchedVm: vis('#sub-watched-vm'),
+            watchedOld: vis('#sub-watched-old'),
+            gridWatched: vis('#sub-grid-watched'),
+            listWatched: vis('#sub-list-watched'),
+            unwatched: vis('#sub-unwatched'),
+            gridUnwatched: vis('#sub-grid-unwatched'),
+            homeKept: vis('#home-watched'),
+            chanKept: vis('#chan-watched'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideWatchedVideos');
+          const off = {
+            watchedVm: vis('#sub-watched-vm'),
+            watchedOld: vis('#sub-watched-old'),
+            gridWatched: vis('#sub-grid-watched'),
+            listWatched: vis('#sub-list-watched'),
+          };
+          return { on, off };
+        })()`);
+
+        assert.deepEqual(res.on, {
+          watchedVm: false,
+          watchedOld: false,
+          gridWatched: false,
+          listWatched: false,
+          unwatched: true,
+          gridUnwatched: true,
+          homeKept: true,
+          chanKept: true,
+        });
+        assert.deepEqual(res.off, {
+          watchedVm: true,
+          watchedOld: true,
+          gridWatched: true,
+          listWatched: true,
+        });
+      }
+    );
+  });
+
+  it('Subscriptions hideLiveVideos hides Live/Upcoming items across all badge and overlay variants without bleeding into Home or Channel', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer id="s-live-kebab"><span class="yt-badge-shape--live">LIVE</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-live-kebab-thumb"><span class="yt-badge-shape--thumbnail-live">LIVE</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-live-camel"><span class="ytBadgeShapeLive">LIVE</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-live-camel-thumb"><span class="ytBadgeShapeThumbnailLive">LIVE</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-upcoming-kebab"><span class="yt-badge-shape--upcoming">Upcoming</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-upcoming-kebab-thumb"><span class="yt-badge-shape--thumbnail-upcoming">Upcoming</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-upcoming-camel"><span class="ytBadgeShapeUpcoming">Upcoming</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-upcoming-camel-thumb"><span class="ytBadgeShapeThumbnailUpcoming">Upcoming</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-live-classic-alt"><span class="badge-style-type-live-now-alternate">LIVE</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-live-classic"><span class="badge-style-type-live-now">LIVE NOW</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-overlay-live"><ytd-thumbnail-overlay-time-status-renderer overlay-style="LIVE"></ytd-thumbnail-overlay-time-status-renderer></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-overlay-upcoming"><ytd-thumbnail-overlay-time-status-renderer overlay-style="UPCOMING"></ytd-thumbnail-overlay-time-status-renderer></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-modern-notify"><lockup-attachments-view-model><toggle-button-view-model></toggle-button-view-model></lockup-attachments-view-model></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="s-classic-notify"><ytd-rich-grid-media><div id="buttons"><ytd-toggle-button-renderer></ytd-toggle-button-renderer></div></ytd-rich-grid-media></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="s-grid-live"><span class="yt-badge-shape--live">LIVE</span></ytd-grid-video-renderer>
+        <ytd-video-renderer id="s-list-upcoming"><span class="ytBadgeShapeUpcoming">Upcoming</span></ytd-video-renderer>
+        <ytd-grid-video-renderer id="s-grid-classic-notify"><div id="buttons"><ytd-toggle-button-renderer></ytd-toggle-button-renderer></div></ytd-grid-video-renderer>
+        <ytd-video-renderer id="s-list-classic-notify"><div id="buttons"><ytd-toggle-button-renderer></ytd-toggle-button-renderer></div></ytd-video-renderer>
+        <ytd-rich-item-renderer id="s-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="s-grid-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-grid-video-renderer>
+        <ytd-video-renderer id="s-list-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-video-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-item-renderer id="home-live"><span class="yt-badge-shape--live">LIVE</span></ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-upcoming"><span class="yt-badge-shape--upcoming">Upcoming</span></ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const liveIds = [
+            's-live-kebab', 's-live-kebab-thumb', 's-live-camel', 's-live-camel-thumb',
+            's-upcoming-kebab', 's-upcoming-kebab-thumb', 's-upcoming-camel', 's-upcoming-camel-thumb',
+            's-live-classic-alt', 's-live-classic', 's-overlay-live', 's-overlay-upcoming',
+            's-modern-notify', 's-classic-notify', 's-grid-live', 's-list-upcoming',
+            's-grid-classic-notify', 's-list-classic-notify',
+          ];
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_hideLiveVideos', 'true');
+          const on = {
+            liveHidden: liveIds.every((id) => !vis('#' + id)),
+            regularRich: vis('#s-regular'),
+            regularGrid: vis('#s-grid-regular'),
+            regularList: vis('#s-list-regular'),
+            homeKept: vis('#home-live'),
+            chanKept: vis('#chan-upcoming'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideLiveVideos');
+          const off = {
+            allVisible: liveIds.every((id) => vis('#' + id)),
+          };
+          return { on, off };
+        })()`);
+
+        assert.deepEqual(res.on, {
+          liveHidden: true,
+          regularRich: true,
+          regularGrid: true,
+          regularList: true,
+          homeKept: true,
+          chanKept: true,
+        });
+        assert.deepEqual(res.off, { allVisible: true });
+      }
+    );
+  });
+
+  it('Subscriptions hideMembersOnly hides Members-Only items across badge, commerce, and aria-label variants without bleeding into Home or Channel', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer id="m-classic"><span class="badge-style-type-members-only">Members only</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="m-commerce-kebab"><span class="yt-badge-shape--commerce">Member</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="m-commerce-camel"><span class="ytBadgeShapeCommerce">Member</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="m-membership-kebab"><span class="yt-badge-shape--membership">Member</span></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="m-membership-camel"><span class="ytBadgeShapeMembership">Member</span></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="m-aria-en"><a href="/watch?v=m1" aria-label="Members only">Video</a></ytd-grid-video-renderer>
+        <ytd-video-renderer id="m-aria-en-case"><a href="/watch?v=m2" aria-label="MEMBERS ONLY">Video</a></ytd-video-renderer>
+        <ytd-rich-item-renderer id="m-aria-zh-tw"><a href="/watch?v=m3" aria-label="會員專屬">Video</a></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="m-aria-zh-hk"><a href="/watch?v=m4" aria-label="僅限會員">Video</a></ytd-grid-video-renderer>
+        <ytd-rich-item-renderer id="m-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-rich-item-renderer>
+        <ytd-grid-video-renderer id="m-grid-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-grid-video-renderer>
+        <ytd-video-renderer id="m-list-regular"><yt-thumbnail-view-model></yt-thumbnail-view-model></ytd-video-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-item-renderer id="home-member"><span class="badge-style-type-members-only">Members only</span></ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-member"><span class="yt-badge-shape--membership">Member</span></ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const memberIds = [
+            'm-classic', 'm-commerce-kebab', 'm-commerce-camel', 'm-membership-kebab', 'm-membership-camel',
+            'm-aria-en', 'm-aria-en-case', 'm-aria-zh-tw', 'm-aria-zh-hk',
+          ];
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_hideMembersOnly', 'true');
+          const on = {
+            membersHidden: memberIds.every((id) => !vis('#' + id)),
+            regularRich: vis('#m-regular'),
+            regularGrid: vis('#m-grid-regular'),
+            regularList: vis('#m-list-regular'),
+            homeKept: vis('#home-member'),
+            chanKept: vis('#chan-member'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideMembersOnly');
+          const off = { allVisible: memberIds.every((id) => vis('#' + id)) };
+          return { on, off };
+        })()`);
+
+        assert.deepEqual(res.on, {
+          membersHidden: true,
+          regularRich: true,
+          regularGrid: true,
+          regularList: true,
+          homeKept: true,
+          chanKept: true,
+        });
+        assert.deepEqual(res.off, { allVisible: true });
+      }
+    );
+  });
+
+  it('Subscriptions hideHeaderControls hides channel-management headers/controls while preserving shelves, videos, and the Shorts shelf container', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="subscriptions">
+        <ytd-rich-section-renderer id="latest-section">
+          <ytd-shelf-renderer id="latest-shelf">
+            <div class="grid-subheader" id="latest-subheader"><a href="/feed/channels">Manage channels</a></div>
+          </ytd-shelf-renderer>
+        </ytd-rich-section-renderer>
+        <ytd-shelf-renderer id="populated-shelf">
+          <div id="title-container"><a href="/feed/subscriptions?flow=chip">New videos</a></div>
+          <div class="grid-subheader" id="populated-subheader">Recent activity</div>
+          <ytd-video-renderer id="populated-video1"><a href="/watch?v=p1">Video 1</a></ytd-video-renderer>
+          <ytd-video-renderer id="populated-video2"><a href="/watch?v=p2">Video 2</a></ytd-video-renderer>
+        </ytd-shelf-renderer>
+        <ytd-rich-section-renderer id="shorts-section">
+          <ytd-shelf-renderer id="shorts-shelf">
+            <yt-button-view-model id="shorts-viewall"><a href="/feed/subscriptions/shorts">View all</a></yt-button-view-model>
+            <ytd-rich-item-renderer id="shorts-item"><a href="/shorts/s1">Short</a></ytd-rich-item-renderer>
+          </ytd-shelf-renderer>
+        </ytd-rich-section-renderer>
+        <ytd-rich-section-renderer id="relevant-section">
+          <ytd-rich-shelf-renderer id="most-relevant"><a href="/watch?v=r1">Most relevant video</a></ytd-rich-shelf-renderer>
+        </ytd-rich-section-renderer>
+        <ytd-rich-grid-renderer id="subs-grid">
+          <div id="header"><ytd-button-renderer id="flow-btn"><a href="/feed/subscriptions?flow=grid">Manage</a></ytd-button-renderer></div>
+          <div id="contents">
+            <ytd-rich-item-renderer id="grid-item1"><a href="/watch?v=g1">Grid video</a></ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+      <div id="guide">
+        <ytd-guide-entry-renderer id="sidebar-channels"><a href="/feed/channels">Channels sidebar entry</a></ytd-guide-entry-renderer>
+      </div>
+      <ytd-browse page-subtype="home">
+        <ytd-rich-section-renderer id="home-latest-section">
+          <ytd-shelf-renderer id="home-latest-shelf">
+            <div class="grid-subheader"><a href="/feed/channels">Home manage channels</a></div>
+          </ytd-shelf-renderer>
+        </ytd-rich-section-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const probe = () => ({
+            latestSection: vis('#latest-section'),
+            populatedShelf: vis('#populated-shelf'),
+            populatedTitle: vis('#title-container'),
+            populatedSubheader: vis('#populated-subheader'),
+            populatedVideo1: vis('#populated-video1'),
+            populatedVideo2: vis('#populated-video2'),
+            shortsShelf: vis('#shorts-shelf'),
+            shortsViewAll: vis('#shorts-viewall'),
+            shortsItem: vis('#shorts-item'),
+            mostRelevant: vis('#most-relevant'),
+            gridHeader: vis('#subs-grid #header'),
+            flowBtn: vis('#flow-btn'),
+            gridItem: vis('#grid-item1'),
+            sidebarChannels: vis('#sidebar-channels'),
+            homeLatestSection: vis('#home-latest-section'),
+          });
+          const baseline = probe();
+          document.documentElement.setAttribute('data-zm-yt_subscriptions_hideHeaderControls', 'true');
+          const on = probe();
+          document.documentElement.removeAttribute('data-zm-yt_subscriptions_hideHeaderControls');
+          const off = probe();
+          return { baseline, on, off };
+        })()`);
+
+        // Baseline and post-toggle-off state: everything visible
+        for (const state of ['baseline', 'off']) {
+          for (const [key, value] of Object.entries(res[state])) {
+            assert.equal(value, true, `${state}: expected #${key} visible`);
+          }
+        }
+
+        // Toggled on: header controls hidden, content preserved
+        assert.deepEqual(res.on, {
+          latestSection: false,
+          populatedShelf: true,
+          populatedTitle: false,
+          populatedSubheader: false,
+          populatedVideo1: true,
+          populatedVideo2: true,
+          shortsShelf: true,
+          shortsViewAll: false,
+          shortsItem: true,
+          mostRelevant: true,
+          gridHeader: false,
+          flowBtn: false,
+          gridItem: true,
+          sidebarChannels: true,
+          homeLatestSection: true,
+        });
+      }
+    );
+  });
+
+  it('GridFixer reschedules column alignment when Subscriptions hideWatchedVideos, hideLiveVideos, hideMembersOnly, or hideHeaderControls toggles', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-grid-renderer style="--ytd-rich-grid-items-per-row: 3">
+            <div id="contents">
+              <ytd-rich-item-renderer id="gi0">
+                <yt-thumbnail-overlay-progress-bar-view-model></yt-thumbnail-overlay-progress-bar-view-model>
+                <span class="yt-badge-shape--live">LIVE</span>
+              </ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi1"></ytd-rich-item-renderer>
+              <ytd-rich-section-renderer id="latest-header">
+                <ytd-shelf-renderer><div class="grid-subheader"><a href="/feed/channels">Manage channels</a></div></ytd-shelf-renderer>
+              </ytd-rich-section-renderer>
+              <ytd-rich-item-renderer id="gi2"><span class="badge-style-type-members-only">Members only</span></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi3"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi4"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi5"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        await evalPage(`(() => {
+          window.chrome = {
+            runtime: {
+              getManifest: () => ({ version: '2.0' }),
+              onMessage: { addListener(fn) { window.__msgListener = fn; } },
+            },
+            storage: {
+              local: { get: async () => ({ zm_settings_youtube: {} }) },
+              onChanged: { addListener() {} },
+            },
+          };
+        })()`);
+        await evalPage(CORE_CONTENT_JS);
+        await evalPage(YT_MAIN_JS);
+
+        const firstColIds = () => evalPage(`
+          Array.from(document.querySelectorAll('#contents ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+        `);
+        const toggleAttr = (name) => evalPage(`(() => {
+          document.documentElement.setAttribute('${name}', 'true');
+          return new Promise((resolve) => setTimeout(resolve, 200));
+        })()`).then(() => firstColIds()).then(async (ids) => {
+          await evalPage(`document.documentElement.removeAttribute('${name}')`);
+          await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+          return ids;
+        });
+
+        // Wait for GridFixer's initial 500ms update pass.
+        // Baseline (3 per row): gi0 sits at column 0, the header section resets the row, gi2
+        // starts a fresh row, then gi5 wraps into column 0.
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 700))`);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
+
+        // hideWatchedVideos hides gi0 (column 0): gi1 is promoted into column 0
+        assert.deepEqual(await toggleAttr('data-zm-yt_subscriptions_hideWatchedVideos'), ['gi1', 'gi2', 'gi5']);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
+
+        // hideLiveVideos also hides gi0 (it carries a live badge): gi1 is promoted into column 0
+        assert.deepEqual(await toggleAttr('data-zm-yt_subscriptions_hideLiveVideos'), ['gi1', 'gi2', 'gi5']);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
+
+        // hideMembersOnly hides gi2: gi3 takes the fresh row after the header section reset
+        assert.deepEqual(await toggleAttr('data-zm-yt_subscriptions_hideMembersOnly'), ['gi0', 'gi3']);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
+
+        // hideHeaderControls hides the empty header section (removing its column reset):
+        // gi3 shifts into column 0 and gi5 drops out of the first column
+        assert.deepEqual(await toggleAttr('data-zm-yt_subscriptions_hideHeaderControls'), ['gi0', 'gi3']);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
       }
     );
   });
