@@ -357,6 +357,415 @@ const sitePresets = {
   ],
 };
 
+// ---------------------------------------------------------------------------
+// Site stylesheet selector parsing (Slice 2: hover highlight + pick mode)
+// ---------------------------------------------------------------------------
+// Parses a site's styles.css into a map of option fullId -> target selectors.
+// Only rules that actually hide something (`display: none`) or drive the rich
+// grid (`--ytd-rich-grid-items-per-row`) are kept; helper rules (height,
+// custom properties, visibility) are ignored.
+
+function splitTopLevelSelectorParts(selectorText) {
+  const parts = [];
+  let current = '';
+  let quote = null;
+  let depth = 0;
+  for (let i = 0; i < selectorText.length; i++) {
+    const ch = selectorText[i];
+    if (quote) {
+      current += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[') {
+      depth += 1;
+      current += ch;
+      continue;
+    }
+    if (ch === ')' || ch === ']') {
+      depth = Math.max(0, depth - 1);
+      current += ch;
+      continue;
+    }
+    if (ch === ',' && depth === 0) {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+// Walks CSS text and returns every style rule ({ selector, body }), recursing
+// into @media/@supports-like at-rule blocks and skipping keyframes/fonts.
+function extractCssStyleRules(text) {
+  const rules = [];
+  let i = 0;
+  let buffer = '';
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '{') {
+      // Find the matching close brace (quote-aware).
+      let depth = 1;
+      let j = i + 1;
+      while (j < text.length && depth > 0) {
+        const c = text[j];
+        if (c === '"' || c === "'") {
+          const q = c;
+          j += 1;
+          while (j < text.length && text[j] !== q) {
+            if (text[j] === '\\') j += 1;
+            j += 1;
+          }
+        } else if (c === '{') {
+          depth += 1;
+        } else if (c === '}') {
+          depth -= 1;
+        }
+        j += 1;
+      }
+      const body = text.slice(i + 1, j - 1);
+      const prelude = buffer.trim();
+      buffer = '';
+      i = j;
+      if (prelude.startsWith('@')) {
+        if (/^@(media|supports|scope|layer|container|document|-moz-document)/i.test(prelude)) {
+          rules.push(...extractCssStyleRules(body));
+        }
+        continue;
+      }
+      if (prelude) rules.push({ selector: prelude, body });
+      continue;
+    }
+    buffer += ch;
+    i += 1;
+  }
+  return rules;
+}
+
+// Scans the leading `html[...]`/`:not(...)` prefix of a selector, collecting
+// positive [data-zm-<key>] attributes (those inside :not(...) do not count).
+// Returns { keys, rest } or null when the selector has no html prefix.
+function mapSelectorPrefixToKeys(selector) {
+  if (!/^html(?![a-zA-Z0-9_-])/.test(selector)) return null;
+  let i = 4;
+  const keys = [];
+  while (i < selector.length) {
+    if (selector[i] === '[') {
+      let depth = 0;
+      let j = i;
+      while (j < selector.length) {
+        const c = selector[j];
+        if (c === '[') depth += 1;
+        else if (c === ']') {
+          depth -= 1;
+          if (depth === 0) break;
+        }
+        j += 1;
+      }
+      const group = selector.slice(i, j + 1);
+      const m = /^\[data-zm-([A-Za-z0-9_]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'))?\s*\]$/.exec(group);
+      if (m) keys.push(m[1]);
+      i = j + 1;
+      continue;
+    }
+    if (/^:not\(/i.test(selector.slice(i))) {
+      // Skip the whole :not(...) span atomically so nested attrs stay inert.
+      let depth = 0;
+      let j = i + 4; // after ':not'
+      while (j < selector.length) {
+        const c = selector[j];
+        if (c === '(') depth += 1;
+        else if (c === ')') {
+          depth -= 1;
+          if (depth === 0) break;
+        }
+        j += 1;
+      }
+      i = j + 1;
+      continue;
+    }
+    break;
+  }
+  const rest = selector.slice(i).trim();
+  if (!rest) return null;
+  return { keys, rest };
+}
+
+function cleanTargetSelector(target) {
+  let out = target.trim();
+  // Strip trailing pseudo-elements (::before, ::marker, ...) from the target.
+  out = out.replace(/(?:\s*::[a-zA-Z-]+(?:\([^)]*\))?)\s*$/g, '').trim();
+  return out;
+}
+
+function parseSelectorsByOption(cssText) {
+  const result = Object.create(null);
+  if (typeof cssText !== 'string' || !cssText.trim()) return result;
+
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = extractCssStyleRules(cleaned);
+
+  for (const rule of rules) {
+    const isHide = /display\s*:\s*none/i.test(rule.body);
+    const isGrid = /--ytd-rich-grid-items-per-row/i.test(rule.body);
+    if (!isHide && !isGrid) continue;
+
+    // Grid rules may reference option values via var(--zm-<key>, fallback).
+    const bodyKeys = [];
+    const varRe = /--zm-([A-Za-z0-9_]+)/g;
+    let vm;
+    while ((vm = varRe.exec(rule.body)) !== null) bodyKeys.push(vm[1]);
+
+    for (const rawSelector of splitTopLevelSelectorParts(rule.selector)) {
+      const mapped = mapSelectorPrefixToKeys(rawSelector);
+      if (!mapped) continue;
+      const target = cleanTargetSelector(mapped.rest);
+      if (!target) continue;
+
+      const keys = new Set([...mapped.keys, ...bodyKeys]);
+      for (const key of keys) {
+        const list = result[key] || (result[key] = []);
+        if (!list.includes(target)) list.push(target);
+      }
+    }
+  }
+
+  return result;
+}
+
+const siteSelectorCache = new Map();
+
+// Loads + parses a site's styles.css once per popup session. Tests may inject
+// raw CSS via window.__zmStylesCss; anything unavailable resolves to {}.
+async function loadSiteSelectors(siteKey) {
+  if (typeof window !== 'undefined' && typeof window.__zmStylesCss === 'string') {
+    return parseSelectorsByOption(window.__zmStylesCss);
+  }
+  if (siteSelectorCache.has(siteKey)) return siteSelectorCache.get(siteKey);
+
+  const pending = (async () => {
+    try {
+      const hasChrome = typeof chrome !== 'undefined' && chrome;
+      const getURL = hasChrome && typeof chrome.runtime?.getURL === 'function'
+        ? chrome.runtime.getURL.bind(chrome.runtime)
+        : null;
+      if (!getURL) return {};
+      const res = await fetch(getURL(`sites/${siteKey}/styles.css`));
+      if (!res || !res.ok) return {};
+      return parseSelectorsByOption(await res.text());
+    } catch (err) {
+      return {};
+    }
+  })();
+
+  siteSelectorCache.set(siteKey, pending);
+  return pending;
+}
+
+// ---------------------------------------------------------------------------
+// Hover highlight preview + Pick on page (Slice 2)
+// ---------------------------------------------------------------------------
+
+let activeInspectorTabId = null;
+let activeInspectorSiteKey = null;
+let hoverPreviewItem = null;
+const hoverPreviewTokens = new WeakMap();
+
+function openInspectorPort(tabId) {
+  if (tabId == null) return;
+  try {
+    if (typeof chrome === 'undefined' || typeof chrome.tabs?.connect !== 'function') return;
+    const port = chrome.tabs.connect(tabId, { name: 'zenmode-preview' });
+    // The content-script side clears the hover highlight when this port
+    // disconnects (popup close); nothing to do here beyond opening it.
+    void port;
+  } catch (err) {
+    // Port unavailable (e.g. unsupported context) — hover previews simply skip.
+  }
+}
+
+function sendClearHighlight() {
+  try {
+    if (activeInspectorTabId == null || typeof chrome?.tabs?.sendMessage !== 'function') return;
+    chrome.tabs.sendMessage(activeInspectorTabId, { type: 'CLEAR_HIGHLIGHT' });
+  } catch (err) {
+    // Best-effort cleanup only.
+  }
+}
+
+function hidePreviewHint(item) {
+  const hint = item.querySelector(':scope > .option-meta > .option-preview-hint');
+  if (!hint) return;
+  hint.hidden = true;
+  hint.textContent = '';
+  hint.classList.remove('is-visible', 'is-hidden', 'is-muted');
+}
+
+function applyPreviewHint(item, response) {
+  const hint = item.querySelector(':scope > .option-meta > .option-preview-hint');
+  if (!hint) return;
+
+  let text;
+  let cls = 'is-muted';
+  switch (response && response.status) {
+    case 'visible':
+      text = response.count > 1 ? `${response.count} on page` : 'Highlighted';
+      cls = 'is-visible';
+      break;
+    case 'hidden':
+      text = 'Hidden';
+      cls = 'is-hidden';
+      break;
+    case 'offscreen':
+      text = 'Off-screen';
+      break;
+    case 'not-found':
+      text = 'Not on page';
+      break;
+    case 'action':
+      text = 'Action';
+      break;
+    default:
+      hint.hidden = true;
+      return;
+  }
+
+  hint.textContent = text;
+  hint.classList.remove('is-visible', 'is-hidden', 'is-muted');
+  hint.classList.add(cls);
+  hint.hidden = false;
+}
+
+async function requestHoverPreview(item) {
+  if (!item || !item.isConnected) return;
+  const fullId = item.dataset.fullId;
+  if (!fullId) return;
+
+  const section = item.closest('.category-section');
+  const category = section ? (section.querySelector('.category-title')?.textContent || '') : '';
+  const labelEl = item.querySelector('.option-label');
+  const label = labelEl ? labelEl.textContent : fullId;
+
+  const seq = (hoverPreviewTokens.get(item) || 0) + 1;
+  hoverPreviewTokens.set(item, seq);
+
+  let selectors = [];
+  try {
+    const map = await loadSiteSelectors(activeInspectorSiteKey);
+    selectors = map[fullId] || [];
+  } catch (err) {
+    selectors = [];
+  }
+
+  // Drop this request if the pointer moved on while selectors were loading.
+  if (hoverPreviewTokens.get(item) !== seq || hoverPreviewItem !== item) return;
+
+  const message = {
+    type: 'HIGHLIGHT_OPTION',
+    fullId,
+    label,
+    category,
+    selectors,
+    isAction: selectors.length === 0,
+  };
+
+  try {
+    const response = await chrome.tabs.sendMessage(activeInspectorTabId, message);
+    if (hoverPreviewTokens.get(item) !== seq || hoverPreviewItem !== item) return;
+    applyPreviewHint(item, response);
+  } catch (err) {
+    // Tab unreachable: leave the hint hidden rather than guessing a status.
+  }
+}
+
+function setupHoverPreview(config) {
+  const container = document.getElementById('options-container');
+  if (!container || container.dataset.hoverPreviewBound === 'true') return;
+  container.dataset.hoverPreviewBound = 'true';
+
+  container.addEventListener('mouseover', (e) => {
+    const item = e.target.closest('.option-item');
+    if (!item || !container.contains(item)) return;
+    if (hoverPreviewItem === item) return;
+    if (hoverPreviewItem && hoverPreviewItem !== item) {
+      hidePreviewHint(hoverPreviewItem);
+      sendClearHighlight();
+    }
+    hoverPreviewItem = item;
+    requestHoverPreview(item);
+  });
+
+  container.addEventListener('mouseout', (e) => {
+    const item = e.target.closest('.option-item');
+    if (!item) return;
+    const related = e.relatedTarget;
+    if (related && item.contains(related)) return;
+    if (hoverPreviewItem !== item) return;
+    hoverPreviewItem = null;
+    hidePreviewHint(item);
+    sendClearHighlight();
+  });
+}
+
+async function startElementPicker(config) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || tab.id == null) {
+    showStatusToast('Reload the tab to pick elements.', true);
+    return false;
+  }
+
+  let selectorsByKey = {};
+  try {
+    selectorsByKey = await loadSiteSelectors(config.siteKey);
+  } catch (err) {
+    selectorsByKey = {};
+  }
+
+  const options = [];
+  let order = 0;
+  config.categories.forEach(category => {
+    category.options.forEach(opt => {
+      const fullId = `${config.prefix}_${category.name.toLowerCase()}_${opt.id}`;
+      const inputType = opt.type || 'checkbox';
+      const hideable = inputType === 'checkbox'
+        && opt.id !== 'videosPerRowAuto'
+        && opt.id !== 'redirectToWatch';
+      if (!hideable) return;
+      options.push({
+        fullId,
+        label: opt.label,
+        category: category.name,
+        id: opt.id,
+        indent: opt.indent === true,
+        order: order++,
+      });
+    });
+  });
+
+  try {
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      type: 'START_ELEMENT_PICKER',
+      siteKey: config.siteKey,
+      options,
+      selectorsByKey,
+    });
+    if (!response || response.ok !== true) throw new Error('picker did not start');
+    try { window.close(); } catch (err) { /* window.close may be blocked */ }
+    return true;
+  } catch (err) {
+    showStatusToast('Reload the tab to pick elements.', true);
+    return false;
+  }
+}
+
 async function initPopup() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
@@ -377,6 +786,18 @@ async function initPopup() {
   const pickBtn = document.getElementById('pick-element-btn');
   if (pickBtn) {
     pickBtn.hidden = !(config && config.inspector === true);
+    if (config && config.inspector === true) {
+      pickBtn.addEventListener('click', () => {
+        startElementPicker(config);
+      });
+    }
+  }
+
+  if (config && config.inspector === true) {
+    activeInspectorTabId = tab?.id ?? null;
+    activeInspectorSiteKey = config.siteKey;
+    openInspectorPort(activeInspectorTabId);
+    setupHoverPreview(config);
   }
 
   if (config) {
@@ -570,6 +991,8 @@ async function renderOptions(siteKey, config, container) {
         input.addEventListener('change', (e) => {
           saveSetting(siteKey, fullId, e.target.checked);
           updateUiState(siteKey, config);
+          // Keep an active hover preview in sync with the new state.
+          if (hoverPreviewItem === itemDiv) requestHoverPreview(itemDiv);
         });
 
         const slider = document.createElement('span');

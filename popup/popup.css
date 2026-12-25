@@ -329,6 +329,26 @@ main {
   white-space: nowrap;
 }
 
+/* Hover-preview hint states (Slice 2): visible = emerald, hidden = amber,
+   muted = the neutral slate base defined above. */
+.option-preview-hint.is-visible {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #34d399; /* Emerald-400 */
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.option-preview-hint.is-hidden {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fbbf24; /* Amber-400 */
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.option-preview-hint.is-muted {
+  border-color: #475569; /* Slate-600 */
+  color: #94a3b8; /* Slate-400 */
+  background: #1e293b; /* Slate-800 */
+}
+
 .option-label {
   font-size: 14px;
   font-weight: 500;

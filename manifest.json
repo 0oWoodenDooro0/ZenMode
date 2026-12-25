@@ -41,6 +41,7 @@
       ],
       "js": [
         "core/content.js",
+        "core/inspector.js",
         "sites/youtube/main.js"
       ],
       "css": [
@@ -54,6 +55,7 @@
       ],
       "js": [
         "core/content.js",
+        "core/inspector.js",
         "sites/twitch/main.js"
       ],
       "css": [
@@ -67,6 +69,7 @@
       ],
       "js": [
         "core/content.js",
+        "core/inspector.js",
         "sites/bilibili/main.js"
       ],
       "css": [

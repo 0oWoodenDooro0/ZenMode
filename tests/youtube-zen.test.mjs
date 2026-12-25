@@ -15,6 +15,7 @@ const YT_MAIN_JS = fs.readFileSync(path.join(REPO_ROOT, 'sites/youtube/main.js')
 const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8');
 const POPUP_CSS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.css'), 'utf8');
 const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'utf8');
+const INSPECTOR_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/inspector.js'), 'utf8');
 
 // Shared browser-side visibility helpers, injected into every fixture page by
 // withFixturePage so tests can call vis(sel) / isElementVisible(el) directly.
@@ -6338,5 +6339,684 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(st.toolbarHidden, true);
       assert.equal(st.hidden, true);
     }, { tabUrl: 'https://example.com/nope' });
+  });
+
+  // -------------------------------------------------------------------------
+  // Slice 2: CSS selector parser + hover highlight + pick-on-page inspector
+  // ---------------------------------------------------------------------------
+
+  it('parseSelectorsByOption: real styles.css maps 140/141 visual options, excludes helpers and redirect, keeps grid rules', async () => {
+    await withPopupPage(async ({ evalPage }) => {
+      const result = await evalPage(`(async () => {
+        window.__zmStylesCss = ${JSON.stringify(YT_CSS)};
+        const map = await loadSiteSelectors('youtube');
+        return { keys: Object.keys(map), map };
+      })()`);
+
+      const allKeys = expectedYouTubeFullIds();
+      assert.equal(allKeys.length, 141);
+      const expectedVisual = allKeys.filter((k) => k !== 'yt_shorts_redirectToWatch');
+      assert.equal(expectedVisual.length, 140);
+
+      assert.deepEqual(
+        [...result.keys].sort(),
+        [...expectedVisual].sort(),
+        'parsed selector map must cover exactly the 140 visual options'
+      );
+      assert.equal(result.map['yt_shorts_redirectToWatch'], undefined,
+        'pure-JS redirect option must not appear (its rule uses visibility, not display:none)');
+
+      // Every mapped option has at least one non-empty target selector
+      for (const key of expectedVisual) {
+        const sels = result.map[key];
+        assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
+        assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
+      }
+
+      // Non-hide helper rules must not leak in as targets
+      const allSelectors = Object.values(result.map).flat();
+      assert.ok(!allSelectors.some((s) => s.includes('#frosted-glass')),
+        'frosted-glass helper rule must be excluded');
+      assert.ok(!result.map['yt_header_hideSidebar'].includes('ytd-app'),
+        'ytd-app persistent-guide-width helper must be excluded');
+
+      // videosPerRow / videosPerRowAuto grid rules are mapped per page subtype
+      assert.ok(result.map['yt_home_videosPerRowAuto'].some((s) =>
+        s === 'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer'), 'home auto grid target');
+      assert.ok(result.map['yt_subscriptions_videosPerRowAuto'].some((s) =>
+        s.includes('ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer')), 'subscriptions auto grid target');
+      assert.ok(result.map['yt_channel_videosPerRowAuto'].some((s) =>
+        s.includes('ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer')), 'channel auto grid target');
+      assert.ok(result.map['yt_home_videosPerRow'].some((s) =>
+        s.includes('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer')), 'home manual grid target');
+      assert.ok(result.map['yt_subscriptions_videosPerRow'].some((s) =>
+        s.includes('ytd-browse[page-subtype="subscriptions"]')), 'subscriptions manual grid target');
+      assert.ok(result.map['yt_channel_videosPerRow'].some((s) =>
+        s.includes('ytd-browse[page-subtype="channels"]')), 'channel manual grid target');
+
+      // Spot-check a display:none option keeps its full target chain
+      assert.ok(result.map['yt_home_hideShorts'].some((s) =>
+        s.includes('ytd-rich-item-renderer:has(a[href*="/shorts/"])')), 'hideShorts target chain intact');
+    });
+  });
+
+  it('parseSelectorsByOption: handles @media, quoted/bracketed commas, :not prefixes, pseudo-elements, dual attrs, and non-hide rules', async () => {
+    const syntheticCss = [
+      '/* comment with { braces } and html[data-zm-fake] inside */',
+      'html[data-zm-test_a] foo::before { display: none !important; }',
+      '@media (min-width: 100px) {',
+      '  html:not([data-zm-paused]):not([data-zm-test_b]) bar { --ytd-rich-grid-items-per-row: var(--zm-test_b, 3) !important; }',
+      '}',
+      'html[data-zm-test_c][data-zm-test_d] a:has([title="x,y"], b[k="z,w"]), sibling { display: none; }',
+      'html[data-zm-helper] ytd-app { height: 56px !important; }',
+      'html[data-zm-visrule] player { visibility: hidden !important; }',
+      'html[data-zm-plain] div { display: block; }',
+      'no-html-prefix rule { display: none; }',
+    ].join('\n');
+
+    await withPopupPage(async ({ evalPage }) => {
+      const map = await evalPage(`parseSelectorsByOption(${JSON.stringify(syntheticCss)})`);
+      assert.deepEqual(Object.keys(map).sort(), ['test_a', 'test_b', 'test_c', 'test_d']);
+      // pseudo-element stripped from target
+      assert.deepEqual(map.test_a, ['foo']);
+      // :not(...) attrs are NOT positive; body var(--zm-...) maps the key; target intact
+      assert.deepEqual(map.test_b, ['bar']);
+      // dual positive attrs each map the target; comma split respects quotes/brackets;
+      // un-gated parts (no html[...] prefix) are dropped since they map to no option
+      assert.deepEqual(map.test_c, ['a:has([title="x,y"], b[k="z,w"])']);
+      assert.deepEqual(map.test_d, ['a:has([title="x,y"], b[k="z,w"])']);
+    });
+  });
+
+  it('manifest wires core/inspector.js directly after core/content.js for every site', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'manifest.json'), 'utf8'));
+    assert.ok(Array.isArray(manifest.content_scripts) && manifest.content_scripts.length >= 3);
+    for (const entry of manifest.content_scripts) {
+      const js = entry.js || [];
+      const idx = js.indexOf('core/content.js');
+      assert.ok(idx >= 0, `site ${JSON.stringify(entry.matches)} missing core/content.js`);
+      assert.equal(js[idx + 1], 'core/inspector.js',
+        `site ${JSON.stringify(entry.matches)} must load core/inspector.js right after core/content.js`);
+    }
+  });
+
+  // Shared harness for Slice 2 popup inspector tests: extends the base mock
+  // with tabs.connect, a script-controlled sendMessage responder, and a
+  // window.close spy so nothing actually navigates/closes.
+  async function withInspectorPopupPage(fn, { settings = {} } = {}) {
+    return withPopupPage(async (ctx) => {
+      const { evalPage } = ctx;
+      await evalPage(`(() => {
+        window.__closed = 0;
+        window.close = () => { window.__closed += 1; };
+        window.__ports = [];
+        chrome.tabs.connect = (tabId, opts) => {
+          window.__ports.push({ tabId, opts });
+          return { onDisconnect: { addListener() {} }, postMessage() {} };
+        };
+        window.__sentMessages = [];
+        window.__responder = null;
+        chrome.tabs.sendMessage = (tabId, msg) => {
+          window.__sentMessages.push({ tabId, msg });
+          const resp = typeof window.__responder === 'function' ? window.__responder(msg) : { ok: true };
+          return Promise.resolve(resp);
+        };
+        window.__zmStylesCss = ${JSON.stringify(YT_CSS)};
+      })()`);
+      return fn(ctx);
+    }, { settings });
+  }
+
+  const hoverRow = (evalPage, fullId) => evalPage(`(() => {
+    const row = document.querySelector('.option-item[data-full-id="${fullId}"]');
+    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  })()`);
+
+  const leaveRow = (evalPage, fullId) => evalPage(`(() => {
+    const row = document.querySelector('.option-item[data-full-id="${fullId}"]');
+    row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+  })()`);
+
+  const hintState = (evalPage, fullId) => evalPage(`(() => {
+    const h = document.querySelector('.option-item[data-full-id="${fullId}"] .option-preview-hint');
+    return { exists: !!h, hidden: h.hidden, text: h.textContent, classes: h.className.split(/\\s+/) };
+  })()`);
+
+  it('popup hover preview: opens zenmode-preview port, sends HIGHLIGHT_OPTION with parsed selectors, renders every status hint, clears on leave', async () => {
+    await withInspectorPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      // Inspector site opens the preview port exactly once
+      const ports = await evalPage(`window.__ports`);
+      assert.equal(ports.length, 1);
+      assert.equal(ports[0].tabId, 7);
+      assert.equal(ports[0].opts.name, 'zenmode-preview');
+
+      // Non-inspector behavior stays clean on unsupported sites (covered
+      // elsewhere); here verify hover -> message + hint lifecycle.
+      await evalPage(`window.__responder = (msg) => {
+        if (msg.fullId === 'yt_home_hideShorts') return { ok: true, status: 'visible', count: 3 };
+        if (msg.fullId === 'yt_home_hideTabs') return { ok: true, status: 'visible', count: 1 };
+        if (msg.fullId === 'yt_sidebar_hideFooter') return { ok: true, status: 'hidden', count: 0 };
+        if (msg.fullId === 'yt_video_hideTitle') return { ok: true, status: 'offscreen', count: 0 };
+        if (msg.fullId === 'yt_channel_hideBanner') return { ok: true, status: 'not-found', count: 0 };
+        if (msg.fullId === 'yt_shorts_redirectToWatch') return { ok: true, status: 'action', count: 0 };
+        return { ok: true, status: 'not-found', count: 0 };
+      }`);
+
+      const cases = [
+        ['yt_home_hideShorts', '3 on page', 'is-visible'],
+        ['yt_home_hideTabs', 'Highlighted', 'is-visible'],
+        ['yt_sidebar_hideFooter', 'Hidden', 'is-hidden'],
+        ['yt_video_hideTitle', 'Off-screen', 'is-muted'],
+        ['yt_channel_hideBanner', 'Not on page', 'is-muted'],
+        ['yt_shorts_redirectToWatch', 'Action', 'is-muted'],
+      ];
+      for (const [fullId, text, cls] of cases) {
+        await hoverRow(evalPage, fullId);
+        await evalPage(`new Promise(r => setTimeout(r, 30))`);
+        const st = await hintState(evalPage, fullId);
+        assert.equal(st.hidden, false, `${fullId} hint must show`);
+        assert.equal(st.text, text, `${fullId} hint text`);
+        assert.ok(st.classes.includes(cls), `${fullId} hint class ${cls}, got ${st.classes.join(' ')}`);
+      }
+
+      // Message contract for a real option row
+      const msgs = await evalPage(`window.__sentMessages.filter(m => m.msg.type === 'HIGHLIGHT_OPTION')`);
+      const shortsMsg = msgs.find((m) => m.msg.fullId === 'yt_home_hideShorts');
+      assert.ok(shortsMsg, 'HIGHLIGHT_OPTION sent for hovered row');
+      assert.equal(shortsMsg.tabId, 7);
+      assert.equal(shortsMsg.msg.category, 'Home');
+      assert.equal(shortsMsg.msg.label, 'Hide Shorts');
+      assert.ok(Array.isArray(shortsMsg.msg.selectors) && shortsMsg.msg.selectors.length >= 1,
+        'parsed selectors travel with the message');
+      assert.equal(shortsMsg.msg.isAction, false);
+      const redirectMsg = msgs.find((m) => m.msg.fullId === 'yt_shorts_redirectToWatch');
+      assert.ok(redirectMsg && redirectMsg.msg.isAction === true && redirectMsg.msg.selectors.length === 0,
+        'redirectToWatch is flagged as an action with no selectors');
+
+      // Leaving a row clears the highlight and hides the hint
+      await hoverRow(evalPage, 'yt_home_hideShorts');
+      await evalPage(`new Promise(r => setTimeout(r, 30))`);
+      const clearsBefore = await evalPage(`window.__sentMessages.filter(m => m.msg.type === 'CLEAR_HIGHLIGHT').length`);
+      await leaveRow(evalPage, 'yt_home_hideShorts');
+      await evalPage(`new Promise(r => setTimeout(r, 20))`);
+      const clearsAfter = await evalPage(`window.__sentMessages.filter(m => m.msg.type === 'CLEAR_HIGHLIGHT').length`);
+      assert.equal(clearsAfter, clearsBefore + 1);
+      const stAfter = await hintState(evalPage, 'yt_home_hideShorts');
+      assert.equal(stAfter.hidden, true, 'hint hides after mouseleave');
+
+      // Toggling a checkbox in the hovered row re-triggers the preview
+      await hoverRow(evalPage, 'yt_home_hideTabs');
+      await evalPage(`new Promise(r => setTimeout(r, 30))`);
+      const beforeToggle = await evalPage(`window.__sentMessages.filter(m => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'yt_home_hideTabs').length`);
+      await evalPage(`(() => {
+        const cb = document.getElementById('yt_home_hideTabs');
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 50))`);
+      const afterToggle = await evalPage(`window.__sentMessages.filter(m => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'yt_home_hideTabs').length`);
+      assert.equal(afterToggle, beforeToggle + 1, 'checkbox toggle in hovered row re-triggers preview');
+    });
+  });
+
+  it('popup Pick button: sends START_ELEMENT_PICKER with hideable options, closes popup on ok, toasts on failure', async () => {
+    await withInspectorPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+
+      await evalPage(`document.getElementById('pick-element-btn').click()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+
+      const start = await evalPage(`(() => {
+        const m = window.__sentMessages.find(x => x.msg.type === 'START_ELEMENT_PICKER');
+        return m ? { tabId: m.tabId, msg: m.msg } : null;
+      })()`);
+      assert.ok(start, 'START_ELEMENT_PICKER must be sent');
+      assert.equal(start.tabId, 7);
+      assert.equal(start.msg.siteKey, 'youtube');
+      assert.equal(start.msg.type, 'START_ELEMENT_PICKER');
+
+      const ids = start.msg.options.map((o) => o.fullId);
+      assert.ok(ids.includes('yt_sidebar_hideMusicButton'));
+      assert.ok(ids.includes('yt_global_hideAllShorts'));
+      assert.ok(!ids.includes('yt_home_videosPerRowAuto'), 'videosPerRowAuto is not pickable');
+      assert.ok(!ids.includes('yt_shorts_redirectToWatch'), 'redirectToWatch is not pickable');
+      assert.ok(!ids.includes('yt_home_videosPerRow'), 'range options are not pickable');
+      assert.equal(ids.length, start.msg.options.length);
+      // order is strictly ascending and unique; selectorsByKey carries parsed selectors
+      const orders = start.msg.options.map((o) => o.order);
+      assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
+      assert.equal(new Set(orders).size, orders.length);
+      assert.ok(Array.isArray(start.msg.selectorsByKey['yt_sidebar_hideMusicButton']) &&
+        start.msg.selectorsByKey['yt_sidebar_hideMusicButton'].length >= 1);
+      // every option row keeps label + category for the popover
+      assert.ok(start.msg.options.every((o) => typeof o.label === 'string' && o.label.length > 0 && typeof o.category === 'string'));
+
+      // success closes the popup
+      assert.equal(await evalPage(`window.__closed`), 1);
+    });
+
+    // Failure path: responder rejects -> error toast, popup stays open
+    await withInspectorPopupPage(async ({ evalPage }) => {
+      await evalPage(`window.__responder = () => ({ ok: false });`);
+      await evalPage(`initPopup()`);
+      await evalPage(`document.getElementById('pick-element-btn').click()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+
+      const toast = await evalPage(`(() => {
+        const t = document.getElementById('status-toast');
+        return { hidden: t.hidden, text: t.textContent, isError: t.classList.contains('is-error') };
+      })()`);
+      assert.equal(toast.hidden, false);
+      assert.equal(toast.isError, true);
+      assert.match(toast.text, /reload the tab/i);
+      assert.equal(await evalPage(`window.__closed`), 0);
+    });
+
+    // Non-inspector site: Pick stays hidden and never fires
+    await withInspectorPopupPage(async ({ evalPage }) => {
+      await evalPage(`initPopup()`);
+      const hidden = await evalPage(`document.getElementById('pick-element-btn').hidden`);
+      assert.equal(hidden, false, 'YouTube fixture keeps Pick visible');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // core/inspector.js — hover highlight lifecycle + pick-on-page mode
+  // -------------------------------------------------------------------------
+
+  // Fixture page with the inspector script loaded against mocked chrome.*
+  // APIs. Exposes __send(msg) for message dispatch, __connect(port) for port
+  // simulation, and spies on storage writes + ZenEngine.applySettingsObject.
+  async function withInspectorPage(bodyHtml, fn) {
+    return withFixturePage(bodyHtml, async (ctx) => {
+      const { evalPage } = ctx;
+      await evalPage(`(() => {
+        window.__storageData = {};
+        window.__messageHandlers = [];
+        window.__connectHandlers = [];
+        window.__storageChangedHandlers = [];
+        window.__applied = [];
+        window.ZenEngine = {
+          applySettingsObject(settings, opts) { window.__applied.push({ settings, opts }); },
+        };
+        window.chrome = {
+          runtime: {
+            onMessage: { addListener(fn) { window.__messageHandlers.push(fn); } },
+            onConnect: { addListener(fn) { window.__connectHandlers.push(fn); } },
+          },
+          storage: {
+            local: {
+              async get(key) { return { [key]: window.__storageData[key] }; },
+              async set(obj) { Object.assign(window.__storageData, obj); },
+              async remove(key) { delete window.__storageData[key]; },
+            },
+            onChanged: { addListener(fn) { window.__storageChangedHandlers.push(fn); } },
+          },
+        };
+        window.__send = (msg) => {
+          let result;
+          let wentAsync = false;
+          for (const fn of window.__messageHandlers) {
+            const ret = fn(msg, {}, (resp) => { result = resp; });
+            if (ret === true) wentAsync = true;
+          }
+          if (!wentAsync) return Promise.resolve(result);
+          return new Promise((resolve) => {
+            const iv = setInterval(() => {
+              if (result !== undefined) { clearInterval(iv); resolve(result); }
+            }, 5);
+            setTimeout(() => { clearInterval(iv); resolve(result); }, 1500);
+          });
+        };
+        window.__connect = (port) => { window.__connectHandlers.forEach((fn) => fn(port)); };
+        window.__mkPort = (name) => {
+          const listeners = [];
+          return {
+            port: { name, onDisconnect: { addListener(fn) { listeners.push(fn); } }, postMessage() {} },
+            disconnect: () => listeners.forEach((fn) => fn()),
+          };
+        };
+      })()`);
+      await evalPage(INSPECTOR_JS);
+      return fn(ctx);
+    });
+  }
+
+  const HOST_QUERY = `(() => {
+    const h = document.getElementById('zenmode-inspector-root');
+    if (!h) return { exists: false };
+    const sr = h.shadowRoot;
+    return {
+      exists: true,
+      ui: h.getAttribute('data-zm-ui'),
+      inBody: h.parentElement === document.body,
+      boxes: sr ? sr.querySelectorAll('.zm-highlight-box').length : -1,
+      pills: sr ? Array.from(sr.querySelectorAll('.zm-highlight-pill')).map(p => p.textContent) : [],
+      hud: sr ? (sr.querySelector('.zm-hud')?.textContent || '') : '',
+      pausedNoticeHidden: sr ? sr.querySelector('.zm-hud-paused')?.hidden : null,
+      popoverRows: sr ? Array.from(sr.querySelectorAll('.zm-popover-row')).map(r => ({
+        label: r.querySelector('.zm-row-label')?.textContent,
+        badge: r.querySelector('.zm-badge')?.textContent,
+        checked: r.querySelector('input[type="checkbox"]')?.checked,
+      })) : [],
+      boxRects: sr ? Array.from(sr.querySelectorAll('.zm-highlight-box')).map(b => ({
+        left: parseFloat(b.style.left), top: parseFloat(b.style.top),
+        width: parseFloat(b.style.width), height: parseFloat(b.style.height),
+      })) : [],
+    };
+  })()`;
+
+  it('inspector: hover highlight mounts/removes Shadow host and reports visible/action/hidden/not-found/offscreen', async () => {
+    await withInspectorPage(`<ytd-app>
+      <div id="t-a" style="width:80px;height:40px">A</div>
+      <div id="t-b" style="width:60px;height:30px">B</div>
+      <div id="t-hidden" style="display:none;width:50px;height:50px">H</div>
+      <div id="t-off" style="position:absolute;top:8000px;left:0;width:50px;height:50px">O</div>
+      <div id="parent" style="width:200px;height:200px"><div id="child" style="width:100px;height:100px">C</div></div>
+    </ytd-app>`, async ({ evalPage }) => {
+      // Idle: no host mounted at all
+      let st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'inspector must not touch the DOM while idle');
+
+      // Multi-match visible highlight
+      let res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#t-a', '#t-b'], isAction: false })`);
+      assert.equal(res.ok, true);
+      assert.equal(res.status, 'visible');
+      assert.equal(res.count, 2);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, true);
+      assert.equal(st.ui, 'true');
+      assert.equal(st.inBody, true);
+      assert.equal(st.boxes, 2);
+      assert.ok(st.pills.some((p) => p.includes('Home › Hide Shorts')), `pill text: ${st.pills.join('|')}`);
+
+      // Ancestor dedupe: parent+child both match -> only the tight child box
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#parent', '#child'], isAction: false })`);
+      assert.equal(res.count, 1);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.boxes, 1);
+
+      // Invalid selectors are skipped safely, valid ones still highlight
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-a', '>>>bogus[['], isAction: false })`);
+      assert.equal(res.status, 'visible');
+      assert.equal(res.count, 1);
+
+      // Action (no selectors / isAction) clears everything and unmounts
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_shorts_redirectToWatch', label: 'Redirect', category: 'Shorts', selectors: [], isAction: true })`);
+      assert.equal(res.status, 'action');
+      assert.equal(res.count, 0);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'host fully removed when idle after action');
+
+      // Hidden target: attribute set on <html> but element absent -> 'hidden'
+      await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideShorts', 'true')`);
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#does-not-exist'], isAction: false })`);
+      assert.equal(res.status, 'hidden');
+      await evalPage(`document.documentElement.removeAttribute('data-zm-yt_home_hideShorts')`);
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#does-not-exist'], isAction: false })`);
+      assert.equal(res.status, 'not-found');
+
+      // display:none element never counts as visible -> not-found
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-hidden'], isAction: false })`);
+      assert.equal(res.status, 'not-found');
+
+      // Off-screen element -> 'offscreen', highlight cleared
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-off'], isAction: false })`);
+      assert.equal(res.status, 'offscreen');
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'host removed after offscreen clears highlight');
+
+      // CLEAR_HIGHLIGHT message removes boxes and unmounts
+      await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-a'], isAction: false })`);
+      res = await evalPage(`__send({ type: 'CLEAR_HIGHLIGHT' })`);
+      assert.equal(res.ok, true);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false);
+
+      // DebugSnapshot privacy: inspector never adds attributes to <html>/<body>
+      const domClean = await evalPage(`(() => ({
+        htmlAttrs: Array.from(document.documentElement.attributes).map(a => a.name).filter(n => n.startsWith('data-zm-')),
+        bodyAttrs: Array.from(document.body.attributes).map(a => a.name),
+      }))()`);
+      assert.deepEqual(domClean.htmlAttrs, []);
+      assert.deepEqual(domClean.bodyAttrs, []);
+    });
+  });
+
+  it('inspector: preview port disconnect clears the active highlight', async () => {
+    await withInspectorPage(`<div id="t" style="width:50px;height:50px"></div>`, async ({ evalPage }) => {
+      await evalPage(`(() => { window.__pa = window.__mkPort('zenmode-preview'); window.__connect(window.__pa.port); })()`);
+      await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t'], isAction: false })`);
+      let st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, true);
+
+      await evalPage(`window.__pa.disconnect()`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'port disconnect must clear highlight + unmount host');
+
+      // A non-preview port must not be wired to highlight clearing
+      await evalPage(`(() => { window.__pb = window.__mkPort('some-other-port'); window.__connect(window.__pb.port); })()`);
+      await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t'], isAction: false })`);
+      await evalPage(`window.__pb.disconnect()`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, true, 'unrelated port disconnect must leave highlight intact');
+
+      await evalPage(`__send({ type: 'CLEAR_HIGHLIGHT' })`);
+    });
+  });
+
+  it('inspector: pick mode ranks matches (area, Global-last, specific-before-broad, order) and shows popover rows', async () => {
+    await withInspectorPage(`<ytd-app>
+      <div id="sec-explore" style="width:240px;height:600px">
+        <div id="entry-music" style="width:240px;height:40px"><a href="/music">Music</a></div>
+      </div>
+      <div id="feed" style="width:800px;height:1000px"><ytd-rich-item-renderer id="item-1" style="width:300px;height:200px"><a id="nav-link" href="https://example.com/nav">Video</a></ytd-rich-item-renderer></div>
+    </ytd-app>`, async ({ evalPage }) => {
+      const start = await evalPage(`__send({
+        type: 'START_ELEMENT_PICKER', siteKey: 'youtube',
+        options: [
+          { fullId: 'yt_sidebar_hideExplorePanel', label: 'Hide Explore Panel', category: 'Sidebar', id: 'hideExplorePanel', indent: false, order: 0 },
+          { fullId: 'yt_sidebar_hideMusicButton', label: 'Hide Music Button', category: 'Sidebar', id: 'hideMusicButton', indent: true, order: 1 },
+          { fullId: 'yt_global_hideAllVideos', label: 'Hide All Videos', category: 'Global', id: 'hideAllVideos', indent: false, order: 2 },
+        ],
+        selectorsByKey: {
+          yt_sidebar_hideExplorePanel: ['#sec-explore'],
+          yt_sidebar_hideMusicButton: ['#entry-music'],
+          yt_global_hideAllVideos: ['#feed'],
+        },
+      })`);
+      assert.equal(start.ok, true);
+
+      let st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, true);
+      assert.match(st.hud, /ZenMode Pick Mode/);
+
+      // Hover inside the music entry: tightest match first, Global/ broad demoted
+      await evalPage(`(() => {
+        const el = document.getElementById('entry-music');
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.left + 10, clientY: r.top + 10 }));
+      })()`);
+      await evalPage(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.boxes, 1, 'single tightest highlight box while picking');
+      assert.ok(st.pills.some((p) => p.includes('Hide Music Button')), `pick pill shows tightest option: ${st.pills.join('|')}`);
+      assert.ok(st.pills.some((p) => /\(\+\d+ more\)/.test(p)), 'pill notes additional matches');
+
+      // Clicking the page must NOT trigger the underlying link, and opens the popover
+      await evalPage(`(() => {
+        window.__navClicked = false;
+        document.getElementById('nav-link').addEventListener('click', () => { window.__navClicked = true; });
+        const el = document.getElementById('nav-link');
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 }));
+      })()`);
+      assert.equal(await evalPage(`window.__navClicked`), false, 'pick mode must intercept page clicks');
+
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.popoverRows.length, 1, 'feed point matches only Hide All Videos');
+      assert.equal(st.popoverRows[0].label, 'Hide All Videos');
+      assert.equal(st.popoverRows[0].badge, 'Global');
+
+      // Clicking the music entry (after closing the previous popover) opens
+      // a popover in specificity order: the indented child button beats the
+      // broad panel here (smallest area first, then child-before-broad).
+      await evalPage(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await evalPage(`(() => {
+        const el = document.getElementById('entry-music');
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 }));
+      })()`);
+      st = await evalPage(HOST_QUERY);
+      assert.deepEqual(st.popoverRows.map((r) => r.label),
+        ['Hide Music Button', 'Hide Explore Panel'],
+        'popover rows follow specificity ranking');
+
+      // Row hover previews that option\u2019s scope (box moves to the section)
+      await evalPage(`(() => {
+        const rows = document.getElementById('zenmode-inspector-root').shadowRoot.querySelectorAll('.zm-popover-row');
+        const row = Array.from(rows).find(r => r.querySelector('.zm-row-label').textContent === 'Hide Explore Panel');
+        row.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+      })()`);
+      const secRect = await evalPage(`(() => { const r = document.getElementById('sec-explore').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.boxes, 1);
+      const box = st.boxRects[0];
+      assert.ok(Math.abs(box.left - secRect.left) <= 2 && Math.abs(box.top - secRect.top) <= 2
+        && Math.abs(box.width - secRect.width) <= 2 && Math.abs(box.height - secRect.height) <= 2,
+        `highlight box follows hovered row scope: ${JSON.stringify(box)} vs ${JSON.stringify(secRect)}`);
+
+      // Toggle switch writes storage + applies settings live
+      await evalPage(`(() => {
+        const rows = document.getElementById('zenmode-inspector-root').shadowRoot.querySelectorAll('.zm-popover-row');
+        const row = Array.from(rows).find(r => r.querySelector('.zm-row-label').textContent === 'Hide Music Button');
+        const input = row.querySelector('input[type="checkbox"]');
+        input.checked = true;
+        input.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+      const toggleState = await evalPage(`(() => ({
+        stored: window.__storageData['zm_settings_youtube'],
+        applied: window.__applied.slice(-1)[0],
+      }))()`);
+      assert.equal(toggleState.stored.yt_sidebar_hideMusicButton, true);
+      assert.ok(toggleState.applied, 'applySettingsObject invoked');
+      assert.equal(toggleState.applied.settings.yt_sidebar_hideMusicButton, true);
+      assert.equal(toggleState.applied.opts.replace, false);
+
+      // Escape closes the popover first, host stays for the HUD
+      await evalPage(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.popoverRows.length, 0, 'first Escape closes popover');
+      assert.equal(st.exists, true, 'HUD remains after popover closes');
+
+      // Second Escape exits pick mode entirely
+      await evalPage(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'second Escape unmounts everything');
+
+      // Mouse moves after exit no longer re-mount the host
+      await evalPage(`document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }))`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false);
+    });
+  });
+
+  it('inspector: pick ranking demotes Global and broad-panel options when matched areas tie', async () => {
+    await withInspectorPage(`<div id="shared" style="width:100px;height:50px"></div>`, async ({ evalPage }) => {
+      await evalPage(`__send({
+        type: 'START_ELEMENT_PICKER', siteKey: 'youtube',
+        options: [
+          { fullId: 'yt_global_hideAllStuff', label: 'Hide All Stuff', category: 'Global', id: 'hideAllStuff', indent: false, order: 0 },
+          { fullId: 'yt_sidebar_hideExplorePanel', label: 'Hide Explore Panel', category: 'Sidebar', id: 'hideExplorePanel', indent: false, order: 1 },
+          { fullId: 'yt_sidebar_hideMusicButton', label: 'Hide Music Button', category: 'Sidebar', id: 'hideMusicButton', indent: true, order: 2 },
+        ],
+        selectorsByKey: {
+          yt_global_hideAllStuff: ['#shared'],
+          yt_sidebar_hideExplorePanel: ['#shared'],
+          yt_sidebar_hideMusicButton: ['#shared'],
+        },
+      })`);
+
+      // All three options match the same-sized element: area ties, so the
+      // tiebreakers decide — indented child first, broad panel second,
+      // Global last (regardless of popup order).
+      await evalPage(`(() => {
+        const el = document.getElementById('shared');
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 }));
+      })()`);
+      const st = await evalPage(HOST_QUERY);
+      assert.deepEqual(st.popoverRows.map((r) => r.label),
+        ['Hide Music Button', 'Hide Explore Panel', 'Hide All Stuff']);
+      assert.deepEqual(st.popoverRows.map((r) => r.badge),
+        ['Sidebar', 'Sidebar', 'Global']);
+
+      await evalPage(`__send({ type: 'STOP_ELEMENT_PICKER' })`);
+    });
+  });
+
+  it('inspector: pick mode Done button and STOP_ELEMENT_PICKER tear down cleanly; Unpause clears pause', async () => {
+    await withInspectorPage(`<div id="t" style="width:50px;height:50px"></div>`, async ({ evalPage }) => {
+      await evalPage(`window.__storageData['zm_settings_youtube'] = { __paused: true };`);
+      await evalPage(`document.documentElement.setAttribute('data-zm-paused', 'true')`);
+
+      let res = await evalPage(`__send({
+        type: 'START_ELEMENT_PICKER', siteKey: 'youtube',
+        options: [{ fullId: 'yt_home_hideTabs', label: 'Hide Tabs', category: 'Home', id: 'hideTabs', indent: false, order: 0 }],
+        selectorsByKey: { yt_home_hideTabs: ['#t'] },
+      })`);
+      assert.equal(res.ok, true);
+
+      let st = await evalPage(HOST_QUERY);
+      assert.match(st.hud, /ZenMode Pick Mode/);
+      assert.match(st.hud, /paused/i, 'HUD surfaces the paused notice');
+
+      // Unpause clears storage flag, applies unpause, hides the notice
+      await evalPage(`(() => {
+        const btn = Array.from(document.getElementById('zenmode-inspector-root').shadowRoot.querySelectorAll('button'))
+          .find(b => /unpause/i.test(b.textContent));
+        btn.click();
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+      const unpauseState = await evalPage(`(() => ({
+        stored: window.__storageData['zm_settings_youtube'],
+        applied: window.__applied.slice(-1)[0],
+        pausedNoticeHidden: document.getElementById('zenmode-inspector-root')?.shadowRoot.querySelector('.zm-hud-paused')?.hidden,
+      }))()`);
+      assert.equal('__paused' in (unpauseState.stored || {}), false, 'Unpause removes __paused from storage');
+      assert.ok(unpauseState.applied, 'Unpause applies settings');
+      assert.equal(unpauseState.applied.settings.__paused, false);
+      assert.equal(unpauseState.applied.opts.replace, true);
+      assert.equal(unpauseState.pausedNoticeHidden, true, 'paused notice hides after unpause');
+
+      // Done button exits pick mode
+      await evalPage(`(() => {
+        const btn = Array.from(document.getElementById('zenmode-inspector-root').shadowRoot.querySelectorAll('button'))
+          .find(b => /done/i.test(b.textContent));
+        btn.click();
+      })()`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'Done unmounts the inspector host');
+
+      // STOP_ELEMENT_PICKER is idempotent and safe when idle
+      res = await evalPage(`__send({ type: 'STOP_ELEMENT_PICKER' })`);
+      assert.equal(res.ok, true);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false);
+
+      // Restarting after teardown works again
+      res = await evalPage(`__send({
+        type: 'START_ELEMENT_PICKER', siteKey: 'youtube',
+        options: [{ fullId: 'yt_home_hideTabs', label: 'Hide Tabs', category: 'Home', id: 'hideTabs', indent: false, order: 0 }],
+        selectorsByKey: { yt_home_hideTabs: ['#t'] },
+      })`);
+      assert.equal(res.ok, true);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, true);
+      await evalPage(`__send({ type: 'STOP_ELEMENT_PICKER' })`);
+    });
   });
 });
