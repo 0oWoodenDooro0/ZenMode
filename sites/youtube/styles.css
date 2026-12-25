@@ -435,6 +435,35 @@ html[data-zm-yt_search_hidePeopleAlsoSearchFor] ytd-search ytd-horizontal-card-l
   display: none !important;
 }
 
+/* Hide Search Ads */
+html[data-zm-yt_search_hideAds] ytd-search ytd-ad-slot-renderer,
+html[data-zm-yt_search_hideAds] ytd-search ytd-search-pyv-renderer,
+html[data-zm-yt_search_hideAds] ytd-search ytd-promoted-sparkles-text-search-renderer,
+html[data-zm-yt_search_hideAds] ytd-search ytd-in-feed-ad-layout-renderer,
+html[data-zm-yt_search_hideAds] ytd-search ytd-promoted-sparkles-web-renderer,
+html[data-zm-yt_search_hideAds] ytd-search ytd-promoted-video-renderer {
+  display: none !important;
+}
+
+/* Hide Filter Chips (keeps ytd-search-header-renderer #filter-button usable) */
+html[data-zm-yt_search_hideSearchChips] ytd-search ytd-search-header-renderer #chip-bar,
+html[data-zm-yt_search_hideSearchChips] ytd-search ytd-feed-filter-chip-bar-renderer,
+html[data-zm-yt_search_hideSearchChips] ytd-search chip-bar-view-model {
+  display: none !important;
+}
+
+/* Hide Official Cards */
+html[data-zm-yt_search_hideOfficialCards] ytd-search yt-official-card-view-model,
+html[data-zm-yt_search_hideOfficialCards] ytd-search ytd-universal-watch-card-renderer {
+  display: none !important;
+}
+
+/* Hide Search Shelves (keeps Shorts shelves, Ad shelves, and refinement card lists) */
+html[data-zm-yt_search_hideSearchShelves] ytd-search ytd-shelf-renderer:not(:has(ytd-reel-shelf-renderer)):not(:has(ytm-shorts-lockup-view-model)):not(:has(a[href*="/shorts"])):not(:has(ytd-ad-slot-renderer)):not(:has(ytd-search-refinement-card-renderer)),
+html[data-zm-yt_search_hideSearchShelves] ytd-search grid-shelf-view-model:not(:has(a[href*="/shorts"])):not(:has(ytm-shorts-lockup-view-model)):not(:has(ytd-ad-slot-renderer)):not(:has(ytd-search-refinement-card-renderer)) {
+  display: none !important;
+}
+
 /* Video */
 
 /* Hide Title */

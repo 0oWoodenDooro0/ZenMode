@@ -2057,6 +2057,180 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('search options hideAds, hideSearchChips, hideOfficialCards, and hideSearchShelves hide only Search-page targets while preserving organic results, Shorts, ads-exempt shelves, and other pages', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-search>
+          <ytd-search-header-renderer id="search-header">
+            <div id="chip-bar">Filter chips</div>
+            <button id="filter-button">Filters</button>
+          </ytd-search-header-renderer>
+          <ytd-feed-filter-chip-bar-renderer id="search-chip-bar"></ytd-feed-filter-chip-bar-renderer>
+          <chip-bar-view-model id="search-chip-vm"></chip-bar-view-model>
+          <ytd-item-section-renderer id="search-section">
+            <ytd-ad-slot-renderer id="search-ad-slot"></ytd-ad-slot-renderer>
+            <ytd-search-pyv-renderer id="search-pyv"></ytd-search-pyv-renderer>
+            <ytd-promoted-sparkles-text-search-renderer id="search-sparkles-text"></ytd-promoted-sparkles-text-search-renderer>
+            <ytd-in-feed-ad-layout-renderer id="search-infeed-ad"></ytd-in-feed-ad-layout-renderer>
+            <ytd-promoted-sparkles-web-renderer id="search-sparkles-web"></ytd-promoted-sparkles-web-renderer>
+            <ytd-promoted-video-renderer id="search-promoted-video"></ytd-promoted-video-renderer>
+            <ytd-video-renderer id="search-organic-video"></ytd-video-renderer>
+          </ytd-item-section-renderer>
+          <yt-official-card-view-model id="search-official-card"></yt-official-card-view-model>
+          <ytd-universal-watch-card-renderer id="search-universal-card"></ytd-universal-watch-card-renderer>
+          <ytd-channel-renderer id="search-channel-card"><a href="/channel/UC123">Channel</a></ytd-channel-renderer>
+          <ytd-shelf-renderer id="search-shelf-regular"><ytd-video-renderer></ytd-video-renderer></ytd-shelf-renderer>
+          <ytd-shelf-renderer id="search-shelf-reel"><ytd-reel-shelf-renderer></ytd-reel-shelf-renderer></ytd-shelf-renderer>
+          <ytd-shelf-renderer id="search-shelf-shortlink"><a href="/shorts/abc">Short</a></ytd-shelf-renderer>
+          <ytd-shelf-renderer id="search-shelf-lockup"><ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model></ytd-shelf-renderer>
+          <ytd-shelf-renderer id="search-shelf-ad"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-shelf-renderer>
+          <ytd-shelf-renderer id="search-shelf-refinement"><ytd-search-refinement-card-renderer></ytd-search-refinement-card-renderer></ytd-shelf-renderer>
+          <grid-shelf-view-model id="search-grid-regular"><a href="/watch?v=789">Regular grid</a></grid-shelf-view-model>
+          <grid-shelf-view-model id="search-grid-shortlink"><a href="/shorts/xyz">Short</a></grid-shelf-view-model>
+          <grid-shelf-view-model id="search-grid-lockup"><ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model></grid-shelf-view-model>
+          <grid-shelf-view-model id="search-grid-ad"><ytd-ad-slot-renderer></ytd-ad-slot-renderer></grid-shelf-view-model>
+          <grid-shelf-view-model id="search-grid-refinement"><ytd-search-refinement-card-renderer></ytd-search-refinement-card-renderer></grid-shelf-view-model>
+        </ytd-search>
+        <ytd-browse page-subtype="home">
+          <ytd-ad-slot-renderer id="home-ad"></ytd-ad-slot-renderer>
+          <ytd-feed-filter-chip-bar-renderer id="home-chip-bar"></ytd-feed-filter-chip-bar-renderer>
+          <yt-official-card-view-model id="home-official-card"></yt-official-card-view-model>
+          <ytd-shelf-renderer id="home-shelf"><div>Home shelf</div></ytd-shelf-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-ad-slot-renderer id="subs-ad"></ytd-ad-slot-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-shelf-renderer id="channel-shelf"><div>Channel shelf</div></ytd-shelf-renderer>
+        </ytd-browse>
+        <ytd-watch-flexy>
+          <div id="secondary">
+            <ytd-ad-slot-renderer id="watch-ad"></ytd-ad-slot-renderer>
+            <chip-bar-view-model id="watch-chip-vm"></chip-bar-view-model>
+            <ytd-shelf-renderer id="watch-shelf"><div>Watch shelf</div></ytd-shelf-renderer>
+          </div>
+        </ytd-watch-flexy>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const toggle = (attr, fn) => {
+            document.documentElement.setAttribute(attr, 'true');
+            const out = fn();
+            document.documentElement.removeAttribute(attr);
+            return out;
+          };
+
+          return {
+            hideAds: toggle('data-zm-yt_search_hideAds', () => ({
+              adSlot: vis('#search-ad-slot'),
+              pyv: vis('#search-pyv'),
+              sparklesText: vis('#search-sparkles-text'),
+              infeedAd: vis('#search-infeed-ad'),
+              sparklesWeb: vis('#search-sparkles-web'),
+              promotedVideo: vis('#search-promoted-video'),
+              organicPreserved: vis('#search-organic-video'),
+              sectionPreserved: vis('#search-section'),
+              homeAdUnaffected: vis('#home-ad'),
+              subsAdUnaffected: vis('#subs-ad'),
+              watchAdUnaffected: vis('#watch-ad'),
+            })),
+            hideSearchChips: toggle('data-zm-yt_search_hideSearchChips', () => ({
+              chipBar: vis('#chip-bar'),
+              feedFilterChipBar: vis('#search-chip-bar'),
+              chipViewModel: vis('#search-chip-vm'),
+              filterButtonPreserved: vis('#filter-button'),
+              headerPreserved: vis('#search-header'),
+              homeChipBarUnaffected: vis('#home-chip-bar'),
+              watchChipUnaffected: vis('#watch-chip-vm'),
+            })),
+            hideOfficialCards: toggle('data-zm-yt_search_hideOfficialCards', () => ({
+              officialCard: vis('#search-official-card'),
+              universalWatchCard: vis('#search-universal-card'),
+              organicVideoPreserved: vis('#search-organic-video'),
+              channelRendererPreserved: vis('#search-channel-card'),
+              homeOfficialUnaffected: vis('#home-official-card'),
+              watchShelfUnaffected: vis('#watch-shelf'),
+            })),
+            hideSearchShelves: toggle('data-zm-yt_search_hideSearchShelves', () => ({
+              regularShelf: vis('#search-shelf-regular'),
+              reelShelf: vis('#search-shelf-reel'),
+              shortLinkShelf: vis('#search-shelf-shortlink'),
+              lockupShelf: vis('#search-shelf-lockup'),
+              adShelf: vis('#search-shelf-ad'),
+              refinementShelf: vis('#search-shelf-refinement'),
+              regularGrid: vis('#search-grid-regular'),
+              shortLinkGrid: vis('#search-grid-shortlink'),
+              lockupGrid: vis('#search-grid-lockup'),
+              adGrid: vis('#search-grid-ad'),
+              refinementGrid: vis('#search-grid-refinement'),
+              organicVideoPreserved: vis('#search-organic-video'),
+              homeShelfUnaffected: vis('#home-shelf'),
+              channelShelfUnaffected: vis('#channel-shelf'),
+              watchShelfUnaffected: vis('#watch-shelf'),
+            })),
+          };
+        })()`);
+
+        assert.deepEqual(res.hideAds, {
+          adSlot: false,
+          pyv: false,
+          sparklesText: false,
+          infeedAd: false,
+          sparklesWeb: false,
+          promotedVideo: false,
+          organicPreserved: true,
+          sectionPreserved: true,
+          homeAdUnaffected: true,
+          subsAdUnaffected: true,
+          watchAdUnaffected: true,
+        });
+        assert.deepEqual(res.hideSearchChips, {
+          chipBar: false,
+          feedFilterChipBar: false,
+          chipViewModel: false,
+          filterButtonPreserved: true,
+          headerPreserved: true,
+          homeChipBarUnaffected: true,
+          watchChipUnaffected: true,
+        });
+        assert.deepEqual(res.hideOfficialCards, {
+          officialCard: false,
+          universalWatchCard: false,
+          organicVideoPreserved: true,
+          channelRendererPreserved: true,
+          homeOfficialUnaffected: true,
+          watchShelfUnaffected: true,
+        });
+        assert.deepEqual(res.hideSearchShelves, {
+          regularShelf: false,
+          reelShelf: true,
+          shortLinkShelf: true,
+          lockupShelf: true,
+          adShelf: true,
+          refinementShelf: true,
+          regularGrid: false,
+          shortLinkGrid: true,
+          lockupGrid: true,
+          adGrid: true,
+          refinementGrid: true,
+          organicVideoPreserved: true,
+          homeShelfUnaffected: true,
+          channelShelfUnaffected: true,
+          watchShelfUnaffected: true,
+        });
+      }
+    );
+  });
+
   it('header hide options (country code, logo doodle, search suggestions, notifications badge, sign-in button) hide targets without bleeding into siblings', async () => {
     await withFixturePage(
       `<ytd-masthead id="masthead-signedin">

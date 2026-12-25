@@ -90,6 +90,10 @@ const siteConfig = [
           { id: "hideAiSummaries", label: "Hide AI Summaries", default: false },
           { id: "hideChapters", label: "Hide Chapters", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
+          { id: "hideAds", label: "Hide Ads", default: false },
+          { id: "hideSearchChips", label: "Hide Filter Chips", default: false },
+          { id: "hideOfficialCards", label: "Hide Official Cards", default: false },
+          { id: "hideSearchShelves", label: "Hide Search Shelves", default: false },
         ]
       },
       {
