@@ -2680,9 +2680,360 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('video player overlay and control toggles hide only their targets, preserve core controls, and never bleed off the Watch page', async () => {
+    await withFixturePage(
+      `<ytd-watch-flexy id="watch">
+        <div id="player">
+          <div class="iv-branding" id="watermark"></div>
+          <div class="branding-img" id="branding-img"></div>
+          <button class="ytp-cards-button" id="info-cards-btn"></button>
+          <div class="ytp-cards-teaser" id="info-cards-teaser"></div>
+          <div class="ytp-suggested-action" id="suggested-action"></div>
+          <div class="ytp-fullscreen-grid" id="fullscreen-grid"></div>
+          <div class="ytp-fullscreen-quick-actions" id="fullscreen-quick"></div>
+          <button class="ytp-size-button" id="theater-btn"></button>
+          <button class="ytp-miniplayer-button" id="miniplayer-btn"></button>
+          <button class="ytp-remote-button" id="cast-btn"></button>
+          <button class="ytp-next-button" id="next-btn"></button>
+          <button class="ytp-play-button" id="play-btn"></button>
+          <div class="ytp-volume-area" id="volume-area"></div>
+          <button class="ytp-subtitles-button" id="subtitles-btn"></button>
+          <button class="ytp-settings-button" id="settings-btn"></button>
+          <button class="ytp-fullscreen-button" id="fullscreen-btn"></button>
+          <div class="ytp-endscreen-content" id="endscreen"></div>
+        </div>
+      </ytd-watch-flexy>
+      <ytd-browse page-subtype="channels" id="channel">
+        <div class="iv-branding" id="channel-watermark"></div>
+        <button class="ytp-size-button" id="channel-theater-btn"></button>
+        <div class="ytp-fullscreen-grid" id="channel-grid"></div>
+        <button class="ytp-remote-button" id="channel-cast-btn"></button>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const toggle = (attr, fn) => {
+            document.documentElement.setAttribute('data-zm-' + attr, 'true');
+            const out = fn();
+            document.documentElement.removeAttribute('data-zm-' + attr);
+            return out;
+          };
+          const preserved = () => ({
+            play: vis('#play-btn'),
+            volume: vis('#volume-area'),
+            subtitles: vis('#subtitles-btn'),
+            settings: vis('#settings-btn'),
+            fullscreen: vis('#fullscreen-btn'),
+            endscreen: vis('#endscreen'),
+          });
+          const offWatch = () => ({
+            watermark: vis('#channel-watermark'),
+            theater: vis('#channel-theater-btn'),
+            grid: vis('#channel-grid'),
+            cast: vis('#channel-cast-btn'),
+          });
+          return {
+            watermark: toggle('yt_video_hideWatermark', () => ({
+              watermark: vis('#watermark'),
+              brandingImg: vis('#branding-img'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            infoCards: toggle('yt_video_hideInfoCards', () => ({
+              button: vis('#info-cards-btn'),
+              teaser: vis('#info-cards-teaser'),
+              suggested: vis('#suggested-action'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            fullscreenGrid: toggle('yt_video_hideFullscreenGrid', () => ({
+              grid: vis('#fullscreen-grid'),
+              quick: vis('#fullscreen-quick'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            theater: toggle('yt_video_hideTheaterButton', () => ({
+              theater: vis('#theater-btn'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            miniplayer: toggle('yt_video_hideMiniplayerButton', () => ({
+              miniplayer: vis('#miniplayer-btn'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            cast: toggle('yt_video_hideCastButton', () => ({
+              cast: vis('#cast-btn'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+            next: toggle('yt_video_hideNextButton', () => ({
+              next: vis('#next-btn'),
+              preserved: preserved(),
+              offWatch: offWatch(),
+            })),
+          };
+        })()`);
+
+        const allVisible = (obj) => Object.values(obj).every((v) => (typeof v === 'boolean' ? v : allVisible(v)));
+        const noneVisible = (obj) => Object.values(obj).every((v) => (typeof v === 'boolean' ? !v : noneVisible(v)));
+
+        assert.equal(res.watermark.watermark, false);
+        assert.equal(res.watermark.brandingImg, false);
+        assert.equal(allVisible(res.watermark.preserved), true);
+        assert.equal(allVisible(res.watermark.offWatch), true);
+
+        assert.equal(res.infoCards.button, false);
+        assert.equal(res.infoCards.teaser, false);
+        assert.equal(res.infoCards.suggested, false);
+        assert.equal(allVisible(res.infoCards.preserved), true);
+        assert.equal(allVisible(res.infoCards.offWatch), true);
+
+        assert.equal(res.fullscreenGrid.grid, false);
+        assert.equal(res.fullscreenGrid.quick, false);
+        assert.equal(allVisible(res.fullscreenGrid.preserved), true);
+        assert.equal(allVisible(res.fullscreenGrid.offWatch), true);
+
+        assert.equal(res.theater.theater, false);
+        assert.equal(allVisible(res.theater.preserved), true);
+        assert.equal(allVisible(res.theater.offWatch), true);
+
+        assert.equal(res.miniplayer.miniplayer, false);
+        assert.equal(allVisible(res.miniplayer.preserved), true);
+        assert.equal(allVisible(res.miniplayer.offWatch), true);
+
+        assert.equal(res.cast.cast, false);
+        assert.equal(allVisible(res.cast.preserved), true);
+        assert.equal(allVisible(res.cast.offWatch), true);
+
+        assert.equal(res.next.next, false);
+        assert.equal(allVisible(res.next.preserved), true);
+        assert.equal(allVisible(res.next.offWatch), true);
+      }
+    );
+  });
+
+  it('video suggested Mixes and Live toggles hide only mix/live secondary results, preserve regular suggestions, and stay off Home', async () => {
+    await withFixturePage(
+      `<ytd-watch-flexy id="watch">
+        <ytd-watch-next-secondary-results-renderer id="sec">
+          <yt-lockup-view-model id="mix-amp"><a href="https://www.youtube.com/watch?v=abc&list=RDMC">mix</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="mix-q"><a href="https://www.youtube.com/watch?v=abc?list=RDMC">mix</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="mix-radio"><a href="https://www.youtube.com/watch?v=abc&start_radio=1">mix</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="mix-collection"><yt-collection-thumbnail-view-model id="coll-thumb"></yt-collection-thumbnail-view-model><a href="/watch?v=x">coll</a></yt-lockup-view-model>
+          <ytd-compact-radio-renderer id="compact-radio"><a href="/watch?v=x">radio</a></ytd-compact-radio-renderer>
+          <ytd-compact-video-renderer id="compact-video-rd"><a href="/watch?v=x&list=RDMC">v</a></ytd-compact-video-renderer>
+          <ytd-compact-playlist-renderer id="compact-playlist-rd"><a href="/watch?v=x&list=RDMC">p</a></ytd-compact-playlist-renderer>
+          <yt-lockup-view-model id="regular-lockup"><a href="/watch?v=xyz">regular</a></yt-lockup-view-model>
+          <ytd-compact-video-renderer id="regular-compact"><a href="/watch?v=xyz">regular</a></ytd-compact-video-renderer>
+          <yt-lockup-view-model id="non-rd-playlist"><a href="/watch?v=x&list=PLabc123">playlist</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-kw"><div class="yt-badge-shape--live"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-thumb"><div class="yt-badge-shape--thumbnail-live"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-camel"><div class="ytBadgeShapeLive"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-camel-thumb"><div class="ytBadgeShapeThumbnailLive"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="upcoming-kw"><div class="yt-badge-shape--upcoming"></div><a href="/watch?v=x">up</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="upcoming-thumb"><div class="yt-badge-shape--thumbnail-upcoming"></div><a href="/watch?v=x">up</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="upcoming-camel"><div class="ytBadgeShapeUpcoming"></div><a href="/watch?v=x">up</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="upcoming-camel-thumb"><div class="ytBadgeShapeThumbnailUpcoming"></div><a href="/watch?v=x">up</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-alt"><div class="badge-style-type-live-now-alternate"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="live-now"><div class="badge-style-type-live-now"></div><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="overlay-live"><ytd-thumbnail-overlay-time-status-renderer id="ov-live" overlay-style="LIVE"></ytd-thumbnail-overlay-time-status-renderer><a href="/watch?v=x">live</a></yt-lockup-view-model>
+          <yt-lockup-view-model id="overlay-upcoming"><ytd-thumbnail-overlay-time-status-renderer id="ov-up" overlay-style="UPCOMING"></ytd-thumbnail-overlay-time-status-renderer><a href="/watch?v=x">up</a></yt-lockup-view-model>
+          <ytd-compact-video-renderer id="compact-live"><div class="yt-badge-shape--live"></div><a href="/watch?v=x">live</a></ytd-compact-video-renderer>
+          <ytd-compact-video-renderer id="compact-upcoming"><div class="yt-badge-shape--upcoming"></div><a href="/watch?v=x">up</a></ytd-compact-video-renderer>
+        </ytd-watch-next-secondary-results-renderer>
+      </ytd-watch-flexy>
+      <ytd-browse page-subtype="home" id="home">
+        <yt-lockup-view-model id="home-mix"><a href="/watch?v=x&list=RDMC">home mix</a></yt-lockup-view-model>
+        <ytd-compact-video-renderer id="home-live"><div class="yt-badge-shape--live"></div><a href="/watch?v=x">home live</a></ytd-compact-video-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const toggle = (attr, fn) => {
+            document.documentElement.setAttribute('data-zm-' + attr, 'true');
+            const out = fn();
+            document.documentElement.removeAttribute('data-zm-' + attr);
+            return out;
+          };
+          const mixes = ['#mix-amp', '#mix-q', '#mix-radio', '#mix-collection', '#compact-radio', '#compact-video-rd', '#compact-playlist-rd'];
+          const live = ['#live-kw', '#live-thumb', '#live-camel', '#live-camel-thumb', '#upcoming-kw', '#upcoming-thumb', '#upcoming-camel', '#upcoming-camel-thumb', '#live-alt', '#live-now', '#overlay-live', '#overlay-upcoming', '#compact-live', '#compact-upcoming'];
+          const preserved = ['#regular-lockup', '#regular-compact', '#non-rd-playlist'];
+          const offWatch = ['#home-mix', '#home-live'];
+          const report = (targets) => {
+            const out = {};
+            for (const sel of targets) out[sel] = vis(sel);
+            return out;
+          };
+          return {
+            mixesHidden: toggle('yt_video_hideSuggestedMixes', () => ({
+              targets: report(mixes),
+              preserved: report(preserved),
+              offWatch: report(offWatch),
+            })),
+            liveHidden: toggle('yt_video_hideSuggestedLive', () => ({
+              targets: report(live),
+              preserved: report(preserved),
+              offWatch: report(offWatch),
+            })),
+          };
+        })()`);
+
+        const allHidden = (obj) => Object.values(obj).every((v) => !v);
+        const allVisible = (obj) => Object.values(obj).every((v) => v);
+
+        assert.equal(allHidden(res.mixesHidden.targets), true, 'mixes not hidden: ' + JSON.stringify(res.mixesHidden.targets));
+        assert.equal(allVisible(res.mixesHidden.preserved), true, 'mixes broke preserved: ' + JSON.stringify(res.mixesHidden.preserved));
+        assert.equal(allVisible(res.mixesHidden.offWatch), true, 'mixes bled off watch: ' + JSON.stringify(res.mixesHidden.offWatch));
+
+        assert.equal(allHidden(res.liveHidden.targets), true, 'live not hidden: ' + JSON.stringify(res.liveHidden.targets));
+        assert.equal(allVisible(res.liveHidden.preserved), true, 'live broke preserved: ' + JSON.stringify(res.liveHidden.preserved));
+        assert.equal(allVisible(res.liveHidden.offWatch), true, 'live bled off watch: ' + JSON.stringify(res.liveHidden.offWatch));
+      }
+    );
+  });
+
+  it('video channel info, comment badges, Shop, and Hype toggles hide only their targets and preserve siblings and decoys', async () => {
+    await withFixturePage(
+      `<ytd-watch-flexy id="watch">
+        <ytd-video-owner-renderer id="owner">
+          <a href="/@veritasium" class="yt-simple-endpoint" id="owner-link"><img id="avatar" src="x"></a>
+          <div id="channel-name">Veritasium</div>
+          <div id="upload-info"><ytd-badge-supported-renderer id="badge"></ytd-badge-supported-renderer></div>
+          <yt-formatted-string id="owner-sub-count">12.4M subscribers</yt-formatted-string>
+          <button id="sponsor-button">Become a member</button>
+          <yt-button-view-model id="subscribe-button"><button>Subscribe</button></yt-button-view-model>
+        </ytd-video-owner-renderer>
+        <div id="flexible-item-buttons">
+          <yt-button-view-model id="shop-flex"><button aria-label="Shop">Shop</button></yt-button-view-model>
+          <yt-button-view-model id="shop-flex-zh"><button aria-label="購物">購物</button></yt-button-view-model>
+          <yt-button-view-model id="shop-flex-store"><button aria-label="商店">商店</button></yt-button-view-model>
+          <yt-button-view-model id="hype-flex"><button aria-label="Hype">Hype</button></yt-button-view-model>
+          <yt-button-view-model id="hype-flex-zh"><button aria-label="熱推">熱推</button></yt-button-view-model>
+          <yt-button-view-model id="hype-flex-tui"><button aria-label="推一波">推一波</button></yt-button-view-model>
+          <yt-button-view-model id="hype-flex-promote"><button aria-label="推廣">推廣</button></yt-button-view-model>
+          <yt-button-view-model id="share-flex"><button aria-label="Share">Share</button></yt-button-view-model>
+          <yt-button-view-model id="save-flex"><button aria-label="Save">Save</button></yt-button-view-model>
+          <yt-button-view-model id="download-flex"><button aria-label="Download">Download</button></yt-button-view-model>
+          <yt-button-view-model id="clip-flex"><button aria-label="Clip">Clip</button></yt-button-view-model>
+          <yt-button-view-model id="decoy-shopify"><button aria-label="Shopify Partner">Shopify</button></yt-button-view-model>
+          <yt-button-view-model id="decoy-hyperlink"><button aria-label="Hyperlink">Hyperlink</button></yt-button-view-model>
+        </div>
+        <div id="top-level-buttons-computed">
+          <yt-button-view-model id="shop-top"><button aria-label="Shop now">Shop now</button></yt-button-view-model>
+          <yt-button-view-model id="hype-top"><button aria-label="Hype now">Hype now</button></yt-button-view-model>
+          <yt-button-view-model id="share-top"><button aria-label="Share">Share</button></yt-button-view-model>
+        </div>
+        <ytd-merch-shelf-renderer id="merch"></ytd-merch-shelf-renderer>
+        <ytd-comments id="comments">
+          <div id="pinned-comment-badge"></div>
+          <div id="creator-heart"></div>
+          <div id="paid-comment-chip"></div>
+          <ytd-author-comment-badge-renderer id="author-badge"></ytd-author-comment-badge-renderer>
+          <div id="sponsor-comment-badge"></div>
+          <div id="comment-thread"><span id="comment-body">Great video</span><a id="author-name" href="/@user">Author</a><span id="timestamp">2 hours ago</span></div>
+          <ytd-comment-replies-renderer id="replies">Replies</ytd-comment-replies-renderer>
+        </ytd-comments>
+      </ytd-watch-flexy>
+      <ytd-popup-container>
+        <ytd-menu-service-item-renderer id="menu-shop"><div aria-label="Shop">Shop</div></ytd-menu-service-item-renderer>
+        <yt-list-item-view-model id="li-shop-zh"><button aria-label="購物">購物</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-hype"><button aria-label="Hype">Hype</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-hype-zh"><button aria-label="熱推">熱推</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-share"><button aria-label="Share">Share</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-save"><button aria-label="Save">Save</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-download"><button aria-label="Download">Download</button></yt-list-item-view-model>
+        <yt-list-item-view-model id="li-clip"><button aria-label="Clip">Clip</button></yt-list-item-view-model>
+      </ytd-popup-container>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const toggle = (attr, fn) => {
+            document.documentElement.setAttribute('data-zm-' + attr, 'true');
+            const out = fn();
+            document.documentElement.removeAttribute('data-zm-' + attr);
+            return out;
+          };
+          const report = (targets) => {
+            const out = {};
+            for (const sel of targets) out[sel] = vis(sel);
+            return out;
+          };
+          const shopTargets = ['#shop-flex', '#shop-flex-zh', '#shop-flex-store', '#shop-top', '#menu-shop', '#li-shop-zh'];
+          const hypeTargets = ['#hype-flex', '#hype-flex-zh', '#hype-flex-tui', '#hype-flex-promote', '#hype-top', '#li-hype', '#li-hype-zh'];
+          const siblingTargets = ['#share-flex', '#save-flex', '#download-flex', '#clip-flex', '#share-top', '#li-share', '#li-save', '#li-download', '#li-clip'];
+          const decoyTargets = ['#decoy-shopify', '#decoy-hyperlink'];
+          const channelTargets = ['#avatar', '#channel-name', '#badge'];
+          const channelGuard = ['#owner-sub-count', '#sponsor-button', '#subscribe-button'];
+          const commentTargets = ['#pinned-comment-badge', '#creator-heart', '#paid-comment-chip', '#author-badge', '#sponsor-comment-badge'];
+          const commentGuard = ['#comment-body', '#author-name', '#timestamp', '#replies'];
+          return {
+            channel: toggle('yt_video_hideChannelInfo', () => ({ targets: report(channelTargets), guard: report(channelGuard) })),
+            comments: toggle('yt_video_hideCommentBadges', () => ({ targets: report(commentTargets), guard: report(commentGuard) })),
+            shop: toggle('yt_video_hideShopButton', () => ({
+              targets: report(shopTargets),
+              siblings: report(siblingTargets),
+              decoys: report(decoyTargets),
+              merch: vis('#merch'),
+            })),
+            hype: toggle('yt_video_hideHypeButton', () => ({
+              targets: report(hypeTargets),
+              siblings: report(siblingTargets),
+              decoys: report(decoyTargets),
+              merch: vis('#merch'),
+            })),
+          };
+        })()`);
+
+        const allHidden = (obj) => Object.values(obj).every((v) => !v);
+        const allVisible = (obj) => Object.values(obj).every((v) => v);
+
+        assert.equal(allHidden(res.channel.targets), true, 'channel targets not hidden: ' + JSON.stringify(res.channel.targets));
+        assert.equal(allVisible(res.channel.guard), true, 'channel guard broken: ' + JSON.stringify(res.channel.guard));
+
+        assert.equal(allHidden(res.comments.targets), true, 'comment badges not hidden: ' + JSON.stringify(res.comments.targets));
+        assert.equal(allVisible(res.comments.guard), true, 'comment guard broken: ' + JSON.stringify(res.comments.guard));
+
+        assert.equal(allHidden(res.shop.targets), true, 'shop targets not hidden: ' + JSON.stringify(res.shop.targets));
+        assert.equal(allVisible(res.shop.siblings), true, 'shop broke siblings: ' + JSON.stringify(res.shop.siblings));
+        assert.equal(allVisible(res.shop.decoys), true, 'shop hit decoys: ' + JSON.stringify(res.shop.decoys));
+        assert.equal(res.shop.merch, true, 'shop hid merch shelf');
+
+        assert.equal(allHidden(res.hype.targets), true, 'hype targets not hidden: ' + JSON.stringify(res.hype.targets));
+        assert.equal(allVisible(res.hype.siblings), true, 'hype broke siblings: ' + JSON.stringify(res.hype.siblings));
+        assert.equal(allVisible(res.hype.decoys), true, 'hype hit decoys: ' + JSON.stringify(res.hype.decoys));
+        assert.equal(res.hype.merch, true, 'hype hid merch shelf');
+      }
+    );
+  });
+
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 104, `expected >= 104 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 117, `expected >= 117 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {

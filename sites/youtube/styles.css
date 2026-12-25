@@ -772,6 +772,93 @@ html[data-zm-yt_video_hideWatchedProgress] ytd-watch-flexy ytd-thumbnail-overlay
   display: none !important;
 }
 
+/* Video: Hide Watermark */
+html[data-zm-yt_video_hideWatermark] ytd-watch-flexy .iv-branding,
+html[data-zm-yt_video_hideWatermark] ytd-watch-flexy .branding-img {
+  display: none !important;
+}
+
+/* Video: Hide Info Cards */
+html[data-zm-yt_video_hideInfoCards] ytd-watch-flexy .ytp-cards-button,
+html[data-zm-yt_video_hideInfoCards] ytd-watch-flexy .ytp-cards-teaser,
+html[data-zm-yt_video_hideInfoCards] ytd-watch-flexy .ytp-suggested-action {
+  display: none !important;
+}
+
+/* Video: Hide Fullscreen Grid */
+html[data-zm-yt_video_hideFullscreenGrid] ytd-watch-flexy .ytp-fullscreen-grid,
+html[data-zm-yt_video_hideFullscreenGrid] ytd-watch-flexy .ytp-fullscreen-quick-actions {
+  display: none !important;
+}
+
+/* Video: Hide Theater Button */
+html[data-zm-yt_video_hideTheaterButton] ytd-watch-flexy .ytp-size-button {
+  display: none !important;
+}
+
+/* Video: Hide Miniplayer Button */
+html[data-zm-yt_video_hideMiniplayerButton] ytd-watch-flexy .ytp-miniplayer-button {
+  display: none !important;
+}
+
+/* Video: Hide Cast Button */
+html[data-zm-yt_video_hideCastButton] ytd-watch-flexy .ytp-remote-button {
+  display: none !important;
+}
+
+/* Video: Hide Next Button */
+html[data-zm-yt_video_hideNextButton] ytd-watch-flexy .ytp-next-button {
+  display: none !important;
+}
+
+/* Video: Hide Suggested Mixes */
+html[data-zm-yt_video_hideSuggestedMixes] ytd-watch-next-secondary-results-renderer yt-lockup-view-model:has(a[href*="&list=RD"], a[href*="?list=RD"], a[href*="start_radio=1"], yt-collection-thumbnail-view-model),
+html[data-zm-yt_video_hideSuggestedMixes] ytd-watch-next-secondary-results-renderer ytd-compact-radio-renderer,
+html[data-zm-yt_video_hideSuggestedMixes] ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer:has(a[href*="&list=RD"], a[href*="?list=RD"], a[href*="start_radio=1"]),
+html[data-zm-yt_video_hideSuggestedMixes] ytd-watch-next-secondary-results-renderer ytd-compact-playlist-renderer:has(a[href*="&list=RD"], a[href*="?list=RD"], a[href*="start_radio=1"]) {
+  display: none !important;
+}
+
+/* Video: Hide Suggested Live */
+html[data-zm-yt_video_hideSuggestedLive] ytd-watch-next-secondary-results-renderer yt-lockup-view-model:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"]),
+html[data-zm-yt_video_hideSuggestedLive] ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"]) {
+  display: none !important;
+}
+
+/* Video: Hide Channel Info (avatar, name, badge only; keep subscribers, sponsor, subscribe) */
+html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer > a.yt-simple-endpoint,
+html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer > a:has(#avatar),
+html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #avatar,
+html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #channel-name,
+html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #upload-info ytd-badge-supported-renderer {
+  display: none !important;
+}
+
+/* Video: Hide Comment Badges */
+html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments #pinned-comment-badge,
+html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments #creator-heart,
+html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments #paid-comment-chip,
+html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments ytd-author-comment-badge-renderer,
+html[data-zm-yt_video_hideCommentBadges] ytd-watch-flexy #comments #sponsor-comment-badge {
+  display: none !important;
+}
+
+/* Video: Hide Shop Button */
+html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]),
+html[data-zm-yt_video_hideShopButton] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"], [aria-label="商店"]) {
+  display: none !important;
+}
+
+/* Video: Hide Hype Button */
+html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-watch-flexy #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Hype" i], button[aria-label*="熱推"], button[aria-label*="推一波"], button[aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-popup-container ytd-menu-service-item-renderer:has([aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]),
+html[data-zm-yt_video_hideHypeButton] ytd-popup-container yt-list-item-view-model:has([aria-label~="Hype" i], [aria-label*="熱推"], [aria-label*="推一波"], [aria-label="推廣"]) {
+  display: none !important;
+}
+
 /* Subscriptions: Hide Watch Progress */
 html[data-zm-yt_subscriptions_hideWatchedProgress] ytd-browse[page-subtype="subscriptions"] yt-thumbnail-overlay-progress-bar-view-model,
 html[data-zm-yt_subscriptions_hideWatchedProgress] ytd-browse[page-subtype="subscriptions"] ytd-thumbnail-overlay-resume-playback-renderer {
