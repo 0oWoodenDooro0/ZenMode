@@ -203,6 +203,13 @@ html[data-zm-yt_sidebar_hideAllSubscriptionsButton] ytd-guide-collapsible-entry-
   display: none !important;
 }
 
+/* Hide Subscriptions Badges (Unread dots & live stream badges, keeping channel entries visible) */
+html[data-zm-yt_sidebar_hideSubscriptionsBadges] ytd-guide-entry-renderer[line-end-style="dot"] #newness-dot,
+html[data-zm-yt_sidebar_hideSubscriptionsBadges] ytd-guide-entry-renderer[line-end-style="badge"] .guide-entry-badge,
+html[data-zm-yt_sidebar_hideSubscriptionsBadges] ytd-guide-entry-renderer[line-end-style="badge"] #guide-entry-badge {
+  display: none !important;
+}
+
 /* Hide You Panel (Classic dedicated section, A/B collapsible section, OR direct You entries inside unified Section 0) */
 html[data-zm-yt_sidebar_hideYouPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/feed/you"]),
 html[data-zm-yt_sidebar_hideYouPanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/feed/history"]),
@@ -281,12 +288,58 @@ html[data-zm-yt_sidebar_hideExplorePanel] ytd-guide-section-renderer:has(a[href=
   display: none !important;
 }
 
+/* Hide Explore Sub-Items (Classic & unified A/B sidebar) */
+html[data-zm-yt_sidebar_hideMusicButton] ytd-guide-entry-renderer:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideMoviesButton] ytd-guide-entry-renderer:has(a[href*="/feed/storefront"], a[href*="UClgRkhTL3_hImCAmdLfDE4g"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideLiveButton] ytd-guide-entry-renderer:has(a[href*="UC4R8DWoMoI7CAwX8_LjQHig"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideGamingButton] ytd-guide-entry-renderer:has(a[href="/gaming"], a[href^="/gaming?"], a[href*="UCOpNcN46UbXVtpKMrmU4Abg"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hidePodcastsButton] ytd-guide-entry-renderer:has(a[href="/podcasts"], a[href^="/podcasts?"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hidePlayablesButton] ytd-guide-entry-renderer:has(a[href="/playables"], a[href^="/playables?"]) {
+  display: none !important;
+}
+
 /* Hide Youtube Panel (Guard against A/B collapsible layout inside Home section) */
 html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="music.youtube.com"]),
 html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href*="youtubekids.com"]),
 html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:not(:has(a[href="/"])):has(a[href="/premium"]):not(:has(a[href*="storefront"])),
 html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-collapsible-section-entry-renderer:not(:has(a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"])):not(:has(a[href*="/feed/storefront"])):not(:has(a[href*="/feed/trending"])):not(:has(a[href="/feed/you"])):has(a[href*="music.youtube.com"], a[href*="youtubekids.com"]),
 html[data-zm-yt_sidebar_hideYoutubePanel] ytd-guide-section-renderer:has(a[href="/"]) ytd-guide-collapsible-section-entry-renderer:not(:has(a[href="/feed/you"])) ytd-guide-entry-renderer:has(a[href="/premium"], a[href*="music.youtube.com"], a[href*="youtubekids.com"], a[href="/labs"], a[href*="studio.youtube.com"], a[href="/channel_memberships"]) {
+  display: none !important;
+}
+
+/* Hide More from YouTube Sub-Items (Classic & unified A/B sidebar) */
+html[data-zm-yt_sidebar_hideYoutubePremiumButton] ytd-guide-entry-renderer:has(a[href="/premium"], a[href^="/premium?"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideYoutubeMusicButton] ytd-guide-entry-renderer:has(a[href*="music.youtube.com"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideYoutubeKidsButton] ytd-guide-entry-renderer:has(a[href*="youtubekids.com"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideYoutubeLabsButton] ytd-guide-entry-renderer:has(a[href="/labs"], a[href^="/labs?"]) {
+  display: none !important;
+}
+
+html[data-zm-yt_sidebar_hideMembershipsButton] ytd-guide-entry-renderer:has(a[href="/channel_memberships"], a[href^="/channel_memberships?"]) {
   display: none !important;
 }
 

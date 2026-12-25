@@ -1877,9 +1877,266 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('hideSubscriptionsBadges hides unread dots and live badges without hiding subscribed channels in classic and unified sidebars', async () => {
+    await withFixturePage(
+      `<ytd-guide-renderer id="classic-guide">
+        <div id="sections">
+          <ytd-guide-section-renderer id="sec-home-classic">
+            <div id="items">
+              <ytd-guide-entry-renderer id="classic-home" line-end-style="none"><a href="/">Home</a></ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+          <ytd-guide-section-renderer id="sec-subs-classic">
+            <div id="items">
+              <ytd-guide-entry-renderer id="classic-sub-dot" line-end-style="dot">
+                <a id="classic-sub-dot-link" href="/@channelA">Channel A</a>
+                <div id="newness-dot" class="classic-dot"></div>
+              </ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="classic-sub-live" line-end-style="badge">
+                <a id="classic-sub-live-link" href="/@channelB">Channel B</a>
+                <yt-icon class="guide-entry-badge classic-live-badge">LIVE</yt-icon>
+              </ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="classic-sub-live-id" line-end-style="badge">
+                <a id="classic-sub-live-id-link" href="/@channelC">Channel C</a>
+                <div id="guide-entry-badge" class="classic-live-id-badge">LIVE</div>
+              </ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="classic-sub-none" line-end-style="none">
+                <a href="/@channelD">Channel D</a>
+              </ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+        </div>
+      </ytd-guide-renderer>
+      <ytd-guide-renderer id="unified-guide">
+        <div id="sections">
+          <ytd-guide-section-renderer id="sec-0-unified">
+            <div id="items">
+              <ytd-guide-entry-renderer id="unified-home" line-end-style="none"><a href="/">Home</a></ytd-guide-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="subs-collapsible-unified">
+                <div id="header"><ytd-guide-entry-renderer line-end-style="none"><a href="/feed/subscriptions">Subscriptions</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="unified-sub-dot" line-end-style="dot">
+                    <a id="unified-sub-dot-link" href="/@channelE">Channel E</a>
+                    <div id="newness-dot" class="unified-dot"></div>
+                  </ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="unified-sub-live" line-end-style="badge">
+                    <a id="unified-sub-live-link" href="/@channelF">Channel F</a>
+                    <yt-icon class="guide-entry-badge unified-live-badge">LIVE</yt-icon>
+                  </ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+        </div>
+      </ytd-guide-renderer>
+      <div id="outside-wrap">
+        <div id="newness-dot" class="outside-dot">dot</div>
+        <span class="guide-entry-badge outside-badge">badge</span>
+      </div>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+
+          const baseline = {
+            classicDot: vis('#classic-sub-dot #newness-dot'),
+            classicLive: vis('#classic-sub-live .guide-entry-badge'),
+            classicLiveId: vis('#classic-sub-live-id #guide-entry-badge'),
+            unifiedDot: vis('#unified-sub-dot #newness-dot'),
+            unifiedLive: vis('#unified-sub-live .guide-entry-badge'),
+          };
+
+          document.documentElement.setAttribute('data-zm-yt_sidebar_hideSubscriptionsBadges', 'true');
+          const toggled = {
+            classicDotHidden: !vis('#classic-sub-dot #newness-dot'),
+            classicLiveHidden: !vis('#classic-sub-live .guide-entry-badge'),
+            classicLiveIdHidden: !vis('#classic-sub-live-id #guide-entry-badge'),
+            unifiedDotHidden: !vis('#unified-sub-dot #newness-dot'),
+            unifiedLiveHidden: !vis('#unified-sub-live .guide-entry-badge'),
+            classicSubDotVisible: vis('#classic-sub-dot') && vis('#classic-sub-dot-link'),
+            classicSubLiveVisible: vis('#classic-sub-live') && vis('#classic-sub-live-link'),
+            classicSubLiveIdVisible: vis('#classic-sub-live-id') && vis('#classic-sub-live-id-link'),
+            classicSubNoneVisible: vis('#classic-sub-none'),
+            unifiedSubDotVisible: vis('#unified-sub-dot') && vis('#unified-sub-dot-link'),
+            unifiedSubLiveVisible: vis('#unified-sub-live') && vis('#unified-sub-live-link'),
+            secSubsVisible: vis('#sec-subs-classic') && vis('#subs-collapsible-unified') && vis('#sec-0-unified'),
+            outsideVisible: vis('.outside-dot') && vis('.outside-badge'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_sidebar_hideSubscriptionsBadges');
+
+          return { baseline, toggled };
+        })()`);
+
+        assert.deepEqual(res.baseline, {
+          classicDot: true,
+          classicLive: true,
+          classicLiveId: true,
+          unifiedDot: true,
+          unifiedLive: true,
+        });
+        assert.deepEqual(res.toggled, {
+          classicDotHidden: true,
+          classicLiveHidden: true,
+          classicLiveIdHidden: true,
+          unifiedDotHidden: true,
+          unifiedLiveHidden: true,
+          classicSubDotVisible: true,
+          classicSubLiveVisible: true,
+          classicSubLiveIdVisible: true,
+          classicSubNoneVisible: true,
+          unifiedSubDotVisible: true,
+          unifiedSubLiveVisible: true,
+          secSubsVisible: true,
+          outsideVisible: true,
+        });
+      }
+    );
+  });
+
+  it('granular Explore and More from YouTube sidebar toggles hide only their target entries in classic and unified sidebars', async () => {
+    await withFixturePage(
+      `<ytd-guide-renderer id="classic-guide">
+        <div id="sections">
+          <ytd-guide-section-renderer id="sec-classic-explore">
+            <div id="items">
+              <ytd-guide-entry-renderer id="c-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">Music</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-movies"><a href="/feed/storefront?bp=ogUCKAU%3D">Movies</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-movies-ch"><a href="/channel/UClgRkhTL3_hImCAmdLfDE4g">Movies Classic</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-live"><a href="/channel/UC4R8DWoMoI7CAwX8_LjQHig">Live</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-gaming"><a href="/gaming">Gaming</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-gaming-ch"><a href="/channel/UCOpNcN46UbXVtpKMrmU4Abg">Gaming Classic</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-podcasts"><a href="/podcasts">Podcasts</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-playables"><a href="/playables">Playables</a></ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+          <ytd-guide-section-renderer id="sec-classic-more">
+            <div id="items">
+              <ytd-guide-entry-renderer id="c-yt-premium"><a href="/premium">YouTube Premium</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-yt-music"><a href="https://music.youtube.com/">YouTube Music</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-yt-kids"><a href="https://www.youtubekids.com/?source=youtube_web">YouTube Kids</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-yt-labs"><a href="/labs">YouTube Labs</a></ytd-guide-entry-renderer>
+              <ytd-guide-entry-renderer id="c-memberships"><a href="/channel_memberships">Memberships</a></ytd-guide-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+        </div>
+      </ytd-guide-renderer>
+      <ytd-guide-renderer id="unified-guide">
+        <div id="sections">
+          <ytd-guide-section-renderer id="sec-0-unified">
+            <div id="items">
+              <ytd-guide-entry-renderer id="u-home"><a href="/">Home</a></ytd-guide-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="u-you">
+                <div id="header"><ytd-guide-entry-renderer><a href="/feed/you">You</a></ytd-guide-entry-renderer></div>
+              </ytd-guide-collapsible-section-entry-renderer>
+              <ytd-guide-collapsible-section-entry-renderer id="u-more">
+                <div id="header"><ytd-guide-entry-renderer><a>More</a></ytd-guide-entry-renderer></div>
+                <div id="section-items-wrapper">
+                  <ytd-guide-entry-renderer id="u-music"><a href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ">Music</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-movies"><a href="/feed/storefront">Movies</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-live"><a href="/channel/UC4R8DWoMoI7CAwX8_LjQHig">Live</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-gaming"><a href="/gaming?bp=1">Gaming</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-podcasts"><a href="/podcasts?bp=1">Podcasts</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-playables"><a href="/playables?bp=1">Playables</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-yt-premium"><a href="/premium?bp=1">YouTube Premium</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-yt-music"><a href="https://music.youtube.com/">YouTube Music</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-yt-kids"><a href="https://www.youtubekids.com/">YouTube Kids</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-yt-labs"><a href="/labs?bp=1">YouTube Labs</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="u-memberships"><a href="/channel_memberships?bp=1">Memberships</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-gaming"><a href="/gamingchannel">Gaming Channel Decoy</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-podcasts"><a href="/podcasts_archive">Podcasts Decoy</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-playables"><a href="/playables2">Playables Decoy</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-premium"><a href="/premium_extra">Premium Decoy</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-labs"><a href="/labrador">Labs Decoy</a></ytd-guide-entry-renderer>
+                  <ytd-guide-entry-renderer id="decoy-memberships"><a href="/channel_memberships_help">Memberships Decoy</a></ytd-guide-entry-renderer>
+                </div>
+              </ytd-guide-collapsible-section-entry-renderer>
+            </div>
+          </ytd-guide-section-renderer>
+        </div>
+      </ytd-guide-renderer>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            let node = document.querySelector(sel);
+            if (!node) return false;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+
+          const cases = [
+            { attr: 'yt_sidebar_hideMusicButton', targets: ['#c-music', '#u-music'] },
+            { attr: 'yt_sidebar_hideMoviesButton', targets: ['#c-movies', '#c-movies-ch', '#u-movies'] },
+            { attr: 'yt_sidebar_hideLiveButton', targets: ['#c-live', '#u-live'] },
+            { attr: 'yt_sidebar_hideGamingButton', targets: ['#c-gaming', '#c-gaming-ch', '#u-gaming'] },
+            { attr: 'yt_sidebar_hidePodcastsButton', targets: ['#c-podcasts', '#u-podcasts'] },
+            { attr: 'yt_sidebar_hidePlayablesButton', targets: ['#c-playables', '#u-playables'] },
+            { attr: 'yt_sidebar_hideYoutubePremiumButton', targets: ['#c-yt-premium', '#u-yt-premium'] },
+            { attr: 'yt_sidebar_hideYoutubeMusicButton', targets: ['#c-yt-music', '#u-yt-music'] },
+            { attr: 'yt_sidebar_hideYoutubeKidsButton', targets: ['#c-yt-kids', '#u-yt-kids'] },
+            { attr: 'yt_sidebar_hideYoutubeLabsButton', targets: ['#c-yt-labs', '#u-yt-labs'] },
+            { attr: 'yt_sidebar_hideMembershipsButton', targets: ['#c-memberships', '#u-memberships'] },
+          ];
+
+          const allTargets = cases.flatMap((c) => c.targets);
+          const alwaysVisible = [
+            '#sec-classic-explore',
+            '#sec-classic-more',
+            '#sec-0-unified',
+            '#u-home',
+            '#u-you',
+            '#u-more',
+            '#decoy-gaming',
+            '#decoy-podcasts',
+            '#decoy-playables',
+            '#decoy-premium',
+            '#decoy-labs',
+            '#decoy-memberships',
+          ];
+
+          const failures = [];
+          for (const sel of [...allTargets, ...alwaysVisible]) {
+            if (!vis(sel)) failures.push('baseline hidden: ' + sel);
+          }
+
+          for (const c of cases) {
+            const targetSet = new Set(c.targets);
+            document.documentElement.setAttribute('data-zm-' + c.attr, 'true');
+            for (const sel of c.targets) {
+              if (vis(sel)) failures.push(c.attr + ' did not hide ' + sel);
+            }
+            for (const sel of allTargets) {
+              if (!targetSet.has(sel) && !vis(sel)) {
+                failures.push(c.attr + ' unexpectedly hid sibling ' + sel);
+              }
+            }
+            for (const sel of alwaysVisible) {
+              if (!vis(sel)) {
+                failures.push(c.attr + ' unexpectedly hid guard ' + sel);
+              }
+            }
+            document.documentElement.removeAttribute('data-zm-' + c.attr);
+          }
+          return failures;
+        })()`);
+
+        assert.deepEqual(res, []);
+      }
+    );
+  });
+
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 92, `expected >= 92 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 104, `expected >= 104 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
