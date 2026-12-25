@@ -153,6 +153,10 @@ const siteConfig = [
           { id: "hideShorts", label: "Hide Shorts", default: false },
           { id: "hideMostRelevant", label: "Hide Most Relevant", default: false },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false },
+          { id: "hideWatchedVideos", label: "Hide Watched Videos", default: false },
+          { id: "hideLiveVideos", label: "Hide Live & Upcoming", default: false },
+          { id: "hideMembersOnly", label: "Hide Members-Only Videos", default: false },
+          { id: "hideHeaderControls", label: "Hide Header Controls", default: false },
           { id: "videosPerRowAuto", label: "Video Per Row Auto", type: "checkbox", default: false },
           { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
         ]

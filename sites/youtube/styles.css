@@ -865,6 +865,37 @@ html[data-zm-yt_subscriptions_hideWatchedProgress] ytd-browse[page-subtype="subs
   display: none !important;
 }
 
+/* Subscriptions: Hide Watched Videos */
+html[data-zm-yt_subscriptions_hideWatchedVideos] ytd-browse[page-subtype="subscriptions"] ytd-rich-item-renderer:has(yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer),
+html[data-zm-yt_subscriptions_hideWatchedVideos] ytd-browse[page-subtype="subscriptions"] ytd-grid-video-renderer:has(yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer),
+html[data-zm-yt_subscriptions_hideWatchedVideos] ytd-browse[page-subtype="subscriptions"] ytd-video-renderer:has(yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer) {
+  display: none !important;
+}
+
+/* Subscriptions: Hide Live & Upcoming Videos */
+html[data-zm-yt_subscriptions_hideLiveVideos] ytd-browse[page-subtype="subscriptions"] ytd-rich-item-renderer:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"], lockup-attachments-view-model toggle-button-view-model, ytd-rich-grid-media #buttons ytd-toggle-button-renderer, ytd-grid-video-renderer #buttons ytd-toggle-button-renderer, ytd-video-renderer #buttons ytd-toggle-button-renderer, #buttons ytd-toggle-button-renderer),
+html[data-zm-yt_subscriptions_hideLiveVideos] ytd-browse[page-subtype="subscriptions"] ytd-grid-video-renderer:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"], lockup-attachments-view-model toggle-button-view-model, ytd-rich-grid-media #buttons ytd-toggle-button-renderer, ytd-grid-video-renderer #buttons ytd-toggle-button-renderer, ytd-video-renderer #buttons ytd-toggle-button-renderer, #buttons ytd-toggle-button-renderer),
+html[data-zm-yt_subscriptions_hideLiveVideos] ytd-browse[page-subtype="subscriptions"] ytd-video-renderer:has(.yt-badge-shape--live, .yt-badge-shape--thumbnail-live, .ytBadgeShapeLive, .ytBadgeShapeThumbnailLive, .yt-badge-shape--upcoming, .yt-badge-shape--thumbnail-upcoming, .ytBadgeShapeUpcoming, .ytBadgeShapeThumbnailUpcoming, .badge-style-type-live-now-alternate, .badge-style-type-live-now, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"], ytd-thumbnail-overlay-time-status-renderer[overlay-style="UPCOMING"], lockup-attachments-view-model toggle-button-view-model, ytd-rich-grid-media #buttons ytd-toggle-button-renderer, ytd-grid-video-renderer #buttons ytd-toggle-button-renderer, ytd-video-renderer #buttons ytd-toggle-button-renderer, #buttons ytd-toggle-button-renderer) {
+  display: none !important;
+}
+
+/* Subscriptions: Hide Members-Only Videos */
+html[data-zm-yt_subscriptions_hideMembersOnly] ytd-browse[page-subtype="subscriptions"] ytd-rich-item-renderer:has(.badge-style-type-members-only, .yt-badge-shape--commerce, .ytBadgeShapeCommerce, .yt-badge-shape--membership, .ytBadgeShapeMembership, [aria-label="Members only" i], [aria-label="會員專屬"], [aria-label="僅限會員"]),
+html[data-zm-yt_subscriptions_hideMembersOnly] ytd-browse[page-subtype="subscriptions"] ytd-grid-video-renderer:has(.badge-style-type-members-only, .yt-badge-shape--commerce, .ytBadgeShapeCommerce, .yt-badge-shape--membership, .ytBadgeShapeMembership, [aria-label="Members only" i], [aria-label="會員專屬"], [aria-label="僅限會員"]),
+html[data-zm-yt_subscriptions_hideMembersOnly] ytd-browse[page-subtype="subscriptions"] ytd-video-renderer:has(.badge-style-type-members-only, .yt-badge-shape--commerce, .ytBadgeShapeCommerce, .yt-badge-shape--membership, .ytBadgeShapeMembership, [aria-label="Members only" i], [aria-label="會員專屬"], [aria-label="僅限會員"]) {
+  display: none !important;
+}
+
+/* Subscriptions: Hide Header Controls (channel-management headers, flow links, Shorts "View all") */
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] ytd-rich-section-renderer:has(ytd-shelf-renderer a[href="/feed/channels"]):not(:has(ytd-video-renderer)):not(:has(ytd-grid-video-renderer)):not(:has(ytd-rich-item-renderer)),
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer:has(a[href="/feed/channels"], a[href*="/feed/subscriptions?flow="]) .grid-subheader,
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer:has(a[href="/feed/channels"], a[href*="/feed/subscriptions?flow="]) #title-container,
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #header:has(a[href="/feed/channels"], a[href*="flow="]),
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] ytd-button-renderer:has(a[href="/feed/channels"], a[href*="/feed/subscriptions?flow="], a[href="/feed/subscriptions/shorts"]),
+html[data-zm-yt_subscriptions_hideHeaderControls] ytd-browse[page-subtype="subscriptions"] yt-button-view-model:has(a[href="/feed/channels"], a[href*="/feed/subscriptions?flow="], a[href="/feed/subscriptions/shorts"]) {
+  display: none !important;
+}
+
 /* Subscriptions: Videos Per Row Auto */
 html[data-zm-yt_subscriptions_videosPerRowAuto="true"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: 1 !important;
