@@ -576,6 +576,7 @@ async function loadSiteSelectors(siteKey) {
 
 let activeInspectorTabId = null;
 let activeInspectorSiteKey = null;
+let activePreviewPort = null;
 let hoverPreviewItem = null;
 const hoverPreviewTokens = new WeakMap();
 
@@ -583,10 +584,18 @@ function openInspectorPort(tabId) {
   if (tabId == null) return;
   try {
     if (typeof chrome === 'undefined' || typeof chrome.tabs?.connect !== 'function') return;
+    if (activePreviewPort && typeof activePreviewPort.disconnect === 'function') {
+      try { activePreviewPort.disconnect(); } catch (err) { /* ignore */ }
+    }
     const port = chrome.tabs.connect(tabId, { name: 'zenmode-preview' });
-    // The content-script side clears the hover highlight when this port
-    // disconnects (popup close); nothing to do here beyond opening it.
-    void port;
+    activePreviewPort = port;
+    // Consume runtime.lastError on disconnect so MV3 never logs unchecked errors on stale tabs.
+    if (port && port.onDisconnect && typeof port.onDisconnect.addListener === 'function') {
+      port.onDisconnect.addListener(() => {
+        void chrome.runtime?.lastError;
+        if (activePreviewPort === port) activePreviewPort = null;
+      });
+    }
   } catch (err) {
     // Port unavailable (e.g. unsupported context) — hover previews simply skip.
   }
@@ -595,7 +604,9 @@ function openInspectorPort(tabId) {
 function sendClearHighlight() {
   try {
     if (activeInspectorTabId == null || typeof chrome?.tabs?.sendMessage !== 'function') return;
-    chrome.tabs.sendMessage(activeInspectorTabId, { type: 'CLEAR_HIGHLIGHT' });
+    Promise.resolve(
+      chrome.tabs.sendMessage(activeInspectorTabId, { type: 'CLEAR_HIGHLIGHT' })
+    ).catch(() => {});
   } catch (err) {
     // Best-effort cleanup only.
   }
@@ -988,10 +999,10 @@ async function renderOptions(siteKey, config, container) {
           input.checked = opt.default;
         }
 
-        input.addEventListener('change', (e) => {
-          saveSetting(siteKey, fullId, e.target.checked);
+        input.addEventListener('change', async (e) => {
           updateUiState(siteKey, config);
-          // Keep an active hover preview in sync with the new state.
+          await saveSetting(siteKey, fullId, e.target.checked);
+          // Keep an active hover preview in sync after UPDATE_SETTINGS completes.
           if (hoverPreviewItem === itemDiv) requestHoverPreview(itemDiv);
         });
 

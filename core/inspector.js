@@ -25,6 +25,7 @@
   let pendingPoint = null;
   let mouseMoveHandler = null;
   let clickHandler = null;
+  let pointerSwallowHandler = null;
   let keyHandler = null;
   let pageHideHandler = null;
   let observer = null;
@@ -200,7 +201,7 @@
     const selectors = Array.isArray(msg.selectors) ? msg.selectors : [];
     if (msg.isAction || selectors.length === 0) {
       clearHighlight();
-      return { ok: true, status: 'action', count: 0 };
+      return { ok: true, status: 'action', count: 0, total: 0 };
     }
 
     const matches = [];
@@ -220,10 +221,11 @@
     const visible = matches.filter((el) => !matches.some((other) => other !== el && other.contains(el)));
 
     if (visible.length === 0) {
+      clearHighlight();
       const root = document.documentElement;
-      const attrSet = msg.fullId ? root.hasAttribute(`data-zm-${msg.fullId}`) : false;
+      const attrSet = msg.fullId ? root.getAttribute(`data-zm-${msg.fullId}`) === 'true' : false;
       const paused = root.getAttribute('data-zm-paused') === 'true';
-      return { ok: true, status: attrSet || paused ? 'hidden' : 'not-found', count: 0 };
+      return { ok: true, status: attrSet && !paused ? 'hidden' : 'not-found', count: 0, total: 0 };
     }
 
     const inViewport = visible.filter((el) => {
@@ -233,11 +235,11 @@
 
     if (inViewport.length === 0) {
       clearHighlight();
-      return { ok: true, status: 'offscreen', count: 0 };
+      return { ok: true, status: 'offscreen', count: 0, total: visible.length };
     }
 
     renderHighlightBoxes(inViewport, pillTextFor({ label: msg.label, category: msg.category, fullId: msg.fullId }));
-    return { ok: true, status: 'visible', count: inViewport.length };
+    return { ok: true, status: 'visible', count: inViewport.length, total: visible.length };
   }
 
   // --------------------------------------------------------------------------
@@ -362,13 +364,25 @@
     });
   }
 
+  function isHostEvent(e) {
+    return Boolean(host && typeof e.composedPath === 'function' && e.composedPath().includes(host));
+  }
+
+  function onPointerSwallow(e) {
+    if (!picker || isHostEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+  }
+
   function onClick(e) {
     if (!picker) return;
     // Interactions inside our own Shadow UI pass through untouched.
-    if (host && typeof e.composedPath === 'function' && e.composedPath().includes(host)) return;
+    if (isHostEvent(e)) return;
 
     // Otherwise swallow the page click so nothing navigates while picking.
     e.preventDefault();
+    e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
 
     if (picker.popoverOpen) {
@@ -405,18 +419,15 @@
     const storage = getStorage();
     const key = picker.siteKey ? `zm_settings_${picker.siteKey}` : null;
 
-    let merged = { ...(picker.settings || {}) };
+    let latest = { ...(picker.settings || {}) };
     try {
       if (storage && storage.local && typeof storage.local.get === 'function' && key) {
         const res = await storage.local.get(key);
-        merged = { ...(res[key] || {}), ...merged, [fullId]: checked };
-      } else {
-        merged[fullId] = checked;
+        latest = res && res[key] ? { ...res[key] } : {};
       }
-    } catch (err) {
-      merged[fullId] = checked;
-    }
-    picker.settings = merged;
+    } catch (err) { /* fallback to cached settings */ }
+    const merged = { ...latest, [fullId]: checked };
+    if (picker) picker.settings = merged;
 
     try {
       if (storage && storage.local && typeof storage.local.set === 'function' && key) {
@@ -426,7 +437,7 @@
 
     try {
       if (window.ZenEngine && typeof window.ZenEngine.applySettingsObject === 'function') {
-        window.ZenEngine.applySettingsObject(merged, { replace: false });
+        window.ZenEngine.applySettingsObject(merged, { clearMissing: false });
       }
     } catch (err) { /* engine unavailable in this context */ }
 
@@ -522,10 +533,11 @@
     try {
       if (storage && storage.local && typeof storage.local.get === 'function' && key) {
         const res = await storage.local.get(key);
-        settings = res[key] || {};
+        settings = res && res[key] ? { ...res[key] } : {};
       }
     } catch (err) { /* storage unavailable */ }
     delete settings.__paused;
+    if (picker) picker.settings = { ...settings };
 
     try {
       if (storage && storage.local && typeof storage.local.set === 'function' && key) {
@@ -535,7 +547,7 @@
 
     try {
       if (window.ZenEngine && typeof window.ZenEngine.applySettingsObject === 'function') {
-        window.ZenEngine.applySettingsObject({ ...settings, __paused: false }, { replace: true });
+        window.ZenEngine.applySettingsObject({ ...settings, __paused: false }, { clearMissing: true });
       }
     } catch (err) { /* engine unavailable */ }
 
@@ -585,6 +597,7 @@
   function attachPickerListeners() {
     mouseMoveHandler = (e) => onMouseMove(e);
     clickHandler = (e) => onClick(e);
+    pointerSwallowHandler = (e) => onPointerSwallow(e);
     keyHandler = (e) => {
       if (e.key !== 'Escape') return;
       if (picker && picker.popoverOpen) closePopover();
@@ -593,14 +606,16 @@
     pageHideHandler = () => { stopPicker(); };
 
     document.addEventListener('mousemove', mouseMoveHandler, true);
+    document.addEventListener('pointerdown', pointerSwallowHandler, true);
+    document.addEventListener('mousedown', pointerSwallowHandler, true);
+    document.addEventListener('auxclick', pointerSwallowHandler, true);
     document.addEventListener('click', clickHandler, true);
     document.addEventListener('keydown', keyHandler, true);
     window.addEventListener('pagehide', pageHideHandler);
 
     observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (host && (m.target === host || host.contains(m.target))) return;
-      }
+      const hasExternal = mutations.some((m) => !host || (m.target !== host && !host.contains(m.target)));
+      if (!hasExternal) return;
       scheduleIndexRefresh();
     });
     const watchPoint = document.body || document.documentElement;
@@ -608,7 +623,11 @@
 
     const storage = getStorage();
     if (storage && storage.onChanged && typeof storage.onChanged.addListener === 'function') {
-      storageChangedHandler = () => {
+      storageChangedHandler = (changes) => {
+        const key = picker && picker.siteKey ? `zm_settings_${picker.siteKey}` : null;
+        if (picker && changes && key && changes[key]) {
+          picker.settings = changes[key].newValue ? { ...changes[key].newValue } : {};
+        }
         updateHudPaused();
         scheduleIndexRefresh();
       };
@@ -620,6 +639,11 @@
 
   function detachPickerListeners() {
     if (mouseMoveHandler) document.removeEventListener('mousemove', mouseMoveHandler, true);
+    if (pointerSwallowHandler) {
+      document.removeEventListener('pointerdown', pointerSwallowHandler, true);
+      document.removeEventListener('mousedown', pointerSwallowHandler, true);
+      document.removeEventListener('auxclick', pointerSwallowHandler, true);
+    }
     if (clickHandler) document.removeEventListener('click', clickHandler, true);
     if (keyHandler) document.removeEventListener('keydown', keyHandler, true);
     if (pageHideHandler) window.removeEventListener('pagehide', pageHideHandler);
@@ -635,6 +659,7 @@
     }
     storageChangedHandler = null;
     mouseMoveHandler = null;
+    pointerSwallowHandler = null;
     clickHandler = null;
     keyHandler = null;
     pageHideHandler = null;

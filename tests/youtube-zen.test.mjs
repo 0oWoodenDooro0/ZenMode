@@ -6443,7 +6443,7 @@ describe('YouTube ZenMode browser behavior', () => {
   // Shared harness for Slice 2 popup inspector tests: extends the base mock
   // with tabs.connect, a script-controlled sendMessage responder, and a
   // window.close spy so nothing actually navigates/closes.
-  async function withInspectorPopupPage(fn, { settings = {} } = {}) {
+  async function withInspectorPopupPage(fn, { settings = {}, tabUrl } = {}) {
     return withPopupPage(async (ctx) => {
       const { evalPage } = ctx;
       await evalPage(`(() => {
@@ -6464,7 +6464,7 @@ describe('YouTube ZenMode browser behavior', () => {
         window.__zmStylesCss = ${JSON.stringify(YT_CSS)};
       })()`);
       return fn(ctx);
-    }, { settings });
+    }, { settings, ...(tabUrl ? { tabUrl } : {}) });
   }
 
   const hoverRow = (evalPage, fullId) => evalPage(`(() => {
@@ -6614,12 +6614,12 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(await evalPage(`window.__closed`), 0);
     });
 
-    // Non-inspector site: Pick stays hidden and never fires
+    // Non-inspector site (Twitch): Pick stays hidden and never fires
     await withInspectorPopupPage(async ({ evalPage }) => {
       await evalPage(`initPopup()`);
       const hidden = await evalPage(`document.getElementById('pick-element-btn').hidden`);
-      assert.equal(hidden, false, 'YouTube fixture keeps Pick visible');
-    });
+      assert.equal(hidden, true, 'Twitch fixture keeps Pick hidden');
+    }, { tabUrl: 'https://www.twitch.tv/' });
   });
 
   // -------------------------------------------------------------------------
@@ -6648,8 +6648,11 @@ describe('YouTube ZenMode browser behavior', () => {
           },
           storage: {
             local: {
-              async get(key) { return { [key]: window.__storageData[key] }; },
-              async set(obj) { Object.assign(window.__storageData, obj); },
+              async get(key) {
+                const v = window.__storageData[key];
+                return { [key]: v === undefined ? undefined : structuredClone(v) };
+              },
+              async set(obj) { Object.assign(window.__storageData, structuredClone(obj)); },
               async remove(key) { delete window.__storageData[key]; },
             },
             onChanged: { addListener(fn) { window.__storageChangedHandlers.push(fn); } },
@@ -6750,21 +6753,40 @@ describe('YouTube ZenMode browser behavior', () => {
       st = await evalPage(HOST_QUERY);
       assert.equal(st.exists, false, 'host fully removed when idle after action');
 
-      // Hidden target: attribute set on <html> but element absent -> 'hidden'
+      // Hidden target: attribute set on <html> while NOT paused -> clears stale boxes & returns 'hidden'
+      await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#t-a'], isAction: false })`);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.boxes, 1, 'sanity: highlight box mounted before hiding');
       await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideShorts', 'true')`);
       res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#does-not-exist'], isAction: false })`);
       assert.equal(res.status, 'hidden');
+      assert.equal(res.total, 0);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'stale highlight boxes must be cleared when status becomes hidden');
+
+      // While paused, 0 visible elements must report 'not-found' (paused disables hiding) and clear stale boxes
+      await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#t-a'], isAction: false })`);
+      await evalPage(`document.documentElement.setAttribute('data-zm-paused', 'true')`);
+      res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#does-not-exist'], isAction: false })`);
+      assert.equal(res.status, 'not-found', 'paused must not falsely report hidden');
+      assert.equal(res.total, 0);
+      st = await evalPage(HOST_QUERY);
+      assert.equal(st.exists, false, 'stale highlight boxes must be cleared when status becomes not-found');
+      await evalPage(`document.documentElement.removeAttribute('data-zm-paused')`);
       await evalPage(`document.documentElement.removeAttribute('data-zm-yt_home_hideShorts')`);
+
       res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'yt_home_hideShorts', label: 'Hide Shorts', category: 'Home', selectors: ['#does-not-exist'], isAction: false })`);
       assert.equal(res.status, 'not-found');
+      assert.equal(res.total, 0);
 
       // display:none element never counts as visible -> not-found
       res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-hidden'], isAction: false })`);
       assert.equal(res.status, 'not-found');
 
-      // Off-screen element -> 'offscreen', highlight cleared
+      // Off-screen element -> 'offscreen', highlight cleared, total reports matched visible count
       res = await evalPage(`__send({ type: 'HIGHLIGHT_OPTION', fullId: 'f', label: 'L', category: 'C', selectors: ['#t-off'], isAction: false })`);
       assert.equal(res.status, 'offscreen');
+      assert.equal(res.total, 1);
       st = await evalPage(HOST_QUERY);
       assert.equal(st.exists, false, 'host removed after offscreen clears highlight');
 
@@ -6845,15 +6867,21 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.ok(st.pills.some((p) => p.includes('Hide Music Button')), `pick pill shows tightest option: ${st.pills.join('|')}`);
       assert.ok(st.pills.some((p) => /\(\+\d+ more\)/.test(p)), 'pill notes additional matches');
 
-      // Clicking the page must NOT trigger the underlying link, and opens the popover
+      // Clicking the page must NOT trigger underlying pointerdown/mousedown/auxclick/click listeners, and opens the popover
       await evalPage(`(() => {
-        window.__navClicked = false;
-        document.getElementById('nav-link').addEventListener('click', () => { window.__navClicked = true; });
-        const el = document.getElementById('nav-link');
-        const r = el.getBoundingClientRect();
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 }));
+        window.__pageEvents = [];
+        const link = document.getElementById('nav-link');
+        for (const ev of ['pointerdown', 'mousedown', 'auxclick', 'click']) {
+          link.addEventListener(ev, () => { window.__pageEvents.push(ev); });
+        }
+        const r = link.getBoundingClientRect();
+        const opts = { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 };
+        link.dispatchEvent(new PointerEvent('pointerdown', opts));
+        link.dispatchEvent(new MouseEvent('mousedown', opts));
+        link.dispatchEvent(new MouseEvent('auxclick', opts));
+        link.dispatchEvent(new MouseEvent('click', opts));
       })()`);
-      assert.equal(await evalPage(`window.__navClicked`), false, 'pick mode must intercept page clicks');
+      assert.deepEqual(await evalPage(`window.__pageEvents`), [], 'pick mode must intercept pointerdown/mousedown/auxclick/click on page');
 
       st = await evalPage(HOST_QUERY);
       assert.equal(st.popoverRows.length, 1, 'feed point matches only Hide All Videos');
@@ -6904,7 +6932,7 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(toggleState.stored.yt_sidebar_hideMusicButton, true);
       assert.ok(toggleState.applied, 'applySettingsObject invoked');
       assert.equal(toggleState.applied.settings.yt_sidebar_hideMusicButton, true);
-      assert.equal(toggleState.applied.opts.replace, false);
+      assert.equal(toggleState.applied.opts.clearMissing, false);
 
       // Escape closes the popover first, host stays for the HUD
       await evalPage(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
@@ -6989,8 +7017,35 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal('__paused' in (unpauseState.stored || {}), false, 'Unpause removes __paused from storage');
       assert.ok(unpauseState.applied, 'Unpause applies settings');
       assert.equal(unpauseState.applied.settings.__paused, false);
-      assert.equal(unpauseState.applied.opts.replace, true);
+      assert.equal(unpauseState.applied.opts.clearMissing, true);
       assert.equal(unpauseState.pausedNoticeHidden, true, 'paused notice hides after unpause');
+
+      // Regression: toggling an option AFTER Unpause must NOT re-write stale __paused:true back to storage
+      await evalPage(`(() => {
+        const el = document.getElementById('t');
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 }));
+        const input = document.getElementById('zenmode-inspector-root').shadowRoot.querySelector('.zm-popover-row input[type="checkbox"]');
+        input.checked = true;
+        input.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+      const afterToggle = await evalPage(`window.__storageData['zm_settings_youtube']`);
+      assert.equal(afterToggle.yt_home_hideTabs, true);
+      assert.equal('__paused' in afterToggle, false, 'toggling after Unpause must never re-pause ZenMode');
+
+      // External storage edit via onChanged must be preserved on subsequent Pick Mode toggle
+      await evalPage(`(() => {
+        window.__storageData['zm_settings_youtube'] = { ...window.__storageData['zm_settings_youtube'], yt_home_hideAds: true };
+        window.__storageChangedHandlers.forEach((fn) => fn({ zm_settings_youtube: { newValue: window.__storageData['zm_settings_youtube'] } }, 'local'));
+        const input = document.getElementById('zenmode-inspector-root').shadowRoot.querySelector('.zm-popover-row input[type="checkbox"]');
+        input.checked = false;
+        input.dispatchEvent(new Event('change'));
+      })()`);
+      await evalPage(`new Promise(r => setTimeout(r, 80))`);
+      const afterExternal = await evalPage(`window.__storageData['zm_settings_youtube']`);
+      assert.equal(afterExternal.yt_home_hideAds, true, 'external storage edit must not be clobbered by stale picker.settings');
+      assert.equal(afterExternal.yt_home_hideTabs, false);
 
       // Done button exits pick mode
       await evalPage(`(() => {
@@ -7018,5 +7073,119 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(st.exists, true);
       await evalPage(`__send({ type: 'STOP_ELEMENT_PICKER' })`);
     });
+  });
+
+  it('inspector integration: real ZenEngine + styles.css live toggle hides/restores DOM and DebugSnapshot stays isolated while mounted', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home">
+          <ytd-feed-filter-chip-bar-renderer id="home-chips" style="display:block;width:600px;height:40px">Chips</ytd-feed-filter-chip-bar-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        await evalPage(`(() => {
+          window.__storageData = { zm_settings_youtube: { __paused: true, yt_home_hideAds: true } };
+          window.__messageHandlers = [];
+          window.__connectHandlers = [];
+          window.__storageChangedHandlers = [];
+          window.chrome = {
+            runtime: {
+              getManifest: () => ({ version: '2.1' }),
+              onMessage: { addListener(fn) { window.__messageHandlers.push(fn); } },
+              onConnect: { addListener(fn) { window.__connectHandlers.push(fn); } },
+            },
+            storage: {
+              local: {
+                async get(key) {
+                  const v = window.__storageData[key];
+                  return { [key]: v === undefined ? undefined : structuredClone(v) };
+                },
+                async set(obj) {
+                  const cloned = structuredClone(obj);
+                  Object.assign(window.__storageData, cloned);
+                  const changes = {};
+                  for (const [k, v] of Object.entries(cloned)) changes[k] = { newValue: structuredClone(v) };
+                  window.__storageChangedHandlers.forEach((fn) => fn(changes, 'local'));
+                },
+              },
+              onChanged: {
+                addListener(fn) { window.__storageChangedHandlers.push(fn); },
+                removeListener(fn) {
+                  const i = window.__storageChangedHandlers.indexOf(fn);
+                  if (i >= 0) window.__storageChangedHandlers.splice(i, 1);
+                },
+              },
+            },
+          };
+          window.__send = (msg) => {
+            let result;
+            let wentAsync = false;
+            for (const fn of window.__messageHandlers) {
+              const ret = fn(msg, {}, (resp) => { result = resp; });
+              if (ret === true) wentAsync = true;
+            }
+            if (!wentAsync) return Promise.resolve(result);
+            return new Promise((resolve) => {
+              const iv = setInterval(() => { if (result !== undefined) { clearInterval(iv); resolve(result); } }, 5);
+              setTimeout(() => { clearInterval(iv); resolve(result); }, 1500);
+            });
+          };
+        })()`);
+        await evalPage(CORE_CONTENT_JS);
+        await evalPage(INSPECTOR_JS);
+        await evalPage(YT_MAIN_JS);
+        await evalPage(`new Promise(r => setTimeout(r, 60))`);
+
+        // Start Pick Mode while paused (with real ZenEngine)
+        await evalPage(`__send({
+          type: 'START_ELEMENT_PICKER', siteKey: 'youtube',
+          options: [{ fullId: 'yt_home_hideTabs', label: 'Hide Tabs', category: 'Home', id: 'hideTabs', indent: false, order: 0 }],
+          selectorsByKey: { yt_home_hideTabs: ['ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer'] },
+        })`);
+
+        // Collect real DebugSnapshot WHILE #zenmode-inspector-root is mounted
+        const snapWhileMounted = await evalPage(`window.ZenEngine.collectDebugSnapshot()`);
+        assert.equal(snapWhileMounted.schema, 'zenmode-debug/v1');
+        assert.equal(snapWhileMounted.paused, true);
+        assert.ok(!JSON.stringify(snapWhileMounted).includes('zenmode-inspector-root'), 'DebugSnapshot must not include inspector host');
+        assert.ok(!snapWhileMounted.htmlAttributes.some((a) => a.includes('data-zm-ui')), 'DebugSnapshot htmlAttributes must stay clean');
+
+        // Unpause via HUD -> real ZenEngine prunes paused attr & restores active yt_home_hideAds
+        await evalPage(`(() => {
+          const btn = Array.from(document.getElementById('zenmode-inspector-root').shadowRoot.querySelectorAll('button'))
+            .find(b => /unpause/i.test(b.textContent));
+          btn.click();
+        })()`);
+        await evalPage(`new Promise(r => setTimeout(r, 80))`);
+        assert.equal(await evalPage(`document.documentElement.hasAttribute('data-zm-paused')`), false);
+        assert.equal(await evalPage(`document.documentElement.getAttribute('data-zm-yt_home_hideAds')`), 'true');
+
+        // Click chips -> toggle Hide Tabs ON -> element actually becomes display:none live via YT_CSS
+        assert.equal(await evalPage(`vis('#home-chips')`), true);
+        await evalPage(`(() => {
+          const el = document.getElementById('home-chips');
+          const r = el.getBoundingClientRect();
+          el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 }));
+          const input = document.getElementById('zenmode-inspector-root').shadowRoot.querySelector('.zm-popover-row input[type="checkbox"]');
+          input.checked = true;
+          input.dispatchEvent(new Event('change'));
+        })()`);
+        await evalPage(`new Promise(r => setTimeout(r, 80))`);
+        assert.equal(await evalPage(`vis('#home-chips')`), false, 'toggling ON in Pick Mode popover must hide live DOM element');
+        assert.equal(await evalPage(`document.documentElement.hasAttribute('data-zm-paused')`), false, 'must stay unpaused after toggle');
+
+        // Toggle Hide Tabs OFF -> element becomes visible again live
+        await evalPage(`(() => {
+          const input = document.getElementById('zenmode-inspector-root').shadowRoot.querySelector('.zm-popover-row input[type="checkbox"]');
+          input.checked = false;
+          input.dispatchEvent(new Event('change'));
+        })()`);
+        await evalPage(`new Promise(r => setTimeout(r, 80))`);
+        assert.equal(await evalPage(`vis('#home-chips')`), true, 'toggling OFF in Pick Mode popover must restore live DOM element');
+
+        await evalPage(`__send({ type: 'STOP_ELEMENT_PICKER' })`);
+      },
+      { css: YT_CSS }
+    );
   });
 });
