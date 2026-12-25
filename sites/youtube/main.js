@@ -10,7 +10,71 @@
     }
 
     GridFixer.init();
+    ShortsRedirect.init();
   }
+
+  const ShortsRedirect = {
+    lastRedirectedHref: null,
+    lastPathname: null,
+
+    isEnabled() {
+      return document.documentElement.getAttribute('data-zm-yt_shorts_redirectToWatch') === 'true';
+    },
+
+    buildWatchUrl(loc = window.location) {
+      const match = loc.pathname.match(/^\/shorts\/([^/?#]+)\/?$/);
+      if (!match) return null;
+      const params = new URLSearchParams(loc.search || '');
+      params.set('v', match[1]);
+      return `/watch?${params.toString()}${loc.hash || ''}`;
+    },
+
+    checkAndRedirect() {
+      if (!this.isEnabled()) {
+        this.lastRedirectedHref = null;
+        return false;
+      }
+      const target = this.buildWatchUrl(window.location);
+      if (!target) {
+        this.lastRedirectedHref = null;
+        return false;
+      }
+      if (this.lastRedirectedHref === window.location.href) return false;
+      this.lastRedirectedHref = window.location.href;
+      // location.replace (never assign/push) so browser Back skips the Shorts URL.
+      window.location.replace(target);
+      return true;
+    },
+
+    init() {
+      this.lastPathname = window.location.pathname;
+
+      const onNavigate = () => this.checkAndRedirect();
+      window.addEventListener('yt-navigate-start', onNavigate);
+      window.addEventListener('yt-navigate-finish', onNavigate);
+      window.addEventListener('popstate', onNavigate);
+
+      // Toggle flipped ON while already sitting on a /shorts/<id> page.
+      new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.attributeName?.toLowerCase() === 'data-zm-yt_shorts_redirecttowatch') {
+            this.checkAndRedirect();
+            break;
+          }
+        }
+      }).observe(document.documentElement, { attributes: true });
+
+      // Catch Polymer history.replaceState/pushState transitions that fire no custom event.
+      new MutationObserver(() => {
+        if (window.location.pathname !== this.lastPathname) {
+          this.lastPathname = window.location.pathname;
+          this.checkAndRedirect();
+        }
+      }).observe(document.head || document.documentElement, { childList: true, subtree: true });
+
+      this.checkAndRedirect();
+    },
+  };
 
   const DebugSnapshot = {
     SYSTEM_CHANNELS: new Set([
@@ -259,7 +323,18 @@
         watchedProgressVisible: Array.from(chanBrowse.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none')
       } : null;
 
-      return { browsePages, header, sidebar, home, search, watch, subscriptions, channel };
+      const shortsPage = document.querySelector('ytd-shorts:not([hidden])');
+      const shorts = shortsPage ? {
+        navUpDisplay: this.displayOf(shortsPage.querySelector('#navigation-button-up')),
+        navDownDisplay: this.displayOf(shortsPage.querySelector('#navigation-button-down')),
+        navContainerDisplay: this.displayOf(shortsPage.querySelector('.navigation-container')),
+        actionBarDisplay: this.displayOf(shortsPage.querySelector('reel-action-bar-view-model, .ytReelPlayerOverlayViewModelActionsContainer, ytd-reel-player-overlay-renderer #actions')),
+        overlayInfoDisplay: this.displayOf(shortsPage.querySelector('yt-reel-metapanel-view-model, .ytReelPlayerOverlayViewModelMetadataContainer, ytd-reel-player-overlay-renderer .metadata-container, ytd-reel-player-overlay-renderer #metapanel')),
+        suggestedActionDisplay: this.displayOf(shortsPage.querySelector('yt-shorts-suggested-action-view-model')),
+        playerControlsDisplay: this.displayOf(shortsPage.querySelector('ytd-shorts-player-controls'))
+      } : null;
+
+      return { browsePages, header, sidebar, home, search, watch, subscriptions, channel, shorts };
     }
   };
 

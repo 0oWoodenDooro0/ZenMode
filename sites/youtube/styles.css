@@ -971,3 +971,31 @@ html[data-zm-yt_channel_videosPerRowAuto="true"] ytd-browse[page-subtype="channe
 html[data-zm-yt_channel_videosPerRow]:not([data-zm-yt_channel_videosPerRowAuto]) ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
   --ytd-rich-grid-items-per-row: var(--zm-yt_channel_videosPerRow, 3) !important;
 }
+
+/* Shorts: Redirect to Watch (suppress player UI flash while redirecting) */
+html[data-zm-yt_shorts_redirectToWatch="true"] ytd-shorts {
+  visibility: hidden !important;
+}
+
+/* Shorts: Hide Navigation Arrows */
+html[data-zm-yt_shorts_hideNavArrows] ytd-shorts #navigation-button-up,
+html[data-zm-yt_shorts_hideNavArrows] ytd-shorts #navigation-button-down,
+html[data-zm-yt_shorts_hideNavArrows] ytd-shorts .navigation-container {
+  display: none !important;
+}
+
+/* Shorts: Hide Action Buttons */
+html[data-zm-yt_shorts_hideActionButtons] ytd-shorts reel-action-bar-view-model,
+html[data-zm-yt_shorts_hideActionButtons] ytd-shorts .ytReelPlayerOverlayViewModelActionsContainer,
+html[data-zm-yt_shorts_hideActionButtons] ytd-shorts ytd-reel-player-overlay-renderer #actions {
+  display: none !important;
+}
+
+/* Shorts: Hide Overlay Info */
+html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts yt-reel-metapanel-view-model,
+html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts yt-shorts-suggested-action-view-model,
+html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts .ytReelPlayerOverlayViewModelMetadataContainer,
+html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts ytd-reel-player-overlay-renderer .metadata-container,
+html[data-zm-yt_shorts_hideOverlayInfo] ytd-shorts ytd-reel-player-overlay-renderer #metapanel {
+  display: none !important;
+}

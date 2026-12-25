@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -3033,7 +3034,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 130, `expected >= 130 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 134, `expected >= 134 YouTube options, got ${popupKeys.length}`);
 
     await withFixturePage('<div></div>', async ({ evalPage }) => {
       const { parsedCssText, parsedRuleCount } = await evalPage(`(() => {
@@ -3090,6 +3091,7 @@ describe('YouTube ZenMode browser behavior', () => {
       { attrRe: /data-zm-yt_subscriptions_/i, requiredScope: 'ytd-browse[page-subtype="subscriptions"]' },
       { attrRe: /data-zm-yt_channel_/i, requiredScope: 'ytd-browse[page-subtype="channels"]' },
       { attrRe: /data-zm-yt_search_/i, requiredScope: 'ytd-search' },
+      { attrRe: /data-zm-yt_shorts_/i, requiredScope: 'ytd-shorts' },
     ];
 
     const findUnscopedSelectors = (selectorTexts) => {
@@ -4323,6 +4325,313 @@ describe('YouTube ZenMode browser behavior', () => {
         // gi3 shifts into column 0 and gi5 drops out of the first column
         assert.deepEqual(await toggleAttr('data-zm-yt_subscriptions_hideHeaderControls'), ['gi0', 'gi3']);
         assert.deepEqual(await firstColIds(), ['gi0', 'gi2', 'gi5']);
+      }
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Issue #33: Shorts player page category
+  // ---------------------------------------------------------------------------
+
+  it('Shorts player toggles hide only their own targets, keep player controls, and never bleed into Watch or Home', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-shorts id="shorts">
+          <div id="navigation-button-up"></div>
+          <div id="navigation-button-down"></div>
+          <div class="navigation-container"><button id="nav-inner-btn"></button></div>
+          <reel-action-bar-view-model></reel-action-bar-view-model>
+          <div class="ytReelPlayerOverlayViewModelActionsContainer"><button id="actions-wrap-btn"></button></div>
+          <ytd-reel-player-overlay-renderer>
+            <div id="actions"></div>
+            <div class="metadata-container"></div>
+            <div id="metapanel"></div>
+          </ytd-reel-player-overlay-renderer>
+          <yt-reel-metapanel-view-model></yt-reel-metapanel-view-model>
+          <yt-shorts-suggested-action-view-model></yt-shorts-suggested-action-view-model>
+          <div class="ytReelPlayerOverlayViewModelMetadataContainer"></div>
+          <ytd-shorts-player-controls></ytd-shorts-player-controls>
+        </ytd-shorts>
+        <ytd-watch-flexy id="watch">
+          <div id="navigation-button-up"></div>
+          <div id="navigation-button-down"></div>
+          <div class="navigation-container"></div>
+          <reel-action-bar-view-model></reel-action-bar-view-model>
+          <div class="ytReelPlayerOverlayViewModelActionsContainer"></div>
+          <ytd-reel-player-overlay-renderer>
+            <div id="actions"></div>
+            <div class="metadata-container"></div>
+            <div id="metapanel"></div>
+          </ytd-reel-player-overlay-renderer>
+          <yt-reel-metapanel-view-model></yt-reel-metapanel-view-model>
+          <yt-shorts-suggested-action-view-model></yt-shorts-suggested-action-view-model>
+          <div class="ytReelPlayerOverlayViewModelMetadataContainer"></div>
+          <ytd-shorts-player-controls></ytd-shorts-player-controls>
+        </ytd-watch-flexy>
+        <ytd-browse page-subtype="home">
+          <div class="navigation-container"></div>
+          <reel-action-bar-view-model></reel-action-bar-view-model>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => getComputedStyle(document.querySelector(sel)).display !== 'none';
+          const snap = (sels) => Object.fromEntries(sels.map((sel) => [sel, vis(sel)]));
+          const navTargets = ['#shorts #navigation-button-up', '#shorts #navigation-button-down', '#shorts .navigation-container'];
+          const actionTargets = [
+            '#shorts reel-action-bar-view-model',
+            '#shorts .ytReelPlayerOverlayViewModelActionsContainer',
+            '#shorts ytd-reel-player-overlay-renderer #actions',
+          ];
+          const overlayTargets = [
+            '#shorts yt-reel-metapanel-view-model',
+            '#shorts yt-shorts-suggested-action-view-model',
+            '#shorts .ytReelPlayerOverlayViewModelMetadataContainer',
+            '#shorts ytd-reel-player-overlay-renderer .metadata-container',
+            '#shorts ytd-reel-player-overlay-renderer #metapanel',
+          ];
+          const keepVisible = [
+            '#shorts ytd-shorts-player-controls',
+            '#watch #navigation-button-up', '#watch #navigation-button-down', '#watch .navigation-container',
+            '#watch reel-action-bar-view-model', '#watch .ytReelPlayerOverlayViewModelActionsContainer',
+            '#watch ytd-reel-player-overlay-renderer #actions', '#watch ytd-reel-player-overlay-renderer .metadata-container',
+            '#watch ytd-reel-player-overlay-renderer #metapanel',
+            '#watch yt-reel-metapanel-view-model', '#watch yt-shorts-suggested-action-view-model',
+            '#watch .ytReelPlayerOverlayViewModelMetadataContainer', '#watch ytd-shorts-player-controls',
+            'ytd-browse[page-subtype="home"] .navigation-container',
+            'ytd-browse[page-subtype="home"] reel-action-bar-view-model',
+          ];
+
+          const setAttr = (name) => document.documentElement.setAttribute(name, 'true');
+          const clearAttrs = () => {
+            for (const a of ['data-zm-yt_shorts_hideNavArrows', 'data-zm-yt_shorts_hideActionButtons', 'data-zm-yt_shorts_hideOverlayInfo', 'data-zm-yt_shorts_redirectToWatch']) {
+              document.documentElement.removeAttribute(a);
+            }
+          };
+
+          const out = {};
+          out.baseline = snap([...navTargets, ...actionTargets, ...overlayTargets, ...keepVisible]);
+
+          setAttr('data-zm-yt_shorts_hideNavArrows');
+          out.navArrows = { targets: snap(navTargets), others: snap([...actionTargets, ...overlayTargets, ...keepVisible]) };
+          clearAttrs();
+
+          setAttr('data-zm-yt_shorts_hideActionButtons');
+          out.actionButtons = { targets: snap(actionTargets), others: snap([...navTargets, ...overlayTargets, ...keepVisible]) };
+          clearAttrs();
+
+          setAttr('data-zm-yt_shorts_hideOverlayInfo');
+          out.overlayInfo = { targets: snap(overlayTargets), others: snap([...navTargets, ...actionTargets, ...keepVisible]) };
+          clearAttrs();
+
+          // redirectToWatch suppresses the Shorts player UI (visibility) without touching Watch/Home
+          setAttr('data-zm-yt_shorts_redirectToWatch');
+          out.redirectVisibility = {
+            shorts: getComputedStyle(document.getElementById('shorts')).visibility,
+            watch: getComputedStyle(document.getElementById('watch')).visibility,
+            home: getComputedStyle(document.querySelector('ytd-browse[page-subtype="home"]')).visibility,
+            controlsStillInDom: !!document.querySelector('#shorts ytd-shorts-player-controls'),
+            controlsDisplay: getComputedStyle(document.querySelector('#shorts ytd-shorts-player-controls')).display,
+          };
+          clearAttrs();
+          out.afterClear = snap([...navTargets, ...actionTargets, ...overlayTargets, ...keepVisible]);
+          return out;
+        })()`);
+
+        const allHidden = (obj) => Object.values(obj).every((v) => v === false);
+        const allVisible = (obj) => Object.values(obj).every((v) => v === true);
+
+        assert.ok(allVisible(res.baseline), 'baseline should be fully visible: ' + JSON.stringify(res.baseline));
+
+        assert.ok(allHidden(res.navArrows.targets), 'nav arrow targets not hidden: ' + JSON.stringify(res.navArrows.targets));
+        assert.ok(allVisible(res.navArrows.others), 'hideNavArrows bled outside its targets: ' + JSON.stringify(res.navArrows.others));
+
+        assert.ok(allHidden(res.actionButtons.targets), 'action button targets not hidden: ' + JSON.stringify(res.actionButtons.targets));
+        assert.ok(allVisible(res.actionButtons.others), 'hideActionButtons bled outside its targets: ' + JSON.stringify(res.actionButtons.others));
+
+        assert.ok(allHidden(res.overlayInfo.targets), 'overlay info targets not hidden: ' + JSON.stringify(res.overlayInfo.targets));
+        assert.ok(allVisible(res.overlayInfo.others), 'hideOverlayInfo bled outside its targets: ' + JSON.stringify(res.overlayInfo.others));
+
+        assert.equal(res.redirectVisibility.shorts, 'hidden', 'redirectToWatch must suppress the Shorts player');
+        assert.equal(res.redirectVisibility.watch, 'visible', 'redirectToWatch bled into Watch');
+        assert.equal(res.redirectVisibility.home, 'visible', 'redirectToWatch bled into Home');
+        assert.equal(res.redirectVisibility.controlsStillInDom, true, 'player controls must remain in the DOM');
+        assert.notEqual(res.redirectVisibility.controlsDisplay, 'none', 'player controls must never be display:none');
+        assert.ok(allVisible(res.afterClear), 'toggles left elements hidden after removal: ' + JSON.stringify(res.afterClear));
+      }
+    );
+  });
+
+  // Helper: real local HTTP site so ShortsRedirect can exercise real navigations,
+  // history.pushState/replaceState, location.replace, and browser Back.
+  async function withShortsSite(initialPath, fn) {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${YT_CSS}</style></head><body><ytd-app><ytd-shorts id="shorts"><ytd-shorts-player-controls id="controls"></ytd-shorts-player-controls></ytd-shorts></ytd-app></body></html>`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const closeServer = () => new Promise((resolve) => {
+      server.closeAllConnections?.(); // Chrome keep-alive sockets would otherwise block close()
+      server.close(resolve);
+    });
+
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    await cdp.send('Page.enable', {}, sessionId);
+    await cdp.send('Runtime.enable', {}, sessionId);
+
+    const evalPage = async (expression) => {
+      const res = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      if (res.exceptionDetails) {
+        throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+      }
+      return res.result.value;
+    };
+
+    const getState = async () => {
+      try {
+        return await evalPage(`({ href: location.href, pathname: location.pathname, search: location.search, hash: location.hash })`);
+      } catch {
+        return null; // execution context destroyed mid-navigation
+      }
+    };
+
+    const waitForPathname = async (expected, timeoutMs = 8000) => {
+      const deadline = Date.now() + timeoutMs;
+      let state = null;
+      while (Date.now() < deadline) {
+        state = await getState();
+        if (state && state.pathname === expected) return state;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      throw new Error(`Timed out waiting for pathname ${expected}; last state: ${JSON.stringify(state)}`);
+    };
+
+    const goto = async (p) => {
+      await cdp.send('Page.navigate', { url: origin + p }, sessionId);
+      return waitForPathname(new URL(p, origin).pathname);
+    };
+
+    const injectEngine = async ({ enableRedirect = false } = {}) => {
+      await evalPage(`(() => {
+        window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };
+        ${enableRedirect ? `document.documentElement.setAttribute('data-zm-yt_shorts_redirectToWatch', 'true');` : ''}
+      })()`);
+      await evalPage(YT_MAIN_JS);
+    };
+
+    try {
+      await goto(initialPath);
+      return await fn({ evalPage, getState, waitForPathname, goto, injectEngine, origin });
+    } finally {
+      await cdp.send('Target.closeTarget', { targetId });
+      await closeServer();
+    }
+  }
+
+  it('yt_shorts_redirectToWatch rewrites /shorts/<id> to /watch?v=<id> preserving query and hash on initial load', async () => {
+    await withShortsSite('/shorts/abc12345678?t=15#top', async ({ waitForPathname, injectEngine }) => {
+      await injectEngine({ enableRedirect: true });
+      const state = await waitForPathname('/watch');
+      const params = new URLSearchParams(state.search);
+      assert.equal(params.get('v'), 'abc12345678');
+      assert.equal(params.get('t'), '15');
+      assert.equal(state.hash, '#top');
+    });
+  });
+
+  it('yt_shorts_redirectToWatch handles SPA pushState navigations via location.replace and keeps browser Back working', async () => {
+    await withShortsSite('/', async ({ evalPage, waitForPathname, injectEngine }) => {
+      await injectEngine({ enableRedirect: true });
+      // The dispatched yt-navigate-finish triggers location.replace synchronously, which
+      // destroys the execution context and makes this CDP evaluate reject; ignore that.
+      await evalPage(`(() => {
+        history.pushState({}, '', '/shorts/xyz98765432');
+        window.dispatchEvent(new Event('yt-navigate-finish'));
+        return new Promise((resolve) => setTimeout(() => resolve(location.pathname), 50));
+      })()`).catch(() => {});
+      const state = await waitForPathname('/watch');
+      assert.equal(new URLSearchParams(state.search).get('v'), 'xyz98765432');
+
+      // Back must land cleanly on Home: the /shorts entry was replaced, not appended,
+      // so no Shorts URL remains in history to re-trigger the redirect (no loop).
+      // history.back() tears down the execution context, so the CDP evaluate may reject; ignore it.
+      await evalPage(`history.back()`).catch(() => {});
+      const back = await waitForPathname('/');
+      assert.equal(back.pathname, '/');
+    });
+  });
+
+  it('yt_shorts_redirectToWatch redirects immediately when toggled ON live on a /shorts page', async () => {
+    await withShortsSite('/shorts/abc12345678', async ({ evalPage, waitForPathname, injectEngine }) => {
+      await injectEngine(); // toggle OFF
+      await evalPage(`new Promise((r) => setTimeout(r, 200))`);
+      const before = await evalPage(`location.pathname + location.search`);
+      assert.equal(before, '/shorts/abc12345678', 'must stay on /shorts while the toggle is OFF');
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-yt_shorts_redirectToWatch', 'true')`);
+      const state = await waitForPathname('/watch');
+      assert.equal(new URLSearchParams(state.search).get('v'), 'abc12345678');
+    });
+  });
+
+  it('yt_shorts_redirectToWatch never redirects non-Shorts paths', async () => {
+    await withShortsSite('/shorts', async ({ evalPage, goto, injectEngine }) => {
+      for (const p of ['/shorts', '/shorts/', '/feed/subscriptions/shorts', '/@creator/shorts']) {
+        await goto(p);
+        await injectEngine({ enableRedirect: true });
+        await evalPage(`new Promise((r) => setTimeout(r, 250))`);
+        const state = await evalPage(`({ pathname: location.pathname, search: location.search })`);
+        assert.equal(state.pathname, p, `must not redirect ${p}`);
+        assert.ok(!state.pathname.startsWith('/watch'), `must not redirect ${p} to /watch`);
+      }
+    });
+  });
+
+  it('DebugSnapshot collects privacy-safe Shorts display fields only when a visible ytd-shorts exists', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-shorts id="shorts">
+          <div id="navigation-button-up"></div>
+          <div id="navigation-button-down"></div>
+          <div class="navigation-container"></div>
+          <reel-action-bar-view-model></reel-action-bar-view-model>
+          <div class="ytReelPlayerOverlayViewModelMetadataContainer"></div>
+          <yt-shorts-suggested-action-view-model></yt-shorts-suggested-action-view-model>
+          <ytd-shorts-player-controls></ytd-shorts-player-controls>
+        </ytd-shorts>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        await evalPage(`window.ZenEngine = { init() {}, registerDebugCollector(fn) { this.debugCollector = fn; } };\n${YT_MAIN_JS}`);
+        const snap = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.ok(snap.shorts, 'expected shorts field when ytd-shorts is present');
+        const expectedKeys = [
+          'navUpDisplay', 'navDownDisplay', 'navContainerDisplay', 'actionBarDisplay',
+          'overlayInfoDisplay', 'suggestedActionDisplay', 'playerControlsDisplay',
+        ];
+        assert.deepEqual(Object.keys(snap.shorts).sort(), [...expectedKeys].sort());
+        for (const key of expectedKeys) {
+          assert.equal(typeof snap.shorts[key], 'string', `${key} should be a display string`);
+        }
+        // Privacy: structural display strings only — no hrefs, titles, IDs, or handles
+        const serialized = JSON.stringify(snap.shorts);
+        assert.ok(!/href|title|videoId|handle|channel\//i.test(serialized), 'shorts snapshot leaked identifying data: ' + serialized);
+
+        // Hidden ytd-shorts must yield shorts: null
+        await evalPage(`document.getElementById('shorts').setAttribute('hidden', '')`);
+        const snapHidden = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(snapHidden.shorts, null);
+
+        // Classic Shorts overlay fallback selectors must also resolve in DebugSnapshot
+        await evalPage(`(() => {
+          const s = document.getElementById('shorts');
+          s.removeAttribute('hidden');
+          s.innerHTML = '<ytd-reel-player-overlay-renderer><div id="actions"></div><div class="metadata-container"></div></ytd-reel-player-overlay-renderer>';
+        })()`);
+        const snapClassic = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(typeof snapClassic.shorts.actionBarDisplay, 'string');
+        assert.equal(typeof snapClassic.shorts.overlayInfoDisplay, 'string');
       }
     );
   });

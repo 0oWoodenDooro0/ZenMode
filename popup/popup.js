@@ -169,6 +169,15 @@ const siteConfig = [
           { id: "videosPerRow", label: "Video Per Row", type: "range", min: 3, max: 8, default: 3, clearOnReset: true },
         ]
       },
+      {
+        name: "Shorts",
+        options: [
+          { id: "redirectToWatch", label: "Redirect to Watch", default: false },
+          { id: "hideNavArrows", label: "Hide Navigation Arrows", default: false },
+          { id: "hideActionButtons", label: "Hide Action Buttons", default: false },
+          { id: "hideOverlayInfo", label: "Hide Overlay Info", default: false },
+        ]
+      },
     ]
   },
   {
