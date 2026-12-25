@@ -209,7 +209,7 @@ describe('YouTube ZenMode browser behavior', () => {
           returnByValue: true,
         }, sessionId);
       }
-      return await fn({ evalPage, getExceptions });
+      return await fn({ evalPage, getExceptions, cdp, sessionId });
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
     }
@@ -3755,6 +3755,91 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.deepEqual(subsFirstCol, ['s0', 's4']);
       },
       { injectMainJs: true }
+    );
+  });
+
+  it('consolidated videosPerRowAuto columns respond per breakpoint without cross-page bleed', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-grid-renderer id="home-grid"><ytd-rich-item-renderer></ytd-rich-item-renderer></ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-grid-renderer id="subs-grid"><ytd-rich-item-renderer></ytd-rich-item-renderer></ytd-rich-grid-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-rich-grid-renderer id="chan-grid"><ytd-rich-item-renderer></ytd-rich-item-renderer></ytd-rich-grid-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage, cdp, sessionId }) => {
+        const setViewport = async (width) => {
+          await cdp.send(
+            'Emulation.setDeviceMetricsOverride',
+            { width, height: 900, deviceScaleFactor: 1, mobile: false },
+            sessionId
+          );
+          // Let the media queries settle before reading computed styles.
+          await evalPage('new Promise((resolve) => requestAnimationFrame(() => resolve()))');
+        };
+
+        const cols = () =>
+          evalPage(`(() => ({
+            home: getComputedStyle(document.querySelector('#home-grid')).getPropertyValue('--ytd-rich-grid-items-per-row').trim(),
+            subs: getComputedStyle(document.querySelector('#subs-grid')).getPropertyValue('--ytd-rich-grid-items-per-row').trim(),
+            chan: getComputedStyle(document.querySelector('#chan-grid')).getPropertyValue('--ytd-rich-grid-items-per-row').trim(),
+          }))()`);
+
+        const breakpoints = [
+          [599, '1'],
+          [600, '2'],
+          [949, '2'],
+          [950, '3'],
+          [1299, '3'],
+          [1300, '4'],
+          [1649, '4'],
+          [1650, '5'],
+          [1999, '5'],
+          [2000, '6'],
+        ];
+
+        try {
+          for (const [width, expected] of breakpoints) {
+            await setViewport(width);
+
+            // Only the Home toggle on: Home follows the breakpoint, the other
+            // pages keep their native layout (no cross-page bleed).
+            await evalPage(`(() => {
+              document.documentElement.setAttribute('data-zm-yt_home_videosPerRowAuto', 'true');
+            })()`);
+            let res = await cols();
+            assert.deepEqual(res, { home: expected, subs: '', chan: '' }, `width ${width} home-only`);
+
+            // All three toggles on: every page follows the shared breakpoints.
+            await evalPage(`(() => {
+              document.documentElement.setAttribute('data-zm-yt_subscriptions_videosPerRowAuto', 'true');
+              document.documentElement.setAttribute('data-zm-yt_channel_videosPerRowAuto', 'true');
+            })()`);
+            res = await cols();
+            assert.deepEqual(
+              res,
+              { home: expected, subs: expected, chan: expected },
+              `width ${width} all-pages`
+            );
+
+            await evalPage(`(() => {
+              document.documentElement.removeAttribute('data-zm-yt_home_videosPerRowAuto');
+              document.documentElement.removeAttribute('data-zm-yt_subscriptions_videosPerRowAuto');
+              document.documentElement.removeAttribute('data-zm-yt_channel_videosPerRowAuto');
+            })()`);
+          }
+        } finally {
+          await cdp.send(
+            'Emulation.setDeviceMetricsOverride',
+            { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+            sessionId
+          );
+        }
+      }
     );
   });
 

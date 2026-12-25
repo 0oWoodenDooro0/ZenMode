@@ -17,6 +17,7 @@ import {
 } from '../scripts/lib/youtube-matrix.mjs';
 import {
   evaluateYouTubeCase,
+  expectedAutoVideosPerRow,
   diffSessionSnapshots,
   createKeyedMatcher,
 } from '../scripts/lib/youtube-assertions.mjs';
@@ -2280,6 +2281,296 @@ describe('youtube deterministic assertions and snapshot diff', () => {
     assert.equal(chanFail.status, 'fail');
     assert.equal(chanFail.checks.find((c) => c.id === 'channel_watched_progress_hidden')?.status, 'fail');
     assert.equal(chanFail.checks.find((c) => c.id === 'channel_grid_columns')?.status, 'fail');
+  });
+
+  it('maps videosPerRowAuto viewport widths to responsive column counts', () => {
+    assert.equal(expectedAutoVideosPerRow(599), 1);
+    assert.equal(expectedAutoVideosPerRow(600), 2);
+    assert.equal(expectedAutoVideosPerRow(949), 2);
+    assert.equal(expectedAutoVideosPerRow(950), 3);
+    assert.equal(expectedAutoVideosPerRow(1299), 3);
+    assert.equal(expectedAutoVideosPerRow(1300), 4);
+    assert.equal(expectedAutoVideosPerRow(1649), 4);
+    assert.equal(expectedAutoVideosPerRow(1650), 5);
+    assert.equal(expectedAutoVideosPerRow(1999), 5);
+    assert.equal(expectedAutoVideosPerRow(2000), 6);
+    assert.equal(expectedAutoVideosPerRow(3840), 6);
+    assert.equal(expectedAutoVideosPerRow(0), null);
+    assert.equal(expectedAutoVideosPerRow(-1), null);
+    assert.equal(expectedAutoVideosPerRow(null), null);
+    assert.equal(expectedAutoVideosPerRow(undefined), null);
+    assert.equal(expectedAutoVideosPerRow('1440'), null);
+    assert.equal(expectedAutoVideosPerRow(NaN), null);
+    assert.equal(expectedAutoVideosPerRow(Infinity), null);
+  });
+
+  it('validates videosPerRowAuto grid columns against the active viewport width', () => {
+    const homeBase = makeSnapshot();
+    const autoSettings = {
+      yt_home_videosPerRowAuto: true,
+      yt_home_videosPerRow: '5',
+    };
+    const runHome = (viewport, cols) =>
+      evaluateYouTubeCase({
+        routeId: 'home',
+        presetId: 'home-zen',
+        settings: autoSettings,
+        baselineSnapshot: homeBase,
+        activeSnapshot: makeSnapshot({
+          viewport,
+          dom: {
+            ...homeBase.dom,
+            home: { ...homeBase.dom.home, gridItemsPerRowVar: cols },
+          },
+        }),
+        pageErrors: [],
+      });
+
+    const pass = runHome({ w: 1440 }, '4');
+    const passCheck = pass.checks.find((c) => c.id === 'home_grid_columns');
+    assert.equal(passCheck.status, 'pass');
+    assert.equal(passCheck.detail, '--ytd-rich-grid-items-per-row (auto): expected 4, got 4');
+
+    const fail = runHome({ w: 1440 }, '3');
+    assert.equal(
+      fail.checks.find((c) => c.id === 'home_grid_columns')?.status,
+      'fail'
+    );
+
+    const noViewport = runHome(undefined, '4');
+    const skipCheck = noViewport.checks.find((c) => c.id === 'home_grid_columns');
+    assert.equal(skipCheck.status, 'skip');
+    assert.equal(skipCheck.detail, 'Viewport width unavailable for videosPerRowAuto check');
+
+    // Subscriptions and Channel share the same auto-validation path.
+    const subsBase = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        subscriptions: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          sections: [],
+        },
+      },
+    });
+    const subsPass = evaluateYouTubeCase({
+      routeId: 'subscriptions',
+      presetId: 'subscriptions-zen',
+      settings: { yt_subscriptions_videosPerRowAuto: true },
+      baselineSnapshot: subsBase,
+      activeSnapshot: makeSnapshot({
+        viewport: { w: 950 },
+        dom: {
+          ...subsBase.dom,
+          subscriptions: { ...subsBase.dom.subscriptions, gridItemsPerRowVar: '3' },
+        },
+      }),
+      pageErrors: [],
+    });
+    assert.equal(
+      subsPass.checks.find((c) => c.id === 'subscriptions_grid_columns')?.status,
+      'pass'
+    );
+
+    const chanBase = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        channel: { gridItemsPerRowVar: '3', richItemCount: 12 },
+      },
+    });
+    const chanFail = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'channel-zen',
+      settings: { yt_channel_videosPerRowAuto: true },
+      baselineSnapshot: chanBase,
+      activeSnapshot: makeSnapshot({
+        viewport: { w: 2000 },
+        dom: {
+          ...chanBase.dom,
+          channel: { ...chanBase.dom.channel, gridItemsPerRowVar: '5' },
+        },
+      }),
+      pageErrors: [],
+    });
+    assert.equal(
+      chanFail.checks.find((c) => c.id === 'channel_grid_columns')?.status,
+      'fail'
+    );
+  });
+
+  it('passes channel bleed checks when home rules leave the channel page untouched', () => {
+    const base = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        channel: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          watchedProgressVisible: true,
+        },
+      },
+    });
+    const settings = {
+      yt_home_hideWatchedProgress: true,
+      yt_home_videosPerRow: '5',
+    };
+    const active = makeSnapshot({
+      htmlAttributes: [
+        'data-zm-site=youtube',
+        'data-zm-yt_home_hidewatchedprogress=true',
+        'data-zm-yt_home_videosperrow=5',
+      ],
+      dom: {
+        ...base.dom,
+        channel: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          watchedProgressVisible: true,
+        },
+      },
+    });
+
+    const res = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'home-zen',
+      settings,
+      baselineSnapshot: base,
+      activeSnapshot: active,
+      pageErrors: [],
+      domMetrics: { channelContentsVisible: true },
+    });
+
+    assert.equal(res.status, 'pass');
+    assert.equal(
+      res.checks.find((c) => c.id === 'channel_watched_progress_not_affected_by_home_rules')
+        ?.status,
+      'pass'
+    );
+    assert.equal(
+      res.checks.find((c) => c.id === 'channel_grid_columns_not_affected_by_home_rules')?.status,
+      'pass'
+    );
+  });
+
+  it('fails channel bleed checks when home rules hide progress or mutate grid columns', () => {
+    const base = makeSnapshot({
+      dom: {
+        ...makeSnapshot().dom,
+        channel: {
+          gridItemsPerRowVar: '3',
+          richItemCount: 12,
+          watchedProgressVisible: true,
+        },
+      },
+    });
+    const settings = {
+      yt_home_hideWatchedProgress: true,
+      yt_home_videosPerRowAuto: true,
+    };
+
+    const progressLeak = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'home-zen',
+      settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeSnapshot({
+        htmlAttributes: [
+          'data-zm-site=youtube',
+          'data-zm-yt_home_hidewatchedprogress=true',
+          'data-zm-yt_home_videosperrowauto=true',
+        ],
+        dom: {
+          ...base.dom,
+          channel: {
+            gridItemsPerRowVar: '3',
+            richItemCount: 12,
+            watchedProgressVisible: false,
+          },
+        },
+      }),
+      pageErrors: [],
+      domMetrics: { channelContentsVisible: true },
+    });
+    assert.equal(
+      progressLeak.checks.find(
+        (c) => c.id === 'channel_watched_progress_not_affected_by_home_rules'
+      )?.status,
+      'fail'
+    );
+
+    const gridLeak = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'home-zen',
+      settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeSnapshot({
+        htmlAttributes: [
+          'data-zm-site=youtube',
+          'data-zm-yt_home_hidewatchedprogress=true',
+          'data-zm-yt_home_videosperrowauto=true',
+        ],
+        dom: {
+          ...base.dom,
+          channel: {
+            gridItemsPerRowVar: '5',
+            richItemCount: 12,
+            watchedProgressVisible: true,
+          },
+        },
+      }),
+      pageErrors: [],
+      domMetrics: { channelContentsVisible: true },
+    });
+    const gridCheck = gridLeak.checks.find(
+      (c) => c.id === 'channel_grid_columns_not_affected_by_home_rules'
+    );
+    assert.equal(gridCheck.status, 'fail');
+    assert.equal(gridCheck.detail, 'channel gridItemsPerRowVar: 3 -> 5');
+  });
+
+  it('skips channel bleed checks without a comparable baseline channel grid', () => {
+    const bareBase = makeSnapshot();
+    const settings = {
+      yt_home_hideWatchedProgress: true,
+      yt_home_videosPerRow: '5',
+    };
+
+    const noGrid = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'home-zen',
+      settings,
+      baselineSnapshot: bareBase,
+      activeSnapshot: makeSnapshot(),
+      pageErrors: [],
+      domMetrics: { channelContentsVisible: true },
+    });
+    for (const id of [
+      'channel_watched_progress_not_affected_by_home_rules',
+      'channel_grid_columns_not_affected_by_home_rules',
+    ]) {
+      assert.equal(noGrid.checks.find((c) => c.id === id)?.status, 'skip', `${id} should skip`);
+    }
+
+    const homeRowsOff = evaluateYouTubeCase({
+      routeId: 'channel',
+      presetId: 'home-zen',
+      settings: {},
+      baselineSnapshot: bareBase,
+      activeSnapshot: makeSnapshot(),
+      pageErrors: [],
+      domMetrics: { channelContentsVisible: true },
+    });
+    assert.equal(
+      homeRowsOff.checks.find(
+        (c) => c.id === 'channel_watched_progress_not_affected_by_home_rules'
+      )?.status,
+      'skip'
+    );
+    assert.equal(
+      homeRowsOff.checks.find(
+        (c) => c.id === 'channel_grid_columns_not_affected_by_home_rules'
+      )?.status,
+      'skip'
+    );
   });
 
   it('skips the new watch checks when nothing is visible in baseline', () => {

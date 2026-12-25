@@ -266,6 +266,35 @@ function checkDisplayHidden(checks, id, {
   );
 }
 
+/** watchedProgressVisible must flip from exactly `true` (baseline) to exactly `false` (active). */
+function checkWatchedProgressHidden(checks, id, {
+  baseSection,
+  activeSection,
+  enabled = true,
+  skipDetail,
+}) {
+  checkBooleanHidden(checks, id, {
+    getBase: () => baseSection?.watchedProgressVisible,
+    getActive: () => activeSection?.watchedProgressVisible,
+    label: 'watchedProgressVisible',
+    enabled,
+    strict: true,
+    skipDetail,
+  });
+}
+
+/** Visible search video renderers must be present in the active snapshot. */
+function checkSearchResultsPreserved(checks, domMetrics) {
+  if (typeof domMetrics.searchResultCount === 'number') {
+    addCheck(
+      checks,
+      'search_results_preserved',
+      domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
+      `Visible search video renderers: ${domMetrics.searchResultCount}`
+    );
+  }
+}
+
 /**
  * Boolean flag must flip from truthy (baseline) to hidden (active). With
  * `strict`, baseline must be exactly `true` and active exactly `false`;
@@ -362,9 +391,59 @@ function checkCollectionPreserved(checks, id, {
   );
 }
 
-/** Grid column count driven by a per-row setting; skips when unset/empty. */
-function checkGridColumns(checks, id, { feed, videosPerRow, actualCols, skipDetail }) {
-  if (feed && feed.richItemCount > 0 && videosPerRow) {
+/**
+ * Responsive `videosPerRowAuto` column count by viewport width, matching the
+ * breakpoints in `sites/youtube/styles.css`. Returns null for invalid widths.
+ */
+export function expectedAutoVideosPerRow(viewportWidth) {
+  if (typeof viewportWidth !== 'number' || !Number.isFinite(viewportWidth) || viewportWidth <= 0) {
+    return null;
+  }
+  if (viewportWidth >= 2000) return 6;
+  if (viewportWidth >= 1650) return 5;
+  if (viewportWidth >= 1300) return 4;
+  if (viewportWidth >= 950) return 3;
+  if (viewportWidth >= 600) return 2;
+  return 1;
+}
+
+/**
+ * Grid column count driven by a per-row setting; skips when unset/empty.
+ * `videosPerRowAuto` validates the responsive column count against the
+ * active viewport width instead of a fixed setting.
+ */
+function checkGridColumns(checks, id, {
+  feed,
+  videosPerRow,
+  videosPerRowAuto = false,
+  viewportWidth = null,
+  actualCols,
+  skipDetail,
+}) {
+  if (!feed || !(feed.richItemCount > 0)) {
+    addCheck(checks, id, 'skip', skipDetail);
+    return;
+  }
+  if (videosPerRowAuto) {
+    const expectedCols = expectedAutoVideosPerRow(viewportWidth);
+    if (expectedCols === null) {
+      addCheck(
+        checks,
+        id,
+        'skip',
+        'Viewport width unavailable for videosPerRowAuto check'
+      );
+      return;
+    }
+    addCheck(
+      checks,
+      id,
+      actualCols === String(expectedCols) ? 'pass' : 'fail',
+      `--ytd-rich-grid-items-per-row (auto): expected ${expectedCols}, got ${actualCols}`
+    );
+    return;
+  }
+  if (videosPerRow) {
     const expectedCols = String(videosPerRow);
     addCheck(
       checks,
@@ -372,9 +451,9 @@ function checkGridColumns(checks, id, { feed, videosPerRow, actualCols, skipDeta
       actualCols === expectedCols ? 'pass' : 'fail',
       `--ytd-rich-grid-items-per-row: expected ${expectedCols}, got ${actualCols}`
     );
-  } else {
-    addCheck(checks, id, 'skip', skipDetail);
+    return;
   }
+  addCheck(checks, id, 'skip', skipDetail);
 }
 
 /**
@@ -404,7 +483,7 @@ function checkDisplayGroupHidden(checks, id, {
   addCheck(checks, id, 'fail', detail);
 }
 
-function evaluateHomeZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+function evaluateHomeZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics, viewportWidth = null }) {
   const baseHome = baseDom.home;
   const activeHome = activeDom.home;
 
@@ -436,6 +515,8 @@ function evaluateHomeZen({ checks, settings, baseDom, activeDom, domMetrics, bas
   checkGridColumns(checks, 'home_grid_columns', {
     feed: baseHome,
     videosPerRow: settings.yt_home_videosPerRow,
+    videosPerRowAuto: Boolean(settings.yt_home_videosPerRowAuto),
+    viewportWidth,
     actualCols: activeHome?.gridItemsPerRowVar,
     skipDetail: 'No rich items in baseline home feed',
   });
@@ -452,11 +533,10 @@ function evaluateHomeZen({ checks, settings, baseDom, activeDom, domMetrics, bas
     addCheck(checks, 'home_main_feed_preserved', 'skip', 'No home contents in baseline');
   }
 
-  checkBooleanHidden(checks, 'home_watched_progress_hidden', {
-    getBase: () => baseHome?.watchedProgressVisible,
-    getActive: () => activeHome?.watchedProgressVisible,
-    label: 'watchedProgressVisible',
-    strict: true,
+  checkWatchedProgressHidden(checks, 'home_watched_progress_hidden', {
+    baseSection: baseHome,
+    activeSection: activeHome,
+    enabled: Boolean(settings.yt_home_hideWatchedProgress),
     skipDetail: 'No watched progress indicator in baseline',
   });
 
@@ -785,23 +865,14 @@ function evaluateSearchZen({ checks, settings, baseDom, activeDom, domMetrics, b
     skipDetail: 'No chapter expanders visible in baseline (or hideChapters enabled)',
   });
 
-  checkBooleanHidden(checks, 'search_watched_progress_hidden', {
-    getBase: () => baseDom.search?.watchedProgressVisible,
-    getActive: () => activeDom.search?.watchedProgressVisible,
-    label: 'watchedProgressVisible',
+  checkWatchedProgressHidden(checks, 'search_watched_progress_hidden', {
+    baseSection: baseDom.search,
+    activeSection: activeDom.search,
     enabled: Boolean(settings.yt_search_hideWatchedProgress),
-    strict: true,
     skipDetail: 'No watched progress indicator in baseline search results',
   });
 
-  if (typeof domMetrics.searchResultCount === 'number') {
-    addCheck(
-      checks,
-      'search_results_preserved',
-      domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
-      `Visible search video renderers: ${domMetrics.searchResultCount}`
-    );
-  }
+  checkSearchResultsPreserved(checks, domMetrics);
 }
 
 function evaluateSearchChapters({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
@@ -820,14 +891,7 @@ function evaluateSearchChapters({ checks, settings, baseDom, activeDom, domMetri
     skipDetail: 'No AI summary visible in baseline (or hideAiSummaries enabled)',
   });
 
-  if (typeof domMetrics.searchResultCount === 'number') {
-    addCheck(
-      checks,
-      'search_results_preserved',
-      domMetrics.searchResultCount > 0 ? 'pass' : 'fail',
-      `Visible search video renderers: ${domMetrics.searchResultCount}`
-    );
-  }
+  checkSearchResultsPreserved(checks, domMetrics);
 }
 
 function evaluateWatchZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
@@ -976,12 +1040,10 @@ function evaluateWatchZen({ checks, settings, baseDom, activeDom, domMetrics, ba
   });
 
   // watch_watched_progress_hidden: suggested/watch thumbnail progress bars must hide.
-  checkBooleanHidden(checks, 'watch_watched_progress_hidden', {
-    getBase: () => baseWatch?.watchedProgressVisible,
-    getActive: () => activeWatch?.watchedProgressVisible,
-    label: 'watchedProgressVisible',
+  checkWatchedProgressHidden(checks, 'watch_watched_progress_hidden', {
+    baseSection: baseWatch,
+    activeSection: activeWatch,
     enabled: Boolean(settings.yt_video_hideWatchedProgress),
-    strict: true,
     skipDetail: 'No watched progress indicator in baseline watch page',
   });
 }
@@ -1002,30 +1064,62 @@ function evaluateChannelHomeZen({ checks, settings, baseDom, activeDom, domMetri
       'channelContentsVisible metric unavailable'
     );
   }
+
+  // Home-only toggles must not bleed into the channel page.
+  checkBooleanPreserved(checks, 'channel_watched_progress_not_affected_by_home_rules', {
+    getBase: () => baseDom.channel?.watchedProgressVisible === true,
+    getActive: () => activeDom.channel?.watchedProgressVisible,
+    label: 'channel.watchedProgressVisible',
+    enabled: Boolean(settings.yt_home_hideWatchedProgress),
+    skipDetail:
+      'No watched progress indicator in baseline channel grid (or home hideWatchedProgress disabled)',
+  });
+
+  const baseChanGrid = baseDom.channel;
+  const activeChanGrid = activeDom.channel;
+  if (
+    (settings.yt_home_videosPerRow || settings.yt_home_videosPerRowAuto) &&
+    baseChanGrid?.richItemCount > 0 &&
+    baseChanGrid?.gridItemsPerRowVar
+  ) {
+    addCheck(
+      checks,
+      'channel_grid_columns_not_affected_by_home_rules',
+      activeChanGrid?.gridItemsPerRowVar === baseChanGrid.gridItemsPerRowVar ? 'pass' : 'fail',
+      `channel gridItemsPerRowVar: ${baseChanGrid.gridItemsPerRowVar} -> ${activeChanGrid?.gridItemsPerRowVar}`
+    );
+  } else {
+    addCheck(
+      checks,
+      'channel_grid_columns_not_affected_by_home_rules',
+      'skip',
+      'No baseline channel grid columns to compare (or home videosPerRow disabled)'
+    );
+  }
 }
 
-function evaluateChannelZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+function evaluateChannelZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics, viewportWidth = null }) {
   const baseChan = baseDom.channel;
   const activeChan = activeDom.channel;
 
-  checkBooleanHidden(checks, 'channel_watched_progress_hidden', {
-    getBase: () => baseChan?.watchedProgressVisible,
-    getActive: () => activeChan?.watchedProgressVisible,
-    label: 'watchedProgressVisible',
+  checkWatchedProgressHidden(checks, 'channel_watched_progress_hidden', {
+    baseSection: baseChan,
+    activeSection: activeChan,
     enabled: Boolean(settings.yt_channel_hideWatchedProgress),
-    strict: true,
     skipDetail: 'No watched progress indicator in baseline channel grid',
   });
 
   checkGridColumns(checks, 'channel_grid_columns', {
     feed: baseChan,
     videosPerRow: settings.yt_channel_videosPerRow,
+    videosPerRowAuto: Boolean(settings.yt_channel_videosPerRowAuto),
+    viewportWidth,
     actualCols: activeChan?.gridItemsPerRowVar,
     skipDetail: 'No rich items in baseline channel grid',
   });
 }
 
-function evaluateSubscriptionsZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics }) {
+function evaluateSubscriptionsZen({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics, viewportWidth = null }) {
   const baseShorts = baselineDomMetrics?.subscriptionsVisibleShortsShelves;
   const activeShorts = domMetrics?.subscriptionsVisibleShortsShelves;
   if (typeof baseShorts === 'number' && baseShorts > 0) {
@@ -1086,18 +1180,18 @@ function evaluateSubscriptionsZen({ checks, settings, baseDom, activeDom, domMet
 
   const baseSubs = baseDom.subscriptions;
   const activeSubs = activeDom.subscriptions;
-  checkBooleanHidden(checks, 'subscriptions_watched_progress_hidden', {
-    getBase: () => baseSubs?.watchedProgressVisible,
-    getActive: () => activeSubs?.watchedProgressVisible,
-    label: 'watchedProgressVisible',
+  checkWatchedProgressHidden(checks, 'subscriptions_watched_progress_hidden', {
+    baseSection: baseSubs,
+    activeSection: activeSubs,
     enabled: Boolean(settings.yt_subscriptions_hideWatchedProgress),
-    strict: true,
     skipDetail: 'No watched progress indicator in baseline subscriptions feed',
   });
 
   checkGridColumns(checks, 'subscriptions_grid_columns', {
     feed: baseSubs,
     videosPerRow: settings.yt_subscriptions_videosPerRow,
+    videosPerRowAuto: Boolean(settings.yt_subscriptions_videosPerRowAuto),
+    viewportWidth,
     actualCols: activeSubs?.gridItemsPerRowVar,
     skipDetail: 'No rich items in baseline subscriptions grid',
   });
@@ -1173,7 +1267,15 @@ export function evaluateYouTubeCase({
 
   const evaluate = PRESET_EVALUATORS.get(`${routeId}/${presetId}`);
   if (evaluate) {
-    evaluate({ checks, settings, baseDom, activeDom, domMetrics, baselineDomMetrics });
+    evaluate({
+      checks,
+      settings,
+      baseDom,
+      activeDom,
+      domMetrics,
+      baselineDomMetrics,
+      viewportWidth: activeSnapshot?.viewport?.w ?? null,
+    });
   }
 
   const failed = checks.some((c) => c.status === 'fail');
