@@ -24,7 +24,7 @@ done <<< "$staged"
 # 2. Run zero-dep YouTube CDP regression suite when extension code or its test changes.
 if printf '%s\n' "$staged" | grep -qE '^(core|popup|sites)/|^manifest\.json$|^tests/youtube-zen\.test\.mjs$'; then
   echo "==> Running pre-commit guardrail: tests/youtube-zen.test.mjs..."
-  node --test tests/youtube-zen.test.mjs
+  node --test --test-timeout=60000 tests/youtube-zen.test.mjs
 fi
 
 # 3. Run live-matrix unit tests when scripts or its test changes.
@@ -34,5 +34,5 @@ if printf '%s\n' "$staged" | grep -qE '^scripts/|^tests/live-matrix\.test\.mjs$'
     exit 1
   fi
   echo "==> Running pre-commit guardrail: tests/live-matrix.test.mjs..."
-  node --test tests/live-matrix.test.mjs
+  node --test --test-timeout=60000 tests/live-matrix.test.mjs
 fi
