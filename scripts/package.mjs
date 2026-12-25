@@ -7,6 +7,7 @@ import {
   packageExtension,
   SUPPORTED_TARGETS,
 } from './lib/package-extension.mjs';
+import { generateReleaseNotes, isGitRepo } from './lib/release-notes.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +30,8 @@ export function parseCliArgs(argv) {
     bump: null,
     writeManifest: true,
     firefoxExt: 'zip',
+    releaseNotes: true,
+    from: null,
     help: false,
   };
 
@@ -69,6 +72,12 @@ export function parseCliArgs(argv) {
       case '--firefox-ext':
         parsed.firefoxExt = next().toLowerCase();
         break;
+      case '--from':
+        parsed.from = next();
+        break;
+      case '--no-release-notes':
+        parsed.releaseNotes = false;
+        break;
       case '--help':
       case '-h':
         parsed.help = true;
@@ -97,11 +106,13 @@ Options:
   --bump <major|minor|patch>  Increment version from manifest.json and update manifest.json
   --no-write-manifest         Use --version/--bump in packages without modifying manifest.json
   --firefox-ext <zip|xpi>     Output extension for Firefox package (default: zip)
+  --from <ref>                Base git tag/ref for release notes (default: auto-detect previous tag)
+  --no-release-notes          Skip generating dist/release-notes-v<ver>.md
   --out-dir, -o <dir>         Output directory (default: ./dist)
   --help, -h                  Show this help message
 
 Examples:
-  node scripts/package.mjs                       # Package current manifest version for Chrome & Firefox
+  node scripts/package.mjs                       # Package current manifest version + release notes
   node scripts/package.mjs --bump minor          # Bump 2.0 -> 2.1 in manifest.json and package both
   node scripts/package.mjs --version 2.1         # Set version 2.1 in manifest.json and package both
   node scripts/package.mjs --target firefox --firefox-ext xpi
@@ -140,6 +151,21 @@ export function main(argv = process.argv.slice(2)) {
     const relPath = path.relative(process.cwd(), artifact.filePath) || artifact.filePath;
     console.log(
       `  [${artifact.target}] ${relPath} (${artifact.fileCount} files, ${formatKb(artifact.sizeBytes)}, sha256:${artifact.sha256.slice(0, 12)})`
+    );
+  }
+
+  if (options.releaseNotes && isGitRepo(options.repoRoot)) {
+    const notes = generateReleaseNotes({
+      repoRoot: options.repoRoot,
+      outDir: options.outDir,
+      from: options.from,
+      version: result.version,
+      writeFile: true,
+    });
+    const relNotesPath = path.relative(process.cwd(), notes.filePath) || notes.filePath;
+    const rangeLabel = notes.fromRef ? `${notes.fromRef}..v${notes.version}` : `v${notes.version}`;
+    console.log(
+      `  [notes] ${relNotesPath} (${rangeLabel}, ${notes.commitCount} commits, +${notes.addedOptionCount} UI options)`
     );
   }
 
