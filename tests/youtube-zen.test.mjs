@@ -1797,7 +1797,8 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('modern watch action buttons, Ask, business-agent chat, subscribe view-model, description variants, store, endscreen, and suggested shorts hide via modern selectors', async () => {
     await withFixturePage(
-      `<ytd-watch-flexy>
+      `<ytd-app>
+      <ytd-watch-flexy>
         <div id="below">
           <ytd-watch-metadata>
             <div id="actions">
@@ -1847,8 +1848,11 @@ describe('YouTube ZenMode browser behavior', () => {
         <yt-list-item-view-model id="li-eclipse-playlist"><div aria-label="Eclipse">Eclipse</div></yt-list-item-view-model>
         <yt-list-item-view-model id="li-shop-zh"><div aria-label="購物">購物</div></yt-list-item-view-model>
         <yt-list-item-view-model id="li-photoshop-playlist"><div aria-label="Photoshop Tutorials">Photoshop Tutorials</div></yt-list-item-view-model>
+        <ytd-menu-service-item-download-renderer id="menu-download"><div>Download</div></ytd-menu-service-item-download-renderer>
+        <ytd-menu-service-item-renderer id="menu-shop-icon"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></ytd-menu-service-item-renderer>
       </ytd-popup-container>
-      <yt-list-item-view-model id="li-outside-popup-ask"><div aria-label="Ask">Ask</div></yt-list-item-view-model>`,
+      <yt-list-item-view-model id="li-outside-popup-ask"><div aria-label="Ask">Ask</div></yt-list-item-view-model>
+      </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const toggle = (attr, fn) => {
@@ -1861,7 +1865,7 @@ describe('YouTube ZenMode browser behavior', () => {
             share: toggle('data-zm-yt_video_hideShareButton', () => vis('#li-share')),
             save: toggle('data-zm-yt_video_hideSaveButton', () => vis('#li-save')),
             thanks: toggle('data-zm-yt_video_hideThanksButton', () => vis('#li-thanks')),
-            download: toggle('data-zm-yt_video_hideDownloadButton', () => vis('#li-download')),
+            download: toggle('data-zm-yt_video_hideDownloadButton', () => ({ listItem: vis('#li-download'), menuItem: vis('#menu-download') })),
             clip: toggle('data-zm-yt_video_hideClipButton', () => ({
               listItem: vis('#li-clip'),
               eclipsePreserved: vis('#li-eclipse-playlist'),
@@ -1882,6 +1886,7 @@ describe('YouTube ZenMode browser behavior', () => {
               shopBtnEn: vis('#btn-shop-en'),
               shopBtnZh: vis('#btn-shop-zh'),
               shopListItemZh: vis('#li-shop-zh'),
+              shopMenuItemIcon: vis('#menu-shop-icon'),
               workshopBtnPreserved: vis('#btn-workshop-keep'),
               photoshopPlaylistPreserved: vis('#li-photoshop-playlist'),
               saveBtnPreserved: vis('#btn-save-keep'),
@@ -1905,7 +1910,7 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.equal(res.share, false);
         assert.equal(res.save, false);
         assert.equal(res.thanks, false);
-        assert.equal(res.download, false);
+        assert.deepEqual(res.download, { listItem: false, menuItem: false });
         assert.deepEqual(res.clip, { listItem: false, eclipsePreserved: true });
         assert.equal(res.report, false);
         assert.deepEqual(res.ask, { listItem: false, payou: false, tasksPreserved: true, outsidePopupPreserved: true });
@@ -1918,6 +1923,7 @@ describe('YouTube ZenMode browser behavior', () => {
           shopBtnEn: false,
           shopBtnZh: false,
           shopListItemZh: false,
+          shopMenuItemIcon: false,
           workshopBtnPreserved: true,
           photoshopPlaylistPreserved: true,
           saveBtnPreserved: true,
@@ -2803,9 +2809,11 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('video channel info, comment badges, Shop, and Hype toggles hide only their targets and preserve siblings and decoys', async () => {
     await withFixturePage(
-      `<ytd-watch-flexy id="watch">
+      `<ytd-app>
+      <ytd-watch-flexy id="watch">
         <ytd-video-owner-renderer id="owner">
           <a href="/@veritasium" class="yt-simple-endpoint" id="owner-link"><img id="avatar" src="x"></a>
+          <a href="/@veritasium/membership" class="yt-simple-endpoint" id="owner-other-link">Other</a>
           <div id="channel-name">Veritasium</div>
           <div id="upload-info"><ytd-badge-supported-renderer id="badge"></ytd-badge-supported-renderer></div>
           <yt-formatted-string id="owner-sub-count">12.4M subscribers</yt-formatted-string>
@@ -2824,6 +2832,8 @@ describe('YouTube ZenMode browser behavior', () => {
           <yt-button-view-model id="save-flex"><button aria-label="Save">Save</button></yt-button-view-model>
           <yt-button-view-model id="download-flex"><button aria-label="Download">Download</button></yt-button-view-model>
           <yt-button-view-model id="clip-flex"><button aria-label="Clip">Clip</button></yt-button-view-model>
+          <yt-button-view-model id="shop-flex-icon"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></yt-button-view-model>
+          <yt-button-view-model id="hype-flex-icon"><button><svg><path d="M10.374 1.52a1 1 0 00-.543.805"></path></svg></button></yt-button-view-model>
           <yt-button-view-model id="decoy-shopify"><button aria-label="Shopify Partner">Shopify</button></yt-button-view-model>
           <yt-button-view-model id="decoy-hyperlink"><button aria-label="Hyperlink">Hyperlink</button></yt-button-view-model>
         </div>
@@ -2852,7 +2862,12 @@ describe('YouTube ZenMode browser behavior', () => {
         <yt-list-item-view-model id="li-save"><button aria-label="Save">Save</button></yt-list-item-view-model>
         <yt-list-item-view-model id="li-download"><button aria-label="Download">Download</button></yt-list-item-view-model>
         <yt-list-item-view-model id="li-clip"><button aria-label="Clip">Clip</button></yt-list-item-view-model>
-      </ytd-popup-container>`,
+        <ytd-menu-service-item-renderer id="menu-shop-icon"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></ytd-menu-service-item-renderer>
+        <yt-list-item-view-model id="li-shop-icon"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></yt-list-item-view-model>
+        <ytd-menu-service-item-renderer id="menu-hype-icon"><button><svg><path d="M10.374 1.52a1 1 0 00-.543.805"></path></svg></button></ytd-menu-service-item-renderer>
+        <yt-list-item-view-model id="li-hype-icon"><button><svg><path d="M10.374 1.52a1 1 0 00-.543.805"></path></svg></button></yt-list-item-view-model>
+      </ytd-popup-container>
+      </ytd-app>`,
       async ({ evalPage }) => {
         const res = await evalPage(`(() => {
           const toggle = (attr, fn) => {
@@ -2866,12 +2881,12 @@ describe('YouTube ZenMode browser behavior', () => {
             for (const sel of targets) out[sel] = vis(sel);
             return out;
           };
-          const shopTargets = ['#shop-flex', '#shop-flex-zh', '#shop-flex-store', '#shop-top', '#menu-shop', '#li-shop-zh'];
-          const hypeTargets = ['#hype-flex', '#hype-flex-zh', '#hype-flex-tui', '#hype-flex-promote', '#hype-top', '#li-hype', '#li-hype-zh'];
+          const shopTargets = ['#shop-flex', '#shop-flex-zh', '#shop-flex-store', '#shop-top', '#menu-shop', '#li-shop-zh', '#shop-flex-icon', '#menu-shop-icon', '#li-shop-icon'];
+          const hypeTargets = ['#hype-flex', '#hype-flex-zh', '#hype-flex-tui', '#hype-flex-promote', '#hype-top', '#li-hype', '#li-hype-zh', '#hype-flex-icon', '#menu-hype-icon', '#li-hype-icon'];
           const siblingTargets = ['#share-flex', '#save-flex', '#download-flex', '#clip-flex', '#share-top', '#li-share', '#li-save', '#li-download', '#li-clip'];
           const decoyTargets = ['#decoy-shopify', '#decoy-hyperlink'];
-          const channelTargets = ['#avatar', '#channel-name', '#badge'];
-          const channelGuard = ['#owner-sub-count', '#sponsor-button', '#subscribe-button'];
+          const channelTargets = ['#avatar', '#channel-name', '#badge', '#owner-link'];
+          const channelGuard = ['#owner-sub-count', '#sponsor-button', '#subscribe-button', '#owner-other-link'];
           const commentTargets = ['#pinned-comment-badge', '#creator-heart', '#paid-comment-chip', '#author-badge', '#sponsor-comment-badge'];
           const commentGuard = ['#comment-body', '#author-name', '#timestamp', '#replies'];
           return {
@@ -2910,6 +2925,88 @@ describe('YouTube ZenMode browser behavior', () => {
         assert.equal(allVisible(res.hype.siblings), true, 'hype broke siblings: ' + JSON.stringify(res.hype.siblings));
         assert.equal(allVisible(res.hype.decoys), true, 'hype hit decoys: ' + JSON.stringify(res.hype.decoys));
         assert.equal(res.hype.merch, true, 'hype hid merch shelf');
+      }
+    );
+  });
+
+  it('yt_video_* popup menu rules stay inert while <ytd-watch-flexy> is hidden or absent, and activate when it is visible', async () => {
+    await withFixturePage(
+      `<ytd-app id="app">
+        <ytd-watch-flexy id="wf" hidden>
+          <div id="flexible-item-buttons">
+            <yt-button-view-model id="ab-share"><button aria-label="Share"><svg><path d="M10 3.158c.226"></path></svg></button></yt-button-view-model>
+          </div>
+        </ytd-watch-flexy>
+        <ytd-popup-container id="popup">
+          <ytd-menu-service-item-renderer id="p-share"><div aria-label="Share">Share</div></ytd-menu-service-item-renderer>
+          <yt-list-item-view-model id="p-ask"><div aria-label="Ask">Ask</div></yt-list-item-view-model>
+          <ytd-menu-service-item-renderer id="p-save"><div aria-label="Save">Save</div></ytd-menu-service-item-renderer>
+          <yt-list-item-view-model id="p-thanks"><div aria-label="Thanks">Thanks</div></yt-list-item-view-model>
+          <ytd-menu-service-item-download-renderer id="p-download"><div>Download</div></ytd-menu-service-item-download-renderer>
+          <ytd-menu-service-item-renderer id="p-clip"><svg><path d="M6 2.002a4 4 0 00-4 4"></path></svg></ytd-menu-service-item-renderer>
+          <ytd-menu-service-item-renderer id="p-report"><svg><path d="m4 2.999 8-2v18l-8-2"></path></svg></ytd-menu-service-item-renderer>
+          <ytd-menu-service-item-renderer id="p-store"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></ytd-menu-service-item-renderer>
+          <yt-list-item-view-model id="p-shop"><button><svg><path d="M16 6h4a2 2 0 012 2v10a4 4 0 01-4 4H6"></path></svg></button></yt-list-item-view-model>
+          <ytd-menu-service-item-renderer id="p-hype"><button><svg><path d="M10.374 1.52a1 1 0 00-.543.805"></path></svg></button></ytd-menu-service-item-renderer>
+        </ytd-popup-container>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const toggles = [
+            ['yt_video_hideShareButton', '#p-share'],
+            ['yt_video_hideAskButton', '#p-ask'],
+            ['yt_video_hideSaveButton', '#p-save'],
+            ['yt_video_hideThanksButton', '#p-thanks'],
+            ['yt_video_hideDownloadButton', '#p-download'],
+            ['yt_video_hideClipButton', '#p-clip'],
+            ['yt_video_hideReportButton', '#p-report'],
+            ['yt_video_hideStore', '#p-store'],
+            ['yt_video_hideShopButton', '#p-shop'],
+            ['yt_video_hideHypeButton', '#p-hype'],
+          ];
+          const allIds = toggles.map(([, target]) => target);
+          const wf = document.querySelector('#wf');
+          const snapshot = () => toggles.map(([attr, target]) => {
+            document.documentElement.setAttribute('data-zm-' + attr, 'true');
+            const abShare = document.querySelector('#ab-share');
+            const out = {
+              attr,
+              targetHidden: !vis(target),
+              anyPopupHidden: allIds.some((id) => !vis(id)),
+              actionBarHidden: abShare ? !vis('#ab-share') : null,
+            };
+            document.documentElement.removeAttribute('data-zm-' + attr);
+            return out;
+          });
+
+          // SPA navigation away: <ytd-watch-flexy hidden> stays in the DOM with popups mounted.
+          const hiddenWatch = snapshot();
+          // Back on Watch: only the hidden attribute is removed.
+          wf.removeAttribute('hidden');
+          const visibleWatch = snapshot();
+          // Watch container fully unmounted.
+          wf.remove();
+          const removedWatch = snapshot();
+
+          return { hiddenWatch, visibleWatch, removedWatch };
+        })()`);
+
+        for (const row of res.hiddenWatch) {
+          assert.equal(row.targetHidden, false, `${row.attr} must not hide its popup target while <ytd-watch-flexy hidden>`);
+          assert.equal(row.anyPopupHidden, false, `${row.attr} must not hide any popup item while <ytd-watch-flexy hidden>`);
+        }
+        for (const row of res.visibleWatch) {
+          assert.equal(row.targetHidden, true, `${row.attr} must hide its popup target on a visible Watch page`);
+        }
+        assert.equal(
+          res.visibleWatch.find((r) => r.attr === 'yt_video_hideShareButton').actionBarHidden,
+          true,
+          'hideShareButton must still hide the Watch action-bar Share button when <ytd-watch-flexy> is visible'
+        );
+        for (const row of res.removedWatch) {
+          assert.equal(row.targetHidden, false, `${row.attr} must not hide its popup target when <ytd-watch-flexy> is absent`);
+          assert.equal(row.anyPopupHidden, false, `${row.attr} must not hide any popup item when <ytd-watch-flexy> is absent`);
+        }
       }
     );
   });
@@ -3041,10 +3138,13 @@ describe('YouTube ZenMode browser behavior', () => {
           if (!/data-zm-yt_video_/i.test(sel)) continue;
 
           if (
-            /\b(yt-list-item-view-model|ytd-menu-service-item-renderer)\b/i.test(sel) &&
-            !/\bytd-popup-container\b/i.test(sel)
+            /\b(yt-list-item-view-model|ytd-menu-service-item-renderer|ytd-menu-service-item-download-renderer)\b/i.test(sel) &&
+            !/ytd-app:has\(ytd-watch-flexy:not\(\[hidden\]\)\)\s+ytd-popup-container\b/i.test(sel)
           ) {
-            violations.push({ selector: sel, reason: 'missing ytd-popup-container scope for menu item' });
+            violations.push({
+              selector: sel,
+              reason: 'missing ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container Watch scope for menu item',
+            });
           }
 
           if (
@@ -3069,7 +3169,7 @@ describe('YouTube ZenMode browser behavior', () => {
       return violations;
     };
 
-    // Non-tautological sanity checks: validator must flag all three anti-patterns and allow valid ones.
+    // Non-tautological sanity checks: validator must flag every unscoped anti-pattern and allow valid ones.
     assert.equal(
       findVideoSelectorViolations([
         'html[data-zm-yt_video_hideStore] yt-list-item-view-model:has([aria-label="購物"])',
@@ -3084,14 +3184,35 @@ describe('YouTube ZenMode browser behavior', () => {
     );
     assert.equal(
       findVideoSelectorViolations([
-        'html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label*="Shop" i])',
+        'html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i])',
+      ]).length,
+      1
+    );
+    // ytd-popup-container alone is NOT enough: the Watch-visibility scope must be present.
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideStore] ytd-app:has(ytd-watch-flexy[hidden]) ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i])',
+      ]).length,
+      1
+    );
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideDownloadButton] ytd-menu-service-item-download-renderer',
+      ]).length,
+      1
+    );
+    // Properly scoped, but still using a loose English substring match.
+    assert.equal(
+      findVideoSelectorViolations([
+        'html[data-zm-yt_video_hideStore] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has([aria-label*="Shop" i])',
       ]).length,
       1
     );
     assert.deepEqual(
       findVideoSelectorViolations([
         'html[data-zm-yt_video_hideSaveButton] ytd-watch-flexy #flexible-item-buttons yt-button-view-model:has(button[aria-label~="Save" i], button[aria-label*="儲存"])',
-        'html[data-zm-yt_video_hideStore] ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"])',
+        'html[data-zm-yt_video_hideStore] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container yt-list-item-view-model:has([aria-label~="Shop" i], [aria-label="購物"])',
+        'html[data-zm-yt_video_hideDownloadButton] ytd-app:has(ytd-watch-flexy:not([hidden])) ytd-popup-container ytd-menu-service-item-download-renderer',
       ]),
       []
     );
@@ -3428,6 +3549,7 @@ describe('YouTube ZenMode browser behavior', () => {
   it('yt-list-item-view-model hides Chinese non-button aria-labels, SYSTEM_CHANNELS preserves public Explore IDs, and subscriptions.hasRichShelf excludes grid-shelf-view-model', async () => {
     await withFixturePage(
       `<ytd-app>
+        <ytd-watch-flexy></ytd-watch-flexy>
         <ytd-popup-container>
           <yt-list-item-view-model id="li-share-zh"><div aria-label="分享">分享</div></yt-list-item-view-model>
           <yt-list-item-view-model id="li-save-zh"><div aria-label="儲存">儲存</div></yt-list-item-view-model>
