@@ -35,6 +35,7 @@ window.ZenEngine = {
 
     const activeSettings = {};
     Object.keys(settings).forEach(key => {
+      if (key.startsWith('__')) return;
       if (settings[key] !== false && settings[key] !== undefined) {
         activeSettings[key] = settings[key];
       }
@@ -54,6 +55,7 @@ window.ZenEngine = {
       schema: 'zenmode-debug/v1',
       version,
       site: this.siteKey,
+      paused: settings.__paused === true,
       pathname: this.sanitizePathname(location.pathname),
       viewport: { w: window.innerWidth, h: window.innerHeight },
       userAgent: navigator.userAgent,
@@ -63,6 +65,64 @@ window.ZenEngine = {
     };
   },
 
+  pruneOptionAttributes: function (keepAttrs = null, keepVars = null) {
+    const root = document.documentElement;
+    Array.from(root.attributes).forEach((attr) => {
+      if (!attr.name.startsWith('data-zm-')) return;
+      if (attr.name === 'data-zm-site' || attr.name === 'data-zm-paused') return;
+      if (keepAttrs && keepAttrs.has(attr.name)) return;
+      root.removeAttribute(attr.name);
+    });
+    const names = [];
+    for (let i = 0; i < root.style.length; i++) names.push(root.style.item(i));
+    names.forEach((name) => {
+      if (!name.startsWith('--zm-')) return;
+      if (keepVars && keepVars.has(name.toLowerCase())) return;
+      root.style.removeProperty(name);
+    });
+  },
+
+  clearActiveOptionAttributes: function () {
+    this.pruneOptionAttributes();
+  },
+
+  applySettingsObject: function (settings, { clearMissing = false } = {}) {
+    const root = document.documentElement;
+
+    if (settings && settings.__paused === true) {
+      root.setAttribute('data-zm-paused', 'true');
+      this.clearActiveOptionAttributes();
+      return;
+    }
+
+    const isCurrentlyPaused = root.getAttribute('data-zm-paused') === 'true';
+    const shouldUnpause = clearMissing || (settings && settings.__paused === false);
+    if (isCurrentlyPaused && !shouldUnpause) {
+      return;
+    }
+    if (shouldUnpause) {
+      root.removeAttribute('data-zm-paused');
+    }
+
+    if (clearMissing) {
+      const activeAttrs = new Set();
+      const activeVars = new Set();
+      Object.keys(settings || {}).forEach((key) => {
+        if (key.startsWith('__')) return;
+        if (settings[key] === false || settings[key] === undefined) return;
+        activeAttrs.add(`data-zm-${key.toLowerCase()}`);
+        activeVars.add(`--zm-${key.toLowerCase()}`);
+      });
+      this.pruneOptionAttributes(activeAttrs, activeVars);
+    }
+
+    Object.keys(settings || {}).forEach((key) => {
+      if (key.startsWith('__')) return;
+      if (settings[key] === undefined) return;
+      this.updateAttribute(key, settings[key]);
+    });
+  },
+
   applySettings: async function () {
     if (!this.siteKey) return;
 
@@ -70,9 +130,7 @@ window.ZenEngine = {
     const result = await chrome.storage.local.get(storageKey);
     const settings = result[storageKey] || {};
 
-    Object.keys(settings).forEach(key => {
-      this.updateAttribute(key, settings[key]);
-    });
+    this.applySettingsObject(settings, { clearMissing: true });
   },
 
   updateAttribute: function (key, value) {
@@ -93,9 +151,7 @@ window.ZenEngine = {
   setupListeners: function () {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.type === "UPDATE_SETTINGS" && message.settings) {
-        Object.keys(message.settings).forEach(key => {
-          this.updateAttribute(key, message.settings[key]);
-        });
+        this.applySettingsObject(message.settings, { clearMissing: Boolean(message.replace) });
       } else if (message.type === "GET_DEBUG_SNAPSHOT") {
         this.collectDebugSnapshot()
           .then(snapshot => sendResponse({ ok: true, snapshot }))
@@ -108,20 +164,7 @@ window.ZenEngine = {
       const storageKey = `zm_settings_${this.siteKey}`;
 
       if (changes[storageKey]) {
-        const newSettings = changes[storageKey].newValue || {};
-        Object.keys(newSettings).forEach(key => {
-          this.updateAttribute(key, newSettings[key]);
-        });
-
-        if (changes[storageKey].oldValue) {
-          const oldKeys = Object.keys(changes[storageKey].oldValue);
-          const newKeys = Object.keys(newSettings);
-          oldKeys.forEach(oldKey => {
-            if (!newKeys.includes(oldKey)) {
-              this.updateAttribute(oldKey, false);
-            }
-          });
-        }
+        this.applySettingsObject(changes[storageKey].newValue || {}, { clearMissing: true });
       }
     });
   }

@@ -435,7 +435,10 @@
             attr === 'data-zm-yt_subscriptions_hidewatchedvideos' ||
             attr === 'data-zm-yt_subscriptions_hidelivevideos' ||
             attr === 'data-zm-yt_subscriptions_hidemembersonly' ||
-            attr === 'data-zm-yt_subscriptions_hideheadercontrols'
+            attr === 'data-zm-yt_subscriptions_hideheadercontrols' ||
+            attr === 'data-zm-yt_global_hideallshorts' ||
+            attr === 'data-zm-yt_global_hideallads' ||
+            attr === 'data-zm-paused'
           ) {
             this.scheduleUpdate();
             break;

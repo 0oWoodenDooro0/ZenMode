@@ -5,6 +5,13 @@ const siteConfig = [
     prefix: "yt",
     categories: [
       {
+        name: "Global",
+        options: [
+          { id: "hideAllShorts", label: "Hide All Shorts", default: false },
+          { id: "hideAllAds", label: "Hide All Ads & Promos", default: false },
+        ]
+      },
+      {
         name: "Home",
         options: [
           { id: "hideTabs", label: "Hide Tabs", default: false },
@@ -298,7 +305,58 @@ const siteConfig = [
   }
 ];
 
-document.addEventListener('DOMContentLoaded', async () => {
+// Preset bundles (defined outside siteConfig so option-id extraction stays intact).
+// Settings keys use the same `${prefix}_${category}_${id}` shape as storage keys.
+const sitePresets = {
+  youtube: [
+    {
+      id: "noShorts",
+      label: "No Shorts",
+      settings: {
+        yt_global_hideAllShorts: true,
+        yt_shorts_redirectToWatch: true,
+      },
+    },
+    {
+      id: "cleanWatch",
+      label: "Clean Watch",
+      settings: {
+        yt_global_hideAllAds: true,
+        yt_video_hideSuggestedVideos: true,
+        yt_video_hideComments: true,
+        yt_video_hideLivePremiumChat: true,
+        yt_video_hideAdPanel: true,
+        yt_video_hideEndscreenCards: true,
+        yt_video_hideInfoCards: true,
+        yt_video_hideFullscreenGrid: true,
+        yt_video_hideStore: true,
+        yt_video_hideAmbientMode: true,
+      },
+    },
+    {
+      id: "minimalFocus",
+      label: "Minimal Focus",
+      settings: {
+        yt_global_hideAllShorts: true,
+        yt_global_hideAllAds: true,
+        yt_shorts_redirectToWatch: true,
+        yt_home_hideTabs: true,
+        yt_home_hideAllVideos: true,
+        yt_sidebar_hideExplorePanel: true,
+        yt_sidebar_hideYoutubePanel: true,
+        yt_sidebar_hideSignInPromo: true,
+        yt_video_hideSuggestedVideos: true,
+        yt_video_hideComments: true,
+        yt_video_hideLivePremiumChat: true,
+        yt_video_hideEndscreenCards: true,
+        yt_video_hideInfoCards: true,
+        yt_video_hideFullscreenGrid: true,
+      },
+    },
+  ],
+};
+
+async function initPopup() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
   if (!tab || !tab.url) return;
@@ -306,19 +364,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const url = new URL(tab.url);
   const hostname = url.hostname;
 
-  const siteNameEl = document.getElementById('site-name');
+  const siteName = document.getElementById('site-name');
   const container = document.getElementById('options-container');
   const footer = document.querySelector('footer');
   const config = siteConfig.find(config => config.regex.test(hostname));
 
+  const toolbar = document.getElementById('popup-toolbar');
+  const masterWrap = document.getElementById('master-toggle-wrap');
+
   if (config) {
-    siteNameEl.textContent = config.siteKey;
+    siteName.textContent = config.siteKey;
     footer.style.display = 'flex';
-    renderOptions(config.siteKey, config, container);
+    if (toolbar) toolbar.hidden = false;
+    if (masterWrap) masterWrap.hidden = false;
+    renderPresetsBar(config.siteKey, config);
+    await renderOptions(config.siteKey, config, container);
+
+    const stored = await getStoredSettings(config.siteKey);
+    updatePausedUi(Boolean(stored.__paused));
   } else {
-    siteNameEl.textContent = "Unsupported Site";
+    siteName.textContent = "Unsupported Site";
     container.innerHTML = '<div class="empty-state">ZenMode is not available for this site yet.</div>';
     footer.style.display = 'none';
+    if (toolbar) toolbar.hidden = true;
+    if (masterWrap) masterWrap.hidden = true;
   }
 
   const copyDebugBtn = document.getElementById('copy-debug-btn');
@@ -330,12 +399,65 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  document.getElementById('reset-btn').addEventListener('click', () => {
-    if (config) {
-      resetSettings(config.siteKey, config);
-    }
-  });
-});
+  const resetBtn = document.getElementById('reset-btn');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      if (config) {
+        resetSettings(config.siteKey, config);
+      }
+    });
+  }
+
+  const masterToggle = document.getElementById('master-toggle');
+  if (masterToggle && config) {
+    masterToggle.addEventListener('change', (e) => {
+      togglePaused(config.siteKey, config, !e.target.checked);
+    });
+  }
+
+  const searchInput = document.getElementById('option-search');
+  const clearSearchBtn = document.getElementById('clear-search-btn');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      applySearchFilter(e.target.value);
+    });
+  }
+  if (clearSearchBtn && searchInput) {
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      applySearchFilter('');
+      searchInput.focus();
+    });
+  }
+
+  const exportBtn = document.getElementById('export-btn');
+  if (exportBtn && config) {
+    exportBtn.addEventListener('click', () => {
+      exportSettings(config.siteKey, config);
+    });
+  }
+
+  const importBtn = document.getElementById('import-btn');
+  const importFileInput = document.getElementById('import-file-input');
+  if (importBtn && importFileInput && config) {
+    importBtn.addEventListener('click', () => {
+      importFileInput.click();
+    });
+    importFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        await importSettingsFromText(text, config.siteKey, config);
+      } catch (err) {
+        showStatusToast('Could not read that file.', true);
+      }
+      importFileInput.value = '';
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initPopup);
 
 async function renderOptions(siteKey, config, container) {
   container.innerHTML = '';
@@ -347,18 +469,25 @@ async function renderOptions(siteKey, config, container) {
   config.categories.forEach(category => {
     const section = document.createElement('div');
     section.className = 'category-section';
+    section.dataset.search = category.name.toLowerCase();
 
     const header = document.createElement('div');
     header.className = 'category-header';
 
     const titleSpan = document.createElement('span');
+    titleSpan.className = 'category-title';
     titleSpan.textContent = category.name;
+
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = 'category-badge';
+    badgeSpan.hidden = true;
 
     const arrowSpan = document.createElement('span');
     arrowSpan.className = 'arrow';
     arrowSpan.textContent = '▼';
 
     header.appendChild(titleSpan);
+    header.appendChild(badgeSpan);
     header.appendChild(arrowSpan);
 
     const optionsGroup = document.createElement('div');
@@ -381,6 +510,10 @@ async function renderOptions(siteKey, config, container) {
 
       const itemDiv = document.createElement('div');
       itemDiv.className = 'option-item';
+      itemDiv.dataset.fullId = fullId;
+      itemDiv.dataset.type = inputType;
+      itemDiv.dataset.default = String(opt.default);
+      itemDiv.dataset.search = `${opt.label} ${opt.id} ${fullId}`.toLowerCase();
 
       const labelSpan = document.createElement('span');
       labelSpan.className = 'option-label';
@@ -460,7 +593,14 @@ async function renderOptions(siteKey, config, container) {
     container.appendChild(section);
   });
 
+  delete container.dataset.searchActive;
+  refreshCategoryBadges(container);
   updateUiState(siteKey, config);
+
+  const searchInput = document.getElementById('option-search');
+  if (searchInput && searchInput.value.trim()) {
+    applySearchFilter(searchInput.value);
+  }
 }
 
 function updateUiState(siteKey, config) {
@@ -490,50 +630,26 @@ async function saveSetting(siteKey, fullId, value) {
 
   await chrome.storage.local.set({ [storageKey]: settings });
 
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) {
-      chrome.tabs.sendMessage(tab.id, {
-        type: "UPDATE_SETTINGS",
-        settings: settings
-      });
-    }
-  } catch (err) {
-  }
+  const container = document.getElementById('options-container');
+  if (container) refreshCategoryBadges(container);
+  setActivePresetButton(null);
+
+  await sendUpdateSettings(settings, { replace: false });
 }
 
 async function resetSettings(siteKey, config) {
   const storageKey = `zm_settings_${siteKey}`;
-  const defaultSettings = {};
-  const messageSettings = {};
-
-  config.categories.forEach(cat => {
-    cat.options.forEach(opt => {
-      const fullId = `${config.prefix}_${cat.name.toLowerCase()}_${opt.id}`;
-      if (opt.clearOnReset) {
-        messageSettings[fullId] = false;
-      } else {
-        defaultSettings[fullId] = opt.default;
-        messageSettings[fullId] = opt.default;
-      }
-    });
-  });
+  const { defaultSettings, messageSettings } = buildDefaultState(config);
+  messageSettings.__paused = false;
 
   await chrome.storage.local.set({ [storageKey]: defaultSettings });
 
   const container = document.getElementById('options-container');
   await renderOptions(siteKey, config, container);
+  updatePausedUi(false);
+  setActivePresetButton(null);
 
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) {
-      chrome.tabs.sendMessage(tab.id, {
-        type: "UPDATE_SETTINGS",
-        settings: messageSettings
-      });
-    }
-  } catch (err) {
-  }
+  await sendUpdateSettings(messageSettings, { replace: true });
 }
 
 async function copyTextToClipboard(text) {
@@ -600,4 +716,417 @@ async function copyDebugSnapshot(btn) {
       btn.disabled = false;
     }, 2000);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers (storage, defaults, badges, pause)
+// ---------------------------------------------------------------------------
+
+async function getStoredSettings(siteKey) {
+  const storageKey = `zm_settings_${siteKey}`;
+  const result = await chrome.storage.local.get(storageKey);
+  return result[storageKey] || {};
+}
+
+function sendUpdateSettings(messageSettings, { replace = true } = {}) {
+  return chrome.tabs
+    .query({ active: true, currentWindow: true })
+    .then(([tab]) => {
+      if (tab?.id) {
+        chrome.tabs.sendMessage(tab.id, {
+          type: "UPDATE_SETTINGS",
+          settings: messageSettings,
+          replace,
+        });
+      }
+    })
+    .catch(() => {});
+}
+
+// Map of every known option key -> option descriptor for a site config.
+function buildOptionMap(config) {
+  const map = Object.create(null);
+  config.categories.forEach(cat => {
+    cat.options.forEach(opt => {
+      const fullId = `${config.prefix}_${cat.name.toLowerCase()}_${opt.id}`;
+      map[fullId] = { ...opt, fullId };
+    });
+  });
+  return map;
+}
+
+// Baseline state used by reset/preset flows.
+// `defaultSettings` is what gets persisted (clearOnReset keys are omitted);
+// `messageSettings` covers every known option so stale attributes clear.
+function buildDefaultState(config) {
+  const defaultSettings = {};
+  const messageSettings = {};
+  config.categories.forEach(cat => {
+    cat.options.forEach(opt => {
+      const fullId = `${config.prefix}_${cat.name.toLowerCase()}_${opt.id}`;
+      if (opt.clearOnReset) {
+        messageSettings[fullId] = false;
+      } else {
+        defaultSettings[fullId] = opt.default;
+        messageSettings[fullId] = opt.default;
+      }
+    });
+  });
+  return { defaultSettings, messageSettings };
+}
+
+// Recompute per-category "active options" badges from the rendered controls.
+function refreshCategoryBadges(container) {
+  if (!container) return;
+  container.querySelectorAll('.category-section').forEach(section => {
+    const badge = section.querySelector('.category-badge');
+    if (!badge) return;
+    let count = 0;
+    section.querySelectorAll('.option-item').forEach(item => {
+      const input = item.querySelector('input');
+      if (!input) return;
+      if (item.dataset.type === 'range') {
+        if (input.value !== item.dataset.default) count += 1;
+      } else if (input.checked) {
+        count += 1;
+      }
+    });
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  });
+}
+
+async function togglePaused(siteKey, config, isPaused) {
+  const storageKey = `zm_settings_${siteKey}`;
+  const settings = await getStoredSettings(siteKey);
+
+  if (isPaused) {
+    settings.__paused = true;
+  } else {
+    delete settings.__paused;
+  }
+
+  await chrome.storage.local.set({ [storageKey]: settings });
+
+  const messageSettings = { ...settings, __paused: Boolean(isPaused) };
+  await sendUpdateSettings(messageSettings, { replace: true });
+
+  updatePausedUi(Boolean(isPaused));
+}
+
+function updatePausedUi(isPaused) {
+  const toggle = document.getElementById('master-toggle');
+  if (toggle) toggle.checked = !isPaused;
+
+  const status = document.getElementById('master-status');
+  if (status) status.textContent = isPaused ? 'Paused' : 'Active';
+
+  document.body.classList.toggle('is-paused', Boolean(isPaused));
+
+  const banner = document.getElementById('paused-banner');
+  if (banner) banner.hidden = !isPaused;
+}
+
+// ---------------------------------------------------------------------------
+// Option search / filter
+// ---------------------------------------------------------------------------
+
+function applySearchFilter(rawQuery) {
+  const container = document.getElementById('options-container');
+  if (!container) return;
+
+  const query = String(rawQuery || '').trim().toLowerCase();
+  const sections = Array.from(container.querySelectorAll('.category-section'));
+  const clearBtn = document.getElementById('clear-search-btn');
+  if (clearBtn) clearBtn.hidden = query === '';
+
+  let emptyState = container.querySelector('.empty-state.search-empty');
+  if (!emptyState) {
+    emptyState = document.createElement('div');
+    emptyState.className = 'empty-state search-empty';
+    emptyState.textContent = 'No matching options.';
+    emptyState.hidden = true;
+    container.appendChild(emptyState);
+  }
+
+  // Snapshot expanded state once when transitioning from empty -> non-empty query.
+  if (query && !container.dataset.searchActive) {
+    container.dataset.searchActive = 'true';
+    sections.forEach(section => {
+      const header = section.querySelector('.category-header');
+      section.dataset.prevExpanded = header && header.classList.contains('expanded') ? 'true' : 'false';
+    });
+  }
+
+  if (!query) {
+    delete container.dataset.searchActive;
+    sections.forEach(section => {
+      section.hidden = false;
+      section.querySelectorAll('.option-item').forEach(item => {
+        item.hidden = false;
+        item.classList.remove('is-last-visible');
+      });
+      const header = section.querySelector('.category-header');
+      const wasExpanded = section.dataset.prevExpanded === 'true';
+      if (header) header.classList.toggle('expanded', wasExpanded);
+      const group = section.querySelector('.options-group');
+      if (group) group.style.display = wasExpanded ? 'block' : 'none';
+      delete section.dataset.prevExpanded;
+    });
+    emptyState.hidden = true;
+    return;
+  }
+
+  let anyVisible = false;
+  sections.forEach(section => {
+    const catMatches = (section.dataset.search || '').includes(query);
+    const items = Array.from(section.querySelectorAll('.option-item'));
+    let lastVisibleItem = null;
+
+    items.forEach(item => {
+      const match = catMatches || (item.dataset.search || '').includes(query);
+      item.hidden = !match;
+      item.classList.remove('is-last-visible');
+      if (match) lastVisibleItem = item;
+    });
+
+    if (lastVisibleItem) {
+      lastVisibleItem.classList.add('is-last-visible');
+    }
+
+    const sectionHasMatch = Boolean(lastVisibleItem);
+    section.hidden = !sectionHasMatch;
+    if (sectionHasMatch) {
+      anyVisible = true;
+      const header = section.querySelector('.category-header');
+      const group = section.querySelector('.options-group');
+      if (header) header.classList.add('expanded');
+      if (group) group.style.display = 'block';
+    }
+  });
+
+  emptyState.hidden = anyVisible;
+}
+
+// ---------------------------------------------------------------------------
+// Presets
+// ---------------------------------------------------------------------------
+
+function renderPresetsBar(siteKey, config) {
+  const bar = document.getElementById('presets-bar');
+  if (!bar) return;
+
+  const presets = (sitePresets && sitePresets[siteKey]) || [];
+  bar.innerHTML = '';
+  if (!presets.length) {
+    bar.hidden = true;
+    return;
+  }
+
+  presets.forEach(preset => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-btn';
+    btn.textContent = preset.label;
+    btn.dataset.presetId = preset.id;
+    btn.addEventListener('click', () => {
+      applyPreset(siteKey, config, preset);
+    });
+    bar.appendChild(btn);
+  });
+  bar.hidden = false;
+}
+
+function setActivePresetButton(presetId) {
+  const bar = document.getElementById('presets-bar');
+  if (!bar) return;
+  bar.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.presetId === presetId);
+  });
+}
+
+async function applyPreset(siteKey, config, preset) {
+  const { defaultSettings, messageSettings } = buildDefaultState(config);
+
+  Object.entries(preset.settings || {}).forEach(([key, value]) => {
+    defaultSettings[key] = value;
+    messageSettings[key] = value;
+  });
+  messageSettings.__paused = false;
+
+  const storageKey = `zm_settings_${siteKey}`;
+  await chrome.storage.local.set({ [storageKey]: defaultSettings });
+
+  const container = document.getElementById('options-container');
+  await renderOptions(siteKey, config, container);
+
+  updatePausedUi(false);
+  setActivePresetButton(preset.id);
+  await sendUpdateSettings(messageSettings, { replace: true });
+  showStatusToast(`Applied "${preset.label}" preset.`);
+}
+
+// ---------------------------------------------------------------------------
+// Export / Import
+// ---------------------------------------------------------------------------
+
+function buildExportPayload(siteKey, config, settings) {
+  const optionMap = buildOptionMap(config);
+  const cleanSettings = {};
+
+  Object.keys(optionMap).forEach(fullId => {
+    if (Object.prototype.hasOwnProperty.call(settings, fullId)) {
+      cleanSettings[fullId] = settings[fullId];
+    }
+  });
+  if (settings.__paused === true) {
+    cleanSettings.__paused = true;
+  }
+
+  return {
+    schema: 'zenmode-settings/v1',
+    site: siteKey,
+    exportedAt: new Date().toISOString(),
+    settings: cleanSettings,
+  };
+}
+
+async function exportSettings(siteKey, config) {
+  const settings = await getStoredSettings(siteKey);
+  const payload = buildExportPayload(siteKey, config, settings);
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `zenmode-${siteKey}-settings.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+
+  showStatusToast('Exported settings.');
+}
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function validateImportPayload(rawText, siteKey, config) {
+  let raw;
+  try {
+    raw = JSON.parse(rawText);
+  } catch (err) {
+    return { ok: false, error: 'That file is not valid JSON.' };
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'Invalid settings file: expected a JSON object.' };
+  }
+  if (raw.schema !== 'zenmode-settings/v1') {
+    return { ok: false, error: 'Unsupported or missing settings schema.' };
+  }
+  if (raw.site !== siteKey) {
+    return { ok: false, error: `This file was exported for "${raw.site}", not "${siteKey}".` };
+  }
+  if (!raw.settings || typeof raw.settings !== 'object' || Array.isArray(raw.settings)) {
+    return { ok: false, error: 'Invalid settings file: missing "settings" object.' };
+  }
+
+  const optionMap = buildOptionMap(config);
+  const { messageSettings } = buildDefaultState(config);
+
+  const settings = {};
+  let ignoredCount = 0;
+
+  for (const key of Object.keys(raw.settings)) {
+    if (DANGEROUS_KEYS.has(key)) {
+      ignoredCount += 1;
+      continue;
+    }
+    if (key === '__paused') {
+      if (typeof raw.settings.__paused !== 'boolean') {
+        return { ok: false, error: 'Invalid "__paused" value: expected a boolean.' };
+      }
+      if (raw.settings.__paused === true) {
+        settings.__paused = true;
+      }
+      continue;
+    }
+
+    const opt = optionMap[key];
+    if (!opt) {
+      ignoredCount += 1;
+      continue;
+    }
+
+    const inputType = opt.type || 'checkbox';
+    if (inputType === 'range') {
+      const rawValue = raw.settings[key];
+      const num = typeof rawValue === 'string' && rawValue.trim() !== '' ? Number(rawValue) : rawValue;
+      if (typeof num !== 'number' || !Number.isFinite(num)) {
+        return { ok: false, error: `Invalid value for "${key}": expected a number.` };
+      }
+      if (num < opt.min || num > opt.max) {
+        return { ok: false, error: `Value for "${key}" is out of range (${opt.min}-${opt.max}).` };
+      }
+      const clamped = String(Math.round(num));
+      settings[key] = clamped;
+      messageSettings[key] = clamped;
+    } else {
+      if (typeof raw.settings[key] !== 'boolean') {
+        return { ok: false, error: `Invalid value for "${key}": expected a boolean.` };
+      }
+      settings[key] = raw.settings[key];
+      messageSettings[key] = raw.settings[key];
+    }
+  }
+
+  return { ok: true, settings, messageSettings, ignoredCount };
+}
+
+async function importSettingsFromText(rawText, siteKey, config) {
+  const result = validateImportPayload(rawText, siteKey, config);
+
+  if (!result.ok) {
+    showStatusToast(result.error, true);
+    return result;
+  }
+
+  const storageKey = `zm_settings_${siteKey}`;
+  await chrome.storage.local.set({ [storageKey]: result.settings });
+
+  const messageSettings = { ...result.messageSettings };
+  messageSettings.__paused = result.settings.__paused === true;
+
+  const container = document.getElementById('options-container');
+  await renderOptions(siteKey, config, container);
+  updatePausedUi(messageSettings.__paused);
+  setActivePresetButton(null);
+  await sendUpdateSettings(messageSettings, { replace: true });
+
+  const applied = Object.keys(result.settings).filter(k => k !== '__paused').length;
+  const ignoredNote = result.ignoredCount ? ` (${result.ignoredCount} unknown key${result.ignoredCount === 1 ? '' : 's'} ignored)` : '';
+  showStatusToast(`Imported ${applied} setting${applied === 1 ? '' : 's'}${ignoredNote}.`);
+
+  return { ...result, appliedCount: applied };
+}
+
+// ---------------------------------------------------------------------------
+// Status toast
+// ---------------------------------------------------------------------------
+
+let statusToastTimer = null;
+
+function showStatusToast(message, isError = false) {
+  const toast = document.getElementById('status-toast');
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.classList.toggle('is-error', Boolean(isError));
+  toast.hidden = false;
+
+  if (statusToastTimer) clearTimeout(statusToastTimer);
+  statusToastTimer = setTimeout(() => {
+    toast.hidden = true;
+    statusToastTimer = null;
+  }, 3000);
 }
