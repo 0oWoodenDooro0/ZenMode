@@ -7173,6 +7173,8 @@ describe('YouTube ZenMode browser behavior', () => {
         await evalPage(`new Promise(r => setTimeout(r, 80))`);
         assert.equal(await evalPage(`vis('#home-chips')`), false, 'toggling ON in Pick Mode popover must hide live DOM element');
         assert.equal(await evalPage(`document.documentElement.hasAttribute('data-zm-paused')`), false, 'must stay unpaused after toggle');
+        const boxesAfterHide = await evalPage(`document.getElementById('zenmode-inspector-root')?.shadowRoot?.querySelectorAll('.zm-highlight-box').length`);
+        assert.equal(boxesAfterHide, 0, 'toggling ON in Pick Mode popover must clear stale highlight box for vanished element');
 
         // Toggle Hide Tabs OFF -> element becomes visible again live
         await evalPage(`(() => {

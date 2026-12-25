@@ -441,6 +441,10 @@
       }
     } catch (err) { /* engine unavailable in this context */ }
 
+    if (checked && highlightLayer) {
+      highlightLayer.replaceChildren();
+    }
+
     scheduleIndexRefresh();
   }
 
