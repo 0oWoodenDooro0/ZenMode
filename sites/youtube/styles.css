@@ -985,7 +985,7 @@ html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-pap
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] tp-yt-paper-tab[aria-label="社区"],
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer),
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-item-section-renderer:has(ytd-shelf-renderer a[href*="/posts"], ytd-shelf-renderer a[href*="/post/"], ytd-shelf-renderer a[href*="/community"]),
-html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-shelf-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer),
+html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-shelf-renderer:has(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer, ytd-shared-post-renderer, a[href*="/posts"], a[href*="/post/"], a[href*="/community"]),
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-backstage-post-thread-renderer,
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-backstage-post-renderer,
 html[data-zm-yt_channel_hidePosts] ytd-browse[page-subtype="channels"] ytd-post-renderer,

@@ -5080,6 +5080,42 @@ describe('YouTube ZenMode browser behavior', () => {
       await evalPage(`document.querySelector('ytd-browse[page-subtype="channels"]').setAttribute('hidden', '')`);
       const hidden = await evalPage(`window.ZenEngine.debugCollector()`);
       assert.equal(hidden.channel, null);
+
+      // Variant-only channel DOM (bare link-based Posts/Store shelves, class banner, zh-Hans paper tabs)
+      await evalPage(`(() => {
+        for (const a of ['data-zm-yt_channel_hideBanner', 'data-zm-yt_channel_hideShorts', 'data-zm-yt_channel_hidePosts', 'data-zm-yt_channel_hideStore', 'data-zm-yt_channel_hideTrailer']) {
+          document.documentElement.removeAttribute(a);
+        }
+        const b = document.querySelector('ytd-browse[page-subtype="channels"]');
+        b.removeAttribute('hidden');
+        b.innerHTML = '<div class="yt-page-header-view-model__page-header-banner"></div>' +
+          '<tp-yt-paper-tab aria-label="帖子">帖子</tp-yt-paper-tab>' +
+          '<tp-yt-paper-tab aria-label="购物">购物</tp-yt-paper-tab>' +
+          '<ytd-shelf-renderer id="bare-posts"><a href="/channel/UCSecret/posts">Posts</a></ytd-shelf-renderer>' +
+          '<ytd-shelf-renderer id="bare-store"><a href="/channel/UCSecret/store">Store</a></ytd-shelf-renderer>' +
+          '<ytd-item-section-renderer><ytm-shorts-lockup-view-model-v2></ytm-shorts-lockup-view-model-v2></ytd-item-section-renderer>';
+      })()`);
+      const variantBefore = await evalPage(`window.ZenEngine.debugCollector()`);
+      assert.notEqual(variantBefore.channel.bannerDisplay, 'none');
+      assert.notEqual(variantBefore.channel.postsTabDisplay, 'none');
+      assert.notEqual(variantBefore.channel.storeTabDisplay, 'none');
+      assert.equal(variantBefore.channel.shortsShelfVisible, true);
+      assert.equal(variantBefore.channel.postsShelfVisible, true);
+      assert.equal(variantBefore.channel.storeShelfVisible, true);
+
+      await evalPage(`
+        document.documentElement.setAttribute('data-zm-yt_channel_hideBanner', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hideShorts', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hidePosts', 'true');
+        document.documentElement.setAttribute('data-zm-yt_channel_hideStore', 'true');
+      `);
+      const variantAfter = await evalPage(`window.ZenEngine.debugCollector()`);
+      assert.equal(variantAfter.channel.bannerDisplay, 'none');
+      assert.equal(variantAfter.channel.postsTabDisplay, 'none');
+      assert.equal(variantAfter.channel.storeTabDisplay, 'none');
+      assert.equal(variantAfter.channel.shortsShelfVisible, false);
+      assert.equal(variantAfter.channel.postsShelfVisible, false);
+      assert.equal(variantAfter.channel.storeShelfVisible, false);
     });
   });
 });
