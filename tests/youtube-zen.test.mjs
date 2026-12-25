@@ -1069,6 +1069,378 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('HM hideMixes hides Mixes/Radio playlist items in every DOM variant without bleeding into Channel or Subscriptions pages', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer id="home-grid">
+          <div id="contents">
+            <ytd-rich-item-renderer id="mix-list-amp"><a href="/watch?v=abc&amp;list=RDCLAK5uy_1"></a></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="mix-list-q"><a href="/playlist?list=RDabc"></a></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="mix-radio"><a href="/watch?v=abc&amp;start_radio=1"></a></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="mix-collection"><yt-collection-thumbnail-view-model></yt-collection-thumbnail-view-model></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="regular-home"><a href="/watch?v=xyz"></a></ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-mix"><a href="/watch?v=c1&amp;list=RDc1"></a></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="chan-collection"><yt-collection-thumbnail-view-model></yt-collection-thumbnail-view-model></ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer id="subs-mix"><a href="/watch?v=s1&amp;start_radio=1"></a></ytd-rich-item-renderer>
+        <ytd-rich-item-renderer id="subs-collection"><yt-collection-thumbnail-view-model></yt-collection-thumbnail-view-model></ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            let node = el;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const targets = ['#mix-list-amp', '#mix-list-q', '#mix-radio', '#mix-collection', '#regular-home',
+            '#chan-mix', '#chan-collection', '#subs-mix', '#subs-collection'];
+          const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.setAttribute('data-zm-yt_home_hideMixes', 'true');
+          const toggled = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.removeAttribute('data-zm-yt_home_hideMixes');
+          const restored = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          return { baseline, toggled, restored };
+        })()`);
+
+        // Baseline: everything visible before the toggle
+        assert.deepEqual(Object.values(res.baseline), Array(9).fill(true));
+        // Toggled: all four Mix variants hidden on Home; regular Home item and
+        // identical items on Channel/Subscriptions pages preserved
+        assert.deepEqual(res.toggled, {
+          '#mix-list-amp': false,
+          '#mix-list-q': false,
+          '#mix-radio': false,
+          '#mix-collection': false,
+          '#regular-home': true,
+          '#chan-mix': true,
+          '#chan-collection': true,
+          '#subs-mix': true,
+          '#subs-collection': true,
+        });
+        // Restored: removing the attribute brings every item back
+        assert.deepEqual(Object.values(res.restored), Array(9).fill(true));
+      }
+    );
+  });
+
+  it('HM hideLiveVideos hides Live/Upcoming items across camelCase, kebab-case and classic Polymer badge variants without bleeding into other pages', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer id="home-grid">
+          <div id="contents">
+            <ytd-rich-item-renderer id="live-kebab"><yt-badge-shape class="yt-badge-shape--live"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="live-kebab-thumb"><yt-badge-shape class="yt-badge-shape--thumbnail-live"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="live-camel"><yt-badge-shape class="ytBadgeShapeLive"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="live-camel-thumb"><yt-badge-shape class="ytBadgeShapeThumbnailLive"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="upcoming-kebab"><yt-badge-shape class="yt-badge-shape--upcoming"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="upcoming-camel"><yt-badge-shape class="ytBadgeShapeThumbnailUpcoming"></yt-badge-shape></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="live-classic-alt"><span class="badge-style-type-live-now-alternate"></span></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="live-classic"><span class="badge-style-type-live-now"></span></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="overlay-live"><ytd-thumbnail><ytd-thumbnail-overlay-time-status-renderer overlay-style="LIVE"></ytd-thumbnail-overlay-time-status-renderer></ytd-thumbnail></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="overlay-upcoming"><ytd-thumbnail><ytd-thumbnail-overlay-time-status-renderer overlay-style="UPCOMING"></ytd-thumbnail-overlay-time-status-renderer></ytd-thumbnail></ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="regular-home"><yt-thumbnail-badge-view-model>12:34</yt-thumbnail-badge-view-model></ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-live"><yt-badge-shape class="yt-badge-shape--live"></yt-badge-shape></ytd-rich-item-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-item-renderer id="subs-live"><ytd-thumbnail-overlay-time-status-renderer overlay-style="LIVE"></ytd-thumbnail-overlay-time-status-renderer></ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            let node = el;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const targets = ['#live-kebab', '#live-kebab-thumb', '#live-camel', '#live-camel-thumb',
+            '#upcoming-kebab', '#upcoming-camel', '#live-classic-alt', '#live-classic',
+            '#overlay-live', '#overlay-upcoming', '#regular-home', '#chan-live', '#subs-live'];
+          const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.setAttribute('data-zm-yt_home_hideLiveVideos', 'true');
+          const toggled = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.removeAttribute('data-zm-yt_home_hideLiveVideos');
+          const restored = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          return { baseline, toggled, restored };
+        })()`);
+
+        assert.deepEqual(Object.values(res.baseline), Array(13).fill(true));
+        const liveIds = ['#live-kebab', '#live-kebab-thumb', '#live-camel', '#live-camel-thumb',
+          '#upcoming-kebab', '#upcoming-camel', '#live-classic-alt', '#live-classic',
+          '#overlay-live', '#overlay-upcoming'];
+        for (const id of liveIds) {
+          assert.equal(res.toggled[id], false, `expected ${id} hidden when hideLiveVideos is on`);
+          assert.equal(res.restored[id], true, `expected ${id} visible again after toggle off`);
+        }
+        // Non-live Home item and identical live items on Channel/Subscriptions are preserved
+        assert.equal(res.toggled['#regular-home'], true);
+        assert.equal(res.toggled['#chan-live'], true);
+        assert.equal(res.toggled['#subs-live'], true);
+        assert.deepEqual(Object.values(res.restored), Array(13).fill(true));
+      }
+    );
+  });
+
+  it('HM hideVideoBadges hides promotional/status card chips while preserving duration, Shorts and verified-channel badges', async () => {
+    await withFixturePage(
+      `<ytd-browse page-subtype="home">
+        <ytd-rich-grid-renderer id="home-grid">
+          <div id="contents">
+            <ytd-rich-item-renderer id="card-lockup">
+              <yt-lockup-metadata-view-model><yt-badge-view-model id="badge-lockup">Featured</yt-badge-view-model></yt-lockup-metadata-view-model>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="card-content-meta">
+              <yt-content-metadata-view-model><yt-badge-view-model id="badge-content-meta">Members-only</yt-badge-view-model></yt-content-metadata-view-model>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="card-details">
+              <div id="details"><yt-badge-view-model id="badge-details">New</yt-badge-view-model></div>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="card-meta">
+              <div id="meta"><ytd-badge-supported-renderer id="badge-meta"></ytd-badge-supported-renderer></div>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="card-details-plain">
+              <div id="details"><ytd-badge-supported-renderer id="badge-details-plain"></ytd-badge-supported-renderer></div>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="keep-duration">
+              <yt-thumbnail-badge-view-model id="badge-duration">12:34</yt-thumbnail-badge-view-model>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="keep-shorts">
+              <ytm-shorts-lockup-view-model><yt-badge-view-model id="badge-shorts">Shorts</yt-badge-view-model></ytm-shorts-lockup-view-model>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="keep-verified">
+              <div id="details"><ytd-channel-name><ytd-badge-supported-renderer class="ytd-channel-name" id="badge-verified"><span class="badge-style-type-verified"></span></ytd-badge-supported-renderer></ytd-channel-name></div>
+            </ytd-rich-item-renderer>
+            <ytd-rich-item-renderer id="keep-verified-artist">
+              <div id="details"><ytd-channel-name><ytd-badge-supported-renderer id="badge-verified-artist"><span class="badge-style-type-verified-artist"></span></ytd-badge-supported-renderer></ytd-channel-name></div>
+            </ytd-rich-item-renderer>
+          </div>
+        </ytd-rich-grid-renderer>
+      </ytd-browse>
+      <ytd-browse page-subtype="channels">
+        <ytd-rich-item-renderer id="chan-card">
+          <div id="details"><yt-badge-view-model id="chan-badge-details">Featured</yt-badge-view-model></div>
+          <yt-thumbnail-badge-view-model id="chan-badge-duration">8:00</yt-thumbnail-badge-view-model>
+        </ytd-rich-item-renderer>
+      </ytd-browse>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            let node = el;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const targets = ['#badge-lockup', '#badge-content-meta', '#badge-details', '#badge-meta',
+            '#badge-details-plain', '#badge-duration', '#badge-shorts', '#badge-verified',
+            '#badge-verified-artist', '#chan-badge-details', '#chan-badge-duration'];
+          const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.setAttribute('data-zm-yt_home_hideVideoBadges', 'true');
+          const toggled = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.removeAttribute('data-zm-yt_home_hideVideoBadges');
+          const restored = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          return { baseline, toggled, restored };
+        })()`);
+
+        assert.deepEqual(Object.values(res.baseline), Array(11).fill(true));
+        // Hidden: lockup/content-metadata/details chips, #meta and plain #details polymer chips
+        for (const id of ['#badge-lockup', '#badge-content-meta', '#badge-details', '#badge-meta', '#badge-details-plain']) {
+          assert.equal(res.toggled[id], false, `expected ${id} hidden when hideVideoBadges is on`);
+          assert.equal(res.restored[id], true, `expected ${id} visible again after toggle off`);
+        }
+        // Preserved: thumbnail duration badge, Shorts overlay badge, verified checkmarks (both variants),
+        // and everything inside Channel pages
+        for (const id of ['#badge-duration', '#badge-shorts', '#badge-verified', '#badge-verified-artist',
+          '#chan-badge-details', '#chan-badge-duration']) {
+          assert.equal(res.toggled[id], true, `expected ${id} preserved when hideVideoBadges is on`);
+        }
+        assert.deepEqual(Object.values(res.restored), Array(11).fill(true));
+      }
+    );
+  });
+
+  it('HM hideThumbnailPreview hides app-level and in-card hover previews while keeping hover-overlays, other pages, and restoring preview on SPA navigation', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <div id="video-preview"><ytd-video-preview id="app-preview"></ytd-video-preview></div>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-item-renderer id="home-item">
+            <ytd-thumbnail id="home-thumb">
+              <ytd-moving-thumbnail-renderer id="home-moving"></ytd-moving-thumbnail-renderer>
+              <yt-animated-thumbnail-overlay-view-model id="home-animated"></yt-animated-thumbnail-overlay-view-model>
+              <div id="mouseover-overlay" style="display:none"></div>
+              <div id="hover-overlays"><button id="watch-later">Watch Later</button></div>
+            </ytd-thumbnail>
+          </ytd-rich-item-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-rich-item-renderer id="chan-item">
+            <ytd-thumbnail id="chan-thumb">
+              <ytd-moving-thumbnail-renderer id="chan-moving"></ytd-moving-thumbnail-renderer>
+              <yt-animated-thumbnail-overlay-view-model id="chan-animated"></yt-animated-thumbnail-overlay-view-model>
+              <div id="chan-mouseover-overlay" style="display:none"></div>
+            </ytd-thumbnail>
+          </ytd-rich-item-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-rich-item-renderer id="subs-item">
+            <ytd-thumbnail id="subs-thumb">
+              <ytd-moving-thumbnail-renderer id="subs-moving"></ytd-moving-thumbnail-renderer>
+              <yt-animated-thumbnail-overlay-view-model id="subs-animated"></yt-animated-thumbnail-overlay-view-model>
+            </ytd-thumbnail>
+          </ytd-rich-item-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const readStates = () => evalPage(`(() => {
+          const vis = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            let node = el;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          // Force-show the hidden-by-default overlay containers so visibility reflects only our CSS
+          for (const id of ['mouseover-overlay', 'chan-mouseover-overlay']) {
+            document.getElementById(id).style.display = '';
+          }
+          return {
+            appPreview: vis('#video-preview'),
+            appPreviewVm: vis('#app-preview'),
+            homeMoving: vis('#home-moving'),
+            homeAnimated: vis('#home-animated'),
+            homeMouseover: vis('#mouseover-overlay'),
+            watchLater: vis('#watch-later'),
+            chanMoving: vis('#chan-moving'),
+            chanAnimated: vis('#chan-animated'),
+            subsMoving: vis('#subs-moving'),
+            subsAnimated: vis('#subs-animated'),
+          };
+        })()`);
+
+        // Baseline: everything visible with the toggle off
+        const baseline = await readStates();
+        assert.deepEqual(Object.values(baseline), Array(10).fill(true));
+
+        // Toggle on while Home is the active page
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideThumbnailPreview', 'true')`);
+        const onHome = await readStates();
+        assert.deepEqual(onHome, {
+          appPreview: false,
+          appPreviewVm: false,
+          homeMoving: false,
+          homeAnimated: false,
+          homeMouseover: false,
+          // Watch Later hover-overlay button must survive
+          watchLater: true,
+          // Identical in-card preview elements on Channel/Subscriptions pages preserved
+          chanMoving: true,
+          chanAnimated: true,
+          subsMoving: true,
+          subsAnimated: true,
+        });
+
+        // SPA navigation: Home gets [hidden] -> app-level preview becomes visible again
+        // (in-Home elements are UA-hidden along with the page, so only the app-level
+        // preview siblings of ytd-browse are checked here)
+        await evalPage(`document.querySelector('ytd-browse[page-subtype="home"]').setAttribute('hidden', '')`);
+        const afterNav = await readStates();
+        assert.equal(afterNav.appPreview, true, 'app-level #video-preview must reappear when Home is no longer active');
+        assert.equal(afterNav.appPreviewVm, true, 'ytd-video-preview must reappear when Home is no longer active');
+
+        // Return to Home and toggle off: everything restores to baseline
+        await evalPage(`document.querySelector('ytd-browse[page-subtype="home"]').removeAttribute('hidden')`);
+        await evalPage(`document.documentElement.removeAttribute('data-zm-yt_home_hideThumbnailPreview')`);
+        const off = await readStates();
+        assert.deepEqual(Object.values(off), Array(10).fill(true));
+      }
+    );
+  });
+
+  it('HM hideFeedNudge hides nudge renderers and their wrapper sections without hiding regular sections or bleeding into other pages', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-section-renderer id="nudge-section">
+            <ytd-feed-nudge-renderer id="nudge-1">Subscribe to see better recommendations</ytd-feed-nudge-renderer>
+          </ytd-rich-section-renderer>
+          <ytd-feed-nudge-renderer id="nudge-bare">Try searching for something</ytd-feed-nudge-renderer>
+          <ytd-rich-section-renderer id="regular-section">
+            <ytd-rich-shelf-renderer id="regular-shelf"><a href="/watch?v=shelf1">Breaking news</a></ytd-rich-shelf-renderer>
+          </ytd-rich-section-renderer>
+          <ytd-rich-item-renderer id="regular-item"><a href="/watch?v=v1"></a></ytd-rich-item-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="channels">
+          <ytd-rich-section-renderer id="chan-nudge-section">
+            <ytd-feed-nudge-renderer id="chan-nudge">Channel nudge</ytd-feed-nudge-renderer>
+          </ytd-rich-section-renderer>
+        </ytd-browse>
+        <ytd-browse page-subtype="subscriptions">
+          <ytd-feed-nudge-renderer id="subs-nudge">Subscriptions nudge</ytd-feed-nudge-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const vis = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            let node = el;
+            while (node && node.nodeType === 1) {
+              if (getComputedStyle(node).display === 'none') return false;
+              node = node.parentElement;
+            }
+            return true;
+          };
+          const targets = ['#nudge-section', '#nudge-1', '#nudge-bare', '#regular-section', '#regular-shelf',
+            '#regular-item', '#chan-nudge-section', '#chan-nudge', '#subs-nudge'];
+          const baseline = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.setAttribute('data-zm-yt_home_hideFeedNudge', 'true');
+          const toggled = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          document.documentElement.removeAttribute('data-zm-yt_home_hideFeedNudge');
+          const restored = Object.fromEntries(targets.map((t) => [t, vis(t)]));
+          return { baseline, toggled, restored };
+        })()`);
+
+        assert.deepEqual(Object.values(res.baseline), Array(9).fill(true));
+        // Hidden: nudge wrapper section, nudge inside it, and the bare nudge
+        assert.equal(res.toggled['#nudge-section'], false);
+        assert.equal(res.toggled['#nudge-1'], false);
+        assert.equal(res.toggled['#nudge-bare'], false);
+        // Preserved: regular Home section/shelf/item and identical nudges on Channel/Subscriptions
+        assert.equal(res.toggled['#regular-section'], true);
+        assert.equal(res.toggled['#regular-shelf'], true);
+        assert.equal(res.toggled['#regular-item'], true);
+        assert.equal(res.toggled['#chan-nudge-section'], true);
+        assert.equal(res.toggled['#chan-nudge'], true);
+        assert.equal(res.toggled['#subs-nudge'], true);
+        assert.deepEqual(Object.values(res.restored), Array(9).fill(true));
+      }
+    );
+  });
+
   it('P2 sidebar options hideYourChannelButton and hideSignInPromo hide only You-section targets, and hideAiSummaries stays inside Search', async () => {
     await withFixturePage(
       `<ytd-guide-renderer>
@@ -2766,6 +3138,72 @@ describe('YouTube ZenMode browser behavior', () => {
           gi1: document.querySelector('#gi1').hasAttribute('is-in-first-column'),
         })`);
         assert.deepEqual(after, { gi0: false, gi1: true });
+      }
+    );
+  });
+
+  it('GridFixer reschedules column alignment when data-zm-yt_home_hideMixes, hideLiveVideos, or hideFeedNudge toggles', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-browse page-subtype="home">
+          <ytd-rich-grid-renderer style="--ytd-rich-grid-items-per-row: 3">
+            <div id="contents">
+              <ytd-rich-item-renderer id="gi0"><a href="/watch?v=m1&amp;list=RDm1"></a></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi1"><yt-badge-shape class="yt-badge-shape--live"></yt-badge-shape></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi2"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi3"></ytd-rich-item-renderer>
+              <ytd-rich-item-renderer id="gi4"></ytd-rich-item-renderer>
+              <ytd-rich-section-renderer id="nudge-section"><ytd-feed-nudge-renderer></ytd-feed-nudge-renderer></ytd-rich-section-renderer>
+              <ytd-rich-item-renderer id="gi5"></ytd-rich-item-renderer>
+            </div>
+          </ytd-rich-grid-renderer>
+        </ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        await evalPage(`(() => {
+          window.chrome = {
+            runtime: {
+              getManifest: () => ({ version: '2.0' }),
+              onMessage: { addListener(fn) { window.__msgListener = fn; } },
+            },
+            storage: {
+              local: { get: async () => ({ zm_settings_youtube: {} }) },
+              onChanged: { addListener() {} },
+            },
+          };
+        })()`);
+        await evalPage(CORE_CONTENT_JS);
+        await evalPage(YT_MAIN_JS);
+
+        const firstColIds = () => evalPage(`
+          Array.from(document.querySelectorAll('#contents ytd-rich-item-renderer[is-in-first-column]')).map(el => el.id)
+        `);
+
+        // Wait for GridFixer's initial 500ms update pass; 3 cols with a section reset before gi5
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 700))`);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi3', 'gi5']);
+
+        // hideMixes hides gi0 (RD playlist link): gi1 takes column 0, shifting gi3/gi4
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideMixes', 'true')`);
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+        assert.deepEqual(await firstColIds(), ['gi1', 'gi4', 'gi5']);
+
+        // hideLiveVideos additionally hides gi1 (live badge): gi2 takes column 0
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideLiveVideos', 'true')`);
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+        assert.deepEqual(await firstColIds(), ['gi2', 'gi5']);
+
+        // Reset to baseline, then hideFeedNudge removes the section column reset: gi5 no
+        // longer lands on column 0 because counting continues through the hidden section
+        await evalPage(`(() => {
+          document.documentElement.removeAttribute('data-zm-yt_home_hideMixes');
+          document.documentElement.removeAttribute('data-zm-yt_home_hideLiveVideos');
+        })()`);
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi3', 'gi5']);
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_home_hideFeedNudge', 'true')`);
+        await evalPage(`new Promise((resolve) => setTimeout(resolve, 200))`);
+        assert.deepEqual(await firstColIds(), ['gi0', 'gi3']);
       }
     );
   });
