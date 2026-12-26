@@ -499,6 +499,25 @@ describe('Twitch ZenMode browser behavior', () => {
       })()`);
       assert.deepEqual(res, { login: true, signup: true, menu: false });
     });
+
+    // Shared-wrapper defensive check: More Options never hides sibling Browse link
+    await withFixturePage(`
+      <nav class="top-nav"><div class="top-nav__menu"><div>
+        <div id="shared-left">
+          <a data-a-target="browse-link" href="/directory">Browse</a>
+          <button data-a-target="ellipsis-button">...</button>
+        </div>
+      </div></div></nav>
+    `, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_header_hideMoreOptions', 'true');
+        return {
+          browse: vis('a[data-a-target="browse-link"]'),
+          ellipsis: vis('button[data-a-target="ellipsis-button"]'),
+        };
+      })()`);
+      assert.deepEqual(res, { browse: true, ellipsis: false });
+    });
   });
 
   it('Sidebar (expanded + collapsed): hides Followed, Live, and Recommended Categories without hiding Viewers Also Watch', async () => {
@@ -511,6 +530,7 @@ describe('Twitch ZenMode browser behavior', () => {
         <div id="sec-live" class="side-nav-section" role="group" aria-label="Live Channels">
           <div data-a-target="side-nav-header-expanded">Live Channels</div>
           <a data-test-selector="recommended-channel" data-a-id="recommended-channel-0" href="/streamerB">StreamerB</a>
+          <a href="/directory/category/just-chatting">Category Tag Link</a>
         </div>
         <div id="sec-cats" class="side-nav-section" role="group" aria-label="Recommended Categories">
           <div data-a-target="side-nav-header-expanded">Recommended Categories</div>

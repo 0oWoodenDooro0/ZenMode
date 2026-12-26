@@ -38,7 +38,7 @@ html[data-zm-tw_header_hidebrowse] nav.top-nav [data-test-selector="top-nav__bro
 }
 
 /* Hide More Options */
-html[data-zm-tw_header_hidemoreoptions] nav.top-nav .top-nav__menu > div > div:has(button[data-a-target="ellipsis-button"]),
+html[data-zm-tw_header_hidemoreoptions] nav.top-nav .top-nav__menu > div > div:has(button[data-a-target="ellipsis-button"]):not(:has(a[data-a-target="home-link"], a[data-a-target="following-link"], a[data-a-target="browse-link"])),
 html[data-zm-tw_header_hidemoreoptions] nav.top-nav button[data-a-target="ellipsis-button"] {
   display: none !important;
 }
@@ -53,13 +53,17 @@ html[data-zm-tw_header_hideSearchBar] nav.top-nav .search-box {
 /* Hide Luna Icon */
 html[data-zm-tw_header_hidelunaicon] nav.top-nav .top-nav__prime,
 html[data-zm-tw_header_hidelunaicon] nav.top-nav .prime-offers,
-html[data-zm-tw_header_hidelunaicon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="prime-offers-icon"], [data-test-selector="test_selector_prime_tracking_button_wrapper"]):not(:has([data-a-target="user-menu-toggle"])) {
+html[data-zm-tw_header_hidelunaicon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="prime-offers-icon"], [data-test-selector="test_selector_prime_tracking_button_wrapper"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hidelunaicon] nav.top-nav [data-a-target="prime-offers-icon"],
+html[data-zm-tw_header_hidelunaicon] nav.top-nav [data-test-selector="test_selector_prime_tracking_button_wrapper"] {
   display: none !important;
 }
 
 /* Hide Notifications Icon */
 html[data-zm-tw_header_hidenotificationsicon] nav.top-nav .top-nav__menu > div > div:has(.onsite-notifications, [data-a-target="notifications-button"], [data-test-selector="onsite-notifications-button"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hidenotificationsicon] nav.top-nav .onsite-notifications {
+html[data-zm-tw_header_hidenotificationsicon] nav.top-nav .onsite-notifications,
+html[data-zm-tw_header_hidenotificationsicon] nav.top-nav [data-a-target="notifications-button"],
+html[data-zm-tw_header_hidenotificationsicon] nav.top-nav [data-test-selector="onsite-notifications-button"] {
   display: none !important;
 }
 
@@ -108,7 +112,8 @@ html[data-zm-tw_sidebar_hidelivechannels] #side-nav .side-nav-section[aria-label
 }
 
 /* Hide Recommended Categories */
-html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section:has([data-test-selector="recommended-category"], a[data-a-id^="recommended-category-"], a[href^="/directory/category/"]),
+html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section:has([data-test-selector="recommended-category"], a[data-a-id^="recommended-category-"]),
+html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section:has(a[href^="/directory/category/"]):not(:has([data-test-selector="followed-channel"], [data-test-selector="recommended-channel"], [data-test-selector="similarity-channel"])),
 html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section[aria-label="Recommended Categories"] {
   display: none !important;
 }
