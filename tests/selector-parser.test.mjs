@@ -70,8 +70,10 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
     assert.ok(keys.includes('tw_home_hideallstream'), 'tw_home_hideallstream mapped');
     assert.ok(keys.includes('tw_header_hidetwitchlogo'), 'tw_header_hidetwitchlogo mapped');
     const allSelectors = Object.values(map).flat();
-    assert.ok(allSelectors.some((s) => s.includes('main.twilight-main')),
-      'hideAllStream target rule present');
+    assert.ok(allSelectors.some((s) => s.includes('[data-a-target="front-page-main-content"]')),
+      'hideAllStream front-page target rule present');
+    assert.ok(!allSelectors.some((s) => /^main\.twilight-main$/i.test(s.trim())),
+      'hideAllStream must not target unscoped main.twilight-main');
     assert.ok(allSelectors.some((s) => s.includes('a[data-a-target="home-link"]')),
       'hideTwitchLogo target rule present');
   });
