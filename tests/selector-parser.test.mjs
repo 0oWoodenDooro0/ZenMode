@@ -78,17 +78,24 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideTwitchLogo target rule present');
   });
 
-  it('bilibili: produces a non-empty map covering the hide rules', () => {
+  it('bilibili: produces a non-empty map covering all 36 hide rules', () => {
     const map = parseSelectorsByOption(BI_CSS);
     const keys = Object.keys(map);
-    assert.ok(keys.length > 0, 'bilibili stylesheet must yield parsed options');
+    assert.equal(keys.length, 36, `expected 36 bilibili option keys, got ${keys.length}`);
     // Every parsed key must carry at least one non-empty target selector.
     for (const key of keys) {
       const sels = map[key];
       assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
       assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
     }
-    assert.ok(keys.length >= 10, `expected a meaningful bilibili map, got ${keys.length} keys`);
+    assert.ok(map['bi_header_hidebilibilihome'].some((s) => s.includes('.home-page-entry')),
+      'overseas Home entry selector present');
+    assert.ok(map['bi_header_hideaccountavatar'].some((s) => s.includes('.header-avatar-unlogin-wrap')),
+      'overseas unlogin avatar selector present');
+    assert.ok(map['bi_home_hidecustomerservice'].some((s) => s.includes('.fixed-sidenav-storage')),
+      'fixed-sidenav-storage customer service selector present');
+    assert.ok(map['bi_video_hidechargebutton'].some((s) => s.includes('.charge-btn')),
+      'modern charge-btn selector present');
   });
 });
 
