@@ -14,7 +14,7 @@ html[data-zm-bi_home_hideheaderchannels] main.bili-feed4-layout {
 html[data-zm-bi_home_hidecustomerservice] .palette-button-wrap .storage-box,
 html[data-zm-bi_home_hidecustomerservice] .palette-button-wrap .customer-service-btn,
 html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage .customer-service,
-html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage > div:has(> .customer-service) {
+html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage > div:has(> .customer-service:only-child) {
   display: none !important;
 }
 
@@ -23,7 +23,7 @@ html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage > div:has(> .cu
 /* Hide BiliBili Home */
 html[data-zm-bi_header_hidebilibilihome] .left-entry .home-page-entry,
 html[data-zm-bi_header_hidebilibilihome] .left-entry .home-page-panel-entry,
-html[data-zm-bi_header_hidebilibilihome] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a:is([href="//www.bilibili.com"], [href="//www.bilibili.com/"], [href="https://www.bilibili.com"], [href="https://www.bilibili.com/"], [href^="//www.bilibili.com/?"], [href^="https://www.bilibili.com/?"], [href$="//www.bilibili.com/en"], [href$="//www.bilibili.com/en/"], [href$="//www.bilibili.com/zh-Hans"], [href$="//www.bilibili.com/zh-Hans/"], [href$="//www.bilibili.com/zh-Hant"], [href$="//www.bilibili.com/zh-Hant/"], [href*="//www.bilibili.com/en?"], [href*="//www.bilibili.com/zh-Hans?"], [href*="//www.bilibili.com/zh-Hant?"])) {
+html[data-zm-bi_header_hidebilibilihome] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a:is([href="//www.bilibili.com"], [href="//www.bilibili.com/"], [href="https://www.bilibili.com"], [href="https://www.bilibili.com/"], [href^="//www.bilibili.com/?"], [href^="https://www.bilibili.com/?"], [href$="//www.bilibili.com/en"], [href$="//www.bilibili.com/en/"], [href$="//www.bilibili.com/zh-Hans"], [href$="//www.bilibili.com/zh-Hans/"], [href$="//www.bilibili.com/zh-Hant"], [href$="//www.bilibili.com/zh-Hant/"], [href*="//www.bilibili.com/en?"], [href*="//www.bilibili.com/en/?"], [href*="//www.bilibili.com/zh-Hans?"], [href*="//www.bilibili.com/zh-Hans/?"], [href*="//www.bilibili.com/zh-Hant?"], [href*="//www.bilibili.com/zh-Hant/?"])) {
   display: none !important;
 }
 
@@ -61,8 +61,8 @@ html[data-zm-bi_header_hideesports] .left-entry :is(li, .left-entry__item, .more
 /* Hide Download Client */
 html[data-zm-bi_header_hidedownloadclient] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//app.bilibili.com"]),
 html[data-zm-bi_header_hidedownloadclient] .left-entry .download-notify-entry-wrap,
-html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(a.left-entry__item-trigger:not([href])),
-html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry-fake-triggers .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry) {
+html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(a.left-entry__item-trigger:not([href]) svg.trigger-icon[width="16"][height="16"]),
+html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry-fake-triggers .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(.left-entry__item-trigger svg.trigger-icon[width="16"][height="16"]) {
   display: none !important;
 }
 
@@ -216,7 +216,6 @@ html[data-zm-bi_video_hidedanmulist] .right-container #danmukuBox {
 }
 
 /* Hide Recommended Videos */
-html[data-zm-bi_video_hiderecommendedvideos] .right-container .recommend-list-v1,
-html[data-zm-bi_video_hiderecommendedvideos] .right-container #reco_list {
+html[data-zm-bi_video_hiderecommendedvideos] .right-container .rcmd-tab .recommend-list-v1 {
   display: none !important;
 }

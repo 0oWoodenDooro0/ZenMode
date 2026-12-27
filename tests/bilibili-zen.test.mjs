@@ -31,11 +31,6 @@ const VIS_HELPER_JS = `
     if (!nodes.length) throw new Error('vis: no elements matched selector "' + sel + '"');
     return Array.from(nodes).every(window.isElementVisible);
   };
-  window.hiddenAll = (sel) => {
-    const nodes = document.querySelectorAll(sel);
-    if (!nodes.length) throw new Error('hiddenAll: no elements matched selector "' + sel + '"');
-    return Array.from(nodes).every((n) => !window.isElementVisible(n));
-  };
 `;
 
 const LEGACY_LOWERCASE_VIDEO_IDS = [
@@ -179,15 +174,15 @@ describe('Bilibili stylesheet & storage static guardrails', () => {
     assert.deepEqual(videoKeys, LEGACY_LOWERCASE_VIDEO_IDS);
   });
 
-  it('guards bi_header_hidebilibilihome against unscoped a[href*="www.bilibili.com"]', () => {
+  it('guards bi_header_hidebilibilihome against unscoped [href*="www.bilibili.com"]', () => {
     const map = parseSelectorsByOption(BI_CSS);
     const homeSels = map['bi_header_hidebilibilihome'] || [];
     assert.ok(homeSels.length > 0, 'bi_header_hidebilibilihome must exist');
     for (const sel of homeSels) {
       assert.equal(
-        /a\[href\*="[^"]*www\.bilibili\.com"\]/.test(sel),
+        /\[href\*="[^"]*www\.bilibili\.com"\]/.test(sel),
         false,
-        `unscoped href*="www.bilibili.com" would bleed into Anime/Esports: ${sel}`
+        `unscoped [href*="www.bilibili.com"] would bleed into Anime/Esports: ${sel}`
       );
     }
   });
@@ -303,6 +298,10 @@ describe('Bilibili ZenMode browser behavior', () => {
         <div id="cs-wrap">
           <a class="customer-service fixed-sidenav-storage-item storable" href="//www.bilibili.com/blackboard/help.html">Customer Service</a>
         </div>
+        <div id="cs-shared-wrap">
+          <a id="cs-shared-link" class="customer-service fixed-sidenav-storage-item storable" href="//www.bilibili.com/blackboard/help.html">Help</a>
+          <div id="cs-shared-sibling" class="fixed-sidenav-storage-item">Feedback</div>
+        </div>
         <div class="back-to-top-wrap">
           <div class="back-to-top fixed-sidenav-storage-item">Top</div>
         </div>
@@ -337,7 +336,10 @@ describe('Bilibili ZenMode browser behavior', () => {
           storage: vis('.palette-button-wrap .storage-box'),
           csBtn: vis('.palette-button-wrap .customer-service-btn'),
           csSide: vis('#cs-wrap'),
-          csLink: vis('.fixed-sidenav-storage .customer-service'),
+          csLink: vis('#cs-wrap .customer-service'),
+          csSharedWrap: vis('#cs-shared-wrap'),
+          csSharedLink: vis('#cs-shared-link'),
+          csSharedSibling: vis('#cs-shared-sibling'),
           mini: vis('.mini-player-window'),
           top1: vis('.to-top-btn'),
           top2: vis('.back-to-top-wrap'),
@@ -354,6 +356,7 @@ describe('Bilibili ZenMode browser behavior', () => {
       });
       assert.deepEqual(res.csHidden, {
         storage: false, csBtn: false, csSide: false, csLink: false,
+        csSharedWrap: true, csSharedLink: false, csSharedSibling: true,
         mini: true, top1: true, top2: true,
       });
     });
@@ -366,10 +369,13 @@ describe('Bilibili ZenMode browser behavior', () => {
           <div class="left-entry is-zh menu-left">
             <div class="left-entry-fake-triggers">
               <div id="ov-fake-home" class="left-entry__item home-page-entry">
-                <div class="left-entry__item-trigger"><span class="trigger-text">Home</span></div>
+                <div class="left-entry__item-trigger"><svg width="18" height="18" viewBox="0 0 18 18" class="trigger-icon"></svg><span class="trigger-text">Home</span></div>
+              </div>
+              <div id="ov-fake-other" class="left-entry__item">
+                <div class="left-entry__item-trigger"><span class="trigger-text">Anime</span></div>
               </div>
               <div id="ov-fake-dl" class="left-entry__item">
-                <div class="left-entry__item-trigger"><span class="trigger-text">Download</span></div>
+                <div class="left-entry__item-trigger"><svg width="16" height="16" viewBox="0 0 16 16" class="trigger-icon"></svg><span class="trigger-text">Download</span></div>
               </div>
             </div>
             <div class="left-entry-main">
@@ -379,9 +385,19 @@ describe('Bilibili ZenMode browser behavior', () => {
               <div id="ov-home-video" class="v-popover-wrap left-entry__item home-page-panel-entry">
                 <a class="left-entry__item-trigger" href="//www.bilibili.com/en"><span class="trigger-text">Home</span></a>
               </div>
-              <div id="ov-dl" class="v-popover-wrap left-entry__item">
-                <a target="_blank" class="left-entry__item-trigger"><span class="trigger-text">Download</span></a>
+              <div id="ov-home-query" class="v-popover-wrap left-entry__item">
+                <a class="left-entry__item-trigger" href="//www.bilibili.com/en/?spm_id_from=1"><span class="trigger-text">Home Query</span></a>
               </div>
+              <div id="ov-en-anime" class="v-popover-wrap left-entry__item">
+                <a class="left-entry__item-trigger" href="//www.bilibili.com/en/anime"><span class="trigger-text">Anime</span></a>
+              </div>
+              <div id="ov-other-popover" class="v-popover-wrap left-entry__item">
+                <a class="left-entry__item-trigger"><span class="trigger-text">Custom Popover</span></a>
+              </div>
+              <div id="ov-dl" class="v-popover-wrap left-entry__item">
+                <a target="_blank" class="left-entry__item-trigger"><svg width="16" height="16" viewBox="0 0 16 16" class="trigger-icon"></svg><span class="trigger-text">Download</span></a>
+              </div>
+              <div id="ov-dl-notify" class="download-notify-entry-wrap">Download Notify</div>
             </div>
           </div>
           <div id="ov-search" class="center-search-container menu-center"><input type="text"></div>
@@ -425,8 +441,9 @@ describe('Bilibili ZenMode browser behavior', () => {
 
     await withFixturePage(overseasHeader, async ({ evalPage }) => {
       const checks = [
-        ['bi_header_hideBiliBiliHome', ['#ov-home', '#ov-home-video', '#ov-fake-home']],
-        ['bi_header_hideDownloadClient', ['#ov-dl', '#ov-fake-dl']],
+        ['bi_header_hideBiliBiliHome', ['#ov-home', '#ov-home-video', '#ov-home-query', '#ov-fake-home']],
+        ['bi_header_hideAnime', ['#ov-en-anime']],
+        ['bi_header_hideDownloadClient', ['#ov-dl', '#ov-dl-notify', '#ov-fake-dl']],
         ['bi_header_hideSearchBar', ['#ov-search']],
         ['bi_header_hideAccountAvatar', ['#ov-avatar-out', '#ov-avatar-in']],
         ['bi_header_hideBigMember', ['#ov-vip']],
@@ -438,7 +455,8 @@ describe('Bilibili ZenMode browser behavior', () => {
         ['bi_header_hideUpload', ['#ov-upload']],
       ];
       const allTargets = [
-        '#ov-home', '#ov-home-video', '#ov-fake-home', '#ov-dl', '#ov-fake-dl', '#ov-search',
+        '#ov-home', '#ov-home-video', '#ov-home-query', '#ov-en-anime', '#ov-other-popover',
+        '#ov-fake-home', '#ov-fake-other', '#ov-dl', '#ov-dl-notify', '#ov-fake-dl', '#ov-search',
         '#ov-avatar-out', '#ov-avatar-in', '#ov-more', '#ov-vip',
         '#ov-msg', '#ov-dyn', '#ov-fav', '#ov-hist', '#ov-creator', '#ov-upload',
       ];
@@ -550,7 +568,9 @@ describe('Bilibili ZenMode browser behavior', () => {
           <div id="v-complaint-direct" class="video-complaint video-toolbar-right-item">Complaint</div>
           <div id="v-note-direct" class="video-note video-toolbar-right-item">Note</div>
           <div id="v-note-fake" class="video-note-fake video-toolbar-right-item">Fake Note</div>
+          <div id="v-note-wrap" class="toolbar-right-note video-toolbar-right-item">Note Wrap</div>
           <div id="v-note-sidebar" class="video-note-sidebar-entry video-toolbar-right-item">Note Sidebar</div>
+          <div id="v-note-sidebar-wrap" class="toolbar-right-video-note-sidebar video-toolbar-right-item">Note Sidebar Wrap</div>
           <div id="v-more" class="video-tool-more video-toolbar-right-item">More</div>
         </div>
       </div>
@@ -579,11 +599,15 @@ describe('Bilibili ZenMode browser behavior', () => {
             <div id="v-followed" class="default-btn follow-btn following">Following</div>
           </div>
         </div>
+        <div class="up-info-v1">
+          <div class="btn-panel">
+            <div id="v-charge-v1" class="charge-btn">Legacy V1 Charge</div>
+          </div>
+        </div>
         <div id="danmukuBox">Danmu List</div>
         <div class="rcmd-tab">
           <div id="v-rcmd-tab" class="recommend-list-v1">Recommended Tab</div>
         </div>
-        <div id="v-rcmd-bare" class="recommend-list-v1">Recommended Bare</div>
       </div>
     `;
 
@@ -604,17 +628,17 @@ describe('Bilibili ZenMode browser behavior', () => {
         ['bi_video_hidefavoritebutton', ['#v-fav']],
         ['bi_video_hidesharebutton', ['#v-share']],
         ['bi_video_hidecomplaintbutton', ['#v-complaint-direct', '#v-complaint-menu']],
-        ['bi_video_hidenotebutton', ['#v-note-direct', '#v-note-fake', '#v-note-sidebar', '#v-note-menu']],
+        ['bi_video_hidenotebutton', ['#v-note-direct', '#v-note-fake', '#v-note-wrap', '#v-note-sidebar', '#v-note-sidebar-wrap', '#v-note-menu']],
         ['bi_video_hidemorebutton', ['#v-more']],
         ['bi_video_hidedescription', ['#v_desc']],
         ['bi_video_hidetags', ['#v-tags']],
         ['bi_video_hidecomments', ['#commentapp']],
         ['bi_video_hidesendmessage', ['#v-send-msg']],
-        ['bi_video_hidechargebutton', ['#v-charge-old', '#v-charge-new', '#v-charge-std', '#v-charge-fol', '#v-charge-notfol']],
+        ['bi_video_hidechargebutton', ['#v-charge-old', '#v-charge-new', '#v-charge-std', '#v-charge-fol', '#v-charge-notfol', '#v-charge-v1']],
         ['bi_video_hidefollowbutton', ['#v-follow']],
         ['bi_video_hidefollowedbutton', ['#v-followed']],
         ['bi_video_hidedanmulist', ['#danmukuBox']],
-        ['bi_video_hiderecommendedvideos', ['#v-rcmd-tab', '#v-rcmd-bare']],
+        ['bi_video_hiderecommendedvideos', ['#v-rcmd-tab']],
       ];
       const allTargets = [
         ...checks.flatMap(([, sels]) => sels),
