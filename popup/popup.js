@@ -138,6 +138,7 @@ const siteConfig = [
           { id: "hideSuggestedShorts", label: "Hide Suggested Shorts", default: false, subgroup: "Right Sidebar" },
           { id: "hideSuggestedMixes", label: "Hide Suggested Mixes", default: false, subgroup: "Right Sidebar" },
           { id: "hideSuggestedLive", label: "Hide Suggested Live", default: false, subgroup: "Right Sidebar" },
+          { id: "hideWatchAndPlay", label: "Hide Watch and Play", default: false, subgroup: "Right Sidebar" },
           { id: "hideWatchedProgress", label: "Hide Watch Progress", default: false, subgroup: "Right Sidebar" },
         ]
       },

@@ -34,8 +34,8 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
     const map = parseSelectorsByOption(YT_CSS);
     const keys = Object.keys(map);
 
-    // 141 popup options minus the pure-JS redirect option => 140 visual keys.
-    assert.equal(keys.length, 140, `expected 140 visual keys, got ${keys.length}`);
+    // 142 popup options minus the pure-JS redirect option => 141 visual keys.
+    assert.equal(keys.length, 141, `expected 141 visual keys, got ${keys.length}`);
     assert.equal(map['yt_shorts_redirectToWatch'], undefined,
       'redirect option (visibility-based, not display:none) must not appear');
 
