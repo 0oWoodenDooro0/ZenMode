@@ -55,24 +55,12 @@
     }
   }
 
-  function syncLabelTooltip(item) {
-    const label = item?.querySelector(':scope > .option-meta > .option-label');
-    if (!label) return;
-    if (label.scrollWidth > label.clientWidth + 1) {
-      label.title = label.textContent || '';
-    } else {
-      label.removeAttribute('title');
-    }
-  }
-
   function hidePreviewHint(item) {
     const hint = item.querySelector(':scope > .option-meta > .option-preview-hint');
-    if (hint) {
-      hint.hidden = true;
-      hint.textContent = '';
-      hint.classList.remove('is-visible', 'is-hidden', 'is-muted');
-    }
-    syncLabelTooltip(item);
+    if (!hint) return;
+    hint.hidden = true;
+    hint.textContent = '';
+    hint.classList.remove('is-visible', 'is-hidden', 'is-muted');
   }
 
   function applyPreviewHint(item, response) {
@@ -101,7 +89,6 @@
         break;
       default:
         hint.hidden = true;
-        syncLabelTooltip(item);
         return;
     }
 
@@ -109,7 +96,6 @@
     hint.classList.remove('is-visible', 'is-hidden', 'is-muted');
     hint.classList.add(cls);
     hint.hidden = false;
-    syncLabelTooltip(item);
   }
 
   async function requestHoverPreview(item) {
@@ -168,7 +154,6 @@
         sendClearHighlight();
       }
       hoverPreviewItem = item;
-      syncLabelTooltip(item);
       requestHoverPreview(item);
     });
 
