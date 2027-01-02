@@ -6463,6 +6463,135 @@ describe('YouTube ZenMode browser behavior', () => {
     });
   });
 
+  it('popup hover preview stability: long labels stay single-line with zero row height shift, clear gap, and full-text tooltip across all sites', async () => {
+    const sites = [
+      {
+        tabUrl: 'https://www.youtube.com/',
+        ids: [
+          'yt_header_hideMircophoneSearchIcon',
+          'yt_sidebar_hideAllSubscriptionsButton',
+          'yt_sidebar_hideYoutubePremiumButton',
+          'yt_home_videosPerRow',
+          'yt_global_hideAllShorts',
+        ],
+      },
+      {
+        tabUrl: 'https://www.twitch.tv/',
+        ids: [
+          'tw_chat_hidePinnedAndHighlights',
+          'tw_stream_hideExtensionsOverlay',
+          'tw_global_hideAllPromos',
+        ],
+      },
+      {
+        tabUrl: 'https://www.bilibili.com/',
+        ids: [
+          'bi_video_hideCommentReplies',
+          'bi_space_hideMasterpiece',
+          'bi_global_hideAllAds',
+        ],
+      },
+    ];
+    const hintResponses = [
+      { ok: true, status: 'hidden', count: 0 },
+      { ok: true, status: 'visible', count: 1 },
+      { ok: true, status: 'visible', count: 12 },
+      { ok: true, status: 'not-found', count: 0 },
+      { ok: true, status: 'offscreen', count: 0 },
+      { ok: true, status: 'action', count: 0 },
+    ];
+
+    for (const site of sites) {
+      await withInspectorPopupPage(async ({ evalPage }) => {
+        await evalPage(`initPopup()`);
+        await evalPage(`document.querySelectorAll('.category-header').forEach(h => h.click())`);
+        await evalPage(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+
+        for (const fullId of site.ids) {
+          const before = await evalPage(`(() => {
+            const row = document.querySelector('.option-item[data-full-id="${fullId}"]');
+            const label = row.querySelector('.option-label');
+            const lh = parseFloat(getComputedStyle(label).lineHeight) || 20;
+            return {
+              rowHeight: row.getBoundingClientRect().height,
+              labelHeight: label.getBoundingClientRect().height,
+              lineHeight: lh,
+              overflowX: row.scrollWidth > row.clientWidth + 1,
+            };
+          })()`);
+
+          assert.equal(before.overflowX, false, `${fullId} must not overflow horizontally at idle`);
+          assert.ok(
+            before.labelHeight <= before.lineHeight * 1.4,
+            `${fullId} idle label must stay single-line (height=${before.labelHeight}, lineHeight=${before.lineHeight})`
+          );
+
+          for (const resp of hintResponses) {
+            await evalPage(`window.__responder = () => (${JSON.stringify(resp)})`);
+            await hoverRow(evalPage, fullId);
+            await evalPage(`new Promise(r => setTimeout(r, 25))`);
+
+            const after = await evalPage(`(() => {
+              const row = document.querySelector('.option-item[data-full-id="${fullId}"]');
+              const label = row.querySelector('.option-label');
+              const hint = row.querySelector('.option-preview-hint');
+              const control = row.querySelector('.switch, .option-range-control, input[type="range"]');
+              const lh = parseFloat(getComputedStyle(label).lineHeight) || 20;
+              const hintRect = hint.getBoundingClientRect();
+              const controlRect = control.getBoundingClientRect();
+              const truncated = label.scrollWidth > label.clientWidth + 1;
+              return {
+                rowHeight: row.getBoundingClientRect().height,
+                labelHeight: label.getBoundingClientRect().height,
+                lineHeight: lh,
+                hintHidden: hint.hidden,
+                gapToControl: controlRect.left - hintRect.right,
+                overflowX: row.scrollWidth > row.clientWidth + 1,
+                truncated,
+                title: label.getAttribute('title') || '',
+                text: label.textContent,
+              };
+            })()`);
+
+            assert.equal(after.hintHidden, false, `${fullId} (${resp.status}) hint must be visible`);
+            assert.equal(after.overflowX, false, `${fullId} (${resp.status}) must not overflow horizontally on hover`);
+            assert.ok(
+              Math.abs(after.rowHeight - before.rowHeight) <= 0.5,
+              `${fullId} (${resp.status}) row height must not shift on hover (before=${before.rowHeight}, after=${after.rowHeight})`
+            );
+            assert.ok(
+              after.labelHeight <= after.lineHeight * 1.4,
+              `${fullId} (${resp.status}) label must stay single-line on hover (height=${after.labelHeight}, lineHeight=${after.lineHeight})`
+            );
+            assert.ok(
+              after.gapToControl >= 4,
+              `${fullId} (${resp.status}) hint pill must keep clear spacing before control (gap=${after.gapToControl})`
+            );
+            if (after.truncated) {
+              assert.equal(after.title, after.text, `${fullId} (${resp.status}) truncated label must expose full text in title`);
+            } else {
+              assert.equal(after.title, '', `${fullId} (${resp.status}) non-truncated label should not show redundant title`);
+            }
+
+            await leaveRow(evalPage, fullId);
+          }
+
+          const postLeaveTitle = await evalPage(`(() => {
+            const row = document.querySelector('.option-item[data-full-id="${fullId}"]');
+            const label = row.querySelector('.option-label');
+            const truncated = label.scrollWidth > label.clientWidth + 1;
+            return { truncated, title: label.getAttribute('title') || '', text: label.textContent };
+          })()`);
+          assert.equal(
+            postLeaveTitle.title,
+            postLeaveTitle.truncated ? postLeaveTitle.text : '',
+            `${fullId} title syncs back after mouseout`
+          );
+        }
+      }, { tabUrl: site.tabUrl });
+    }
+  });
+
   it('popup Pick button: sends START_ELEMENT_PICKER with hideable options, closes popup on ok, toasts on failure', async () => {
     await withInspectorPopupPage(async ({ evalPage }) => {
       await evalPage(`initPopup()`);

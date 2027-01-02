@@ -805,9 +805,7 @@ async function renderOptions(siteKey, config, container) {
 
       } else if (inputType === 'range') {
         const rangeContainer = document.createElement('div');
-        rangeContainer.style.display = 'flex';
-        rangeContainer.style.alignItems = 'center';
-        rangeContainer.style.gap = '8px';
+        rangeContainer.className = 'option-range-control';
 
         const input = document.createElement('input');
         input.type = 'range';

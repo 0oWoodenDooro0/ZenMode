@@ -280,6 +280,8 @@ main {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  min-height: 24px;
   padding: 12px 0;
   border-bottom: 1px solid #1e293b; /* Slate-800 */
 }
@@ -309,7 +311,8 @@ main {
 .option-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -317,13 +320,14 @@ main {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #1e293b; /* Slate-800 */
   border: 1px solid #334155; /* Slate-700 */
   color: #94a3b8; /* Slate-400 */
   font-size: 10px;
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -350,10 +354,22 @@ main {
 }
 
 .option-label {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
   color: #cbd5e1; /* Slate-300 */
-  padding-right: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.option-range-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Custom Toggle Switch (Dark Mode) */
