@@ -21,6 +21,12 @@ import { writeMatrixReport } from './lib/report-html.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
+export const LOGIN_SITE_URLS = Object.freeze({
+  youtube: 'https://www.youtube.com/',
+  twitch: 'https://www.twitch.tv/',
+  bilibili: 'https://www.bilibili.com/',
+});
+
 function splitCsv(raw) {
   return String(raw || '')
     .split(',')
@@ -28,9 +34,29 @@ function splitCsv(raw) {
     .filter(Boolean);
 }
 
+function expandLoginSites(raw) {
+  const sites = [];
+  for (const token of splitCsv(raw)) {
+    const key = token.toLowerCase();
+    if (key === 'all') {
+      sites.push(...Object.keys(LOGIN_SITE_URLS));
+    } else if (Object.hasOwn(LOGIN_SITE_URLS, key)) {
+      sites.push(key);
+    } else {
+      throw new Error(
+        `Unsupported login site "${token}". Expected one of: ${Object.keys(LOGIN_SITE_URLS).join(', ')}, all`
+      );
+    }
+  }
+  return sites;
+}
+
 export function parseCliArgs(argv) {
   const args = [...argv];
   const command = args[0] && !args[0].startsWith('-') ? args.shift() : 'help';
+
+  const explicitUrls = [];
+  const requestedSites = [];
 
   const parsed = {
     command,
@@ -38,13 +64,15 @@ export function parseCliArgs(argv) {
     profiles: null,
     routes: null,
     presets: null,
+    sites: null,
     concurrency: 4,
     headed: false,
     screenshots: true,
     profilesDir: null,
     chromeBin: null,
     firefoxBin: null,
-    url: 'https://www.youtube.com/',
+    url: LOGIN_SITE_URLS.youtube,
+    urls: [LOGIN_SITE_URLS.youtube],
     watchUrl: null,
     reportsDir: path.join(REPO_ROOT, 'reports'),
   };
@@ -76,6 +104,10 @@ export function parseCliArgs(argv) {
       case '--presets':
         parsed.presets = splitCsv(next());
         break;
+      case '--site':
+      case '--sites':
+        requestedSites.push(...expandLoginSites(next()));
+        break;
       case '--concurrency':
         parsed.concurrency = Math.max(1, Number.parseInt(next(), 10) || 1);
         break;
@@ -99,7 +131,7 @@ export function parseCliArgs(argv) {
         parsed.firefoxBin = path.resolve(next());
         break;
       case '--url':
-        parsed.url = next();
+        explicitUrls.push(next());
         break;
       case '--watch-url':
         parsed.watchUrl = next();
@@ -116,16 +148,33 @@ export function parseCliArgs(argv) {
     }
   }
 
+  const dedupedSites = Array.from(new Set(requestedSites));
+  if (dedupedSites.length > 0) {
+    parsed.sites = dedupedSites;
+  }
+
+  const resolvedUrls = Array.from(
+    new Set([...dedupedSites.map((site) => LOGIN_SITE_URLS[site]), ...explicitUrls])
+  );
+  if (resolvedUrls.length > 0) {
+    parsed.urls = resolvedUrls;
+    parsed.url = resolvedUrls[0];
+  }
+
   return parsed;
 }
 
 function printHelp() {
-  console.log(`ZenMode Multi-Session YouTube Browser Matrix
+  console.log(`ZenMode Multi-Session Browser Matrix
 
 Usage:
   node scripts/live-matrix.mjs profiles [--profiles-dir <dir>]
-  node scripts/live-matrix.mjs login --browser <chromium|firefox> --profile <name> [--url <url>]
+  node scripts/live-matrix.mjs login --browser <chromium|firefox> --profile <name> [--site <youtube|twitch|bilibili|all>] [--url <url> ...]
   node scripts/live-matrix.mjs run [options]
+
+Login options:
+  --site <list>          Comma-separated: youtube,twitch,bilibili,all (default: youtube)
+  --url <url>            Start URL to open (repeatable; overrides default YouTube URL)
 
 Run options:
   --browser <list>       Comma-separated: chromium,firefox (chrome alias supported; default: chrome,firefox)
@@ -169,17 +218,20 @@ async function cmdLogin(opts) {
   if (!browser || !profile) {
     throw new Error(
       'login requires both --browser <chromium|firefox> and --profile <name>.\n' +
-        'Example: node scripts/live-matrix.mjs login --browser chromium --profile free-user'
+        'Example: node scripts/live-matrix.mjs login --browser chromium --profile free-user --site twitch'
     );
   }
   const normalizedBrowser = normalizeBrowser(browser);
+  const startUrls = opts.urls && opts.urls.length > 0 ? opts.urls : [opts.url];
   console.log(`Launching clean ${normalizedBrowser} window for profile "${profile}"...`);
-  console.log('Sign in to YouTube manually, then close the browser window to save the session.');
+  console.log(`Opening: ${startUrls.join(', ')}`);
+  console.log('Sign in manually, then close the browser window to save the session.');
   const res = await launchLoginBrowser({
     browser: normalizedBrowser,
     profile,
     rootDir: opts.profilesDir,
-    startUrl: opts.url,
+    startUrl: startUrls[0],
+    startUrls,
     overrideBin: normalizedBrowser === 'chrome' ? opts.chromeBin : opts.firefoxBin,
   });
   if (res.exitCode !== 0) {
