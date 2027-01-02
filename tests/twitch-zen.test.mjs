@@ -121,10 +121,10 @@ describe('Twitch stylesheet static guardrails', () => {
     );
   });
 
-  it('matches all 60 Twitch options in popup/popup.js 1-to-1 case-sensitively', () => {
+  it('matches all 59 Twitch options in popup/popup.js 1-to-1 case-sensitively', () => {
     const popupKeys = extractTwitchPopupOptionIds().sort();
     const cssKeys = Object.keys(parseSelectorsByOption(TW_CSS)).sort();
-    assert.equal(popupKeys.length, 60, `expected 60 Twitch popup options, got ${popupKeys.length}`);
+    assert.equal(popupKeys.length, 59, `expected 59 Twitch popup options, got ${popupKeys.length}`);
     assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Twitch options 1-to-1 (case-sensitive)');
   });
 
@@ -204,7 +204,7 @@ describe('Twitch ZenMode browser behavior', () => {
     const cleaned = TW_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
     const expectedBlocks = (cleaned.match(/\{/g) || []).length;
     const optionCount = Object.keys(parseSelectorsByOption(TW_CSS)).length;
-    assert.ok(expectedBlocks > optionCount, `expected layout helper rules beyond ${optionCount} option rules, got ${expectedBlocks}`);
+    assert.equal(expectedBlocks, optionCount, `expected ${optionCount} CSS rule blocks matching options, got ${expectedBlocks}`);
     await withFixturePage('<div id="stub"></div>', async ({ evalPage }) => {
       const ruleCount = await evalPage(`document.styleSheets[0].cssRules.length`);
       assert.equal(ruleCount, expectedBlocks, `expected ${expectedBlocks} valid CSSStyleRules, got ${ruleCount}`);
@@ -1012,21 +1012,9 @@ describe('Twitch ZenMode browser behavior', () => {
     });
   });
 
-  it('Chat (all 11 options) hides exact elements and tw_chat_hideChat reclaims horizontal space in Default and Theatre modes without resizing mini player', async () => {
+  it('Chat (all 10 options) hides exact elements without touching siblings or native collapse controls', async () => {
     const chatFixture = `
-      <style>
-        .channel-root { display: block; width: 1000px; }
-        .channel-root__player--with-chat { width: 660px; max-width: 660px; margin-right: 340px; padding-right: 340px; box-sizing: border-box; }
-        .channel-root__info--with-chat { width: 660px; max-width: 660px; margin-right: 340px; padding-right: 340px; box-sizing: border-box; }
-        .persistent-player { width: 660px; }
-        .persistent-player--mini { width: 320px; }
-      </style>
       <div class="channel-root channel-root--watch-chat" id="root">
-        <div class="channel-root__player--with-chat" id="player-wrap">
-          <div class="persistent-player" id="main-player">Video</div>
-        </div>
-        <div class="persistent-player persistent-player--mini" id="mini-player">Mini</div>
-        <div class="channel-root__info--with-chat" id="info-wrap">Info</div>
         <div class="right-column channel-root__right-column" id="chat-col">
           <div class="stream-chat-header" id="chat-header">
             <span data-a-target="chat-room-header-label">Stream Chat</span>
@@ -1061,8 +1049,8 @@ describe('Twitch ZenMode browser behavior', () => {
     `;
 
     const cases = [
-      ['tw_chat_hideChatHeader', ['#chat-header'], ['#chat-col', '#msg-text']],
-      ['tw_chat_hideWhispersDrawer', ['#whispers-drawer'], ['#chat-col', '#msg-text']],
+      ['tw_chat_hideChatHeader', ['#chat-header'], ['#chat-col', '#msg-text', '#chat-toggle']],
+      ['tw_chat_hideWhispersDrawer', ['#whispers-drawer'], ['#chat-col', '#msg-text', '#chat-toggle']],
       ['tw_chat_hideLeaderboard', ['#leaderboard', '#hype-train'], ['#pinned-msg', '#msg-text']],
       ['tw_chat_hidePinnedAndHighlights', ['#highlight-card', '#pinned-msg', '#poll-banner', '#pred-banner'], ['#leaderboard', '#msg-text']],
       ['tw_chat_hideChannelPoints', ['#pts-summary', '#pts-status', '#chat-bits', '#reward-cost'], ['#msg-text', '#chat-header']],
@@ -1087,46 +1075,6 @@ describe('Twitch ZenMode browser behavior', () => {
         })()`);
         assert.deepEqual(res.hidden, hiddenSels.map(() => false), `${opt}: expected hidden ${hiddenSels}`);
         assert.deepEqual(res.visible, visibleSels.map(() => true), `${opt}: expected visible ${visibleSels}`);
-      }
-
-      // Space reclaim in Default mode AND Theatre mode (.channel-root--theatre)
-      for (const mode of ['default', 'theatre']) {
-        const res = await evalPage(`(() => {
-          const root = document.getElementById('root');
-          root.classList.toggle('channel-root--theatre', ${JSON.stringify(mode === 'theatre')});
-          const beforePlayerW = document.getElementById('main-player').getBoundingClientRect().width;
-          const beforeMiniW = document.getElementById('mini-player').getBoundingClientRect().width;
-
-          document.documentElement.setAttribute('data-zm-tw_chat_hideChat', 'true');
-          const chatHidden = !vis('#chat-col') && !vis('#chat-toggle');
-          const pStyle = getComputedStyle(document.getElementById('player-wrap'));
-          const iStyle = getComputedStyle(document.getElementById('info-wrap'));
-          const afterPlayerW = document.getElementById('main-player').getBoundingClientRect().width;
-          const afterMiniW = document.getElementById('mini-player').getBoundingClientRect().width;
-          const out = {
-            chatHidden,
-            beforePlayerW,
-            afterPlayerW,
-            beforeMiniW,
-            afterMiniW,
-            playerMarginRight: pStyle.marginRight,
-            playerPaddingRight: pStyle.paddingRight,
-            infoMarginRight: iStyle.marginRight,
-            infoPaddingRight: iStyle.paddingRight,
-          };
-          document.documentElement.removeAttribute('data-zm-tw_chat_hideChat');
-          return out;
-        })()`);
-
-        assert.equal(res.chatHidden, true, `${mode}: chat column and toggle must hide`);
-        assert.equal(res.beforePlayerW, 660);
-        assert.equal(res.afterPlayerW, 1000, `${mode}: main persistent-player must reclaim full width`);
-        assert.equal(res.beforeMiniW, 320);
-        assert.equal(res.afterMiniW, 320, `${mode}: mini player must stay unaffected`);
-        assert.equal(res.playerMarginRight, '0px');
-        assert.equal(res.playerPaddingRight, '0px');
-        assert.equal(res.infoMarginRight, '0px');
-        assert.equal(res.infoPaddingRight, '0px');
       }
     });
   });
