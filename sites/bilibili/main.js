@@ -166,7 +166,34 @@
         cardStatsDisplay: this.displayOf(document.querySelector('.search-page-wrapper .bili-video-card .bili-video-card__stats--left, .search-page-wrapper .bili-video-card .bili-video-card__stats--item')),
       } : null;
 
-      return { subdomain, pageType, localeVariant, header, video, search, live, space, dynamic };
+      const hasHome = pageType === 'home' || Boolean(document.querySelector('.feed2, .bili-feed4-layout, .recommended-container_overseas'));
+      const homeScope = ':is(.feed2, .bili-feed4-layout, .recommended-container_overseas)';
+      const homeGridEl = hasHome
+        ? (document.querySelector('.feed2 .container, .bili-feed4-layout .container, .recommended-container_floor-aside .container, .recommended-container_overseas .container')
+          || document.querySelector('.recommended-container_overseas'))
+        : null;
+      const homeAdMarkers = [
+        '.bili-video-card__info--ad',
+        '.bili-video-card__info--creative-ad',
+        '.ad-report',
+        'a[href*="cm.bilibili.com"]',
+      ];
+      const home = hasHome ? {
+        carouselDisplay: this.displayOf(document.querySelector(`${homeScope} .recommended-swipe, ${homeScope} .carousel-area`)),
+        feedContainerDisplay: this.displayOf(homeGridEl),
+        gridTemplateColumns: homeGridEl ? getComputedStyle(homeGridEl).gridTemplateColumns : null,
+        floatingToolbarDisplay: this.displayOf(document.querySelector('.palette-button-wrap, .fixed-sidenav-storage')),
+        footerDisplay: this.displayOf(document.querySelector('.bili-footer, .international-footer')),
+        feedCardCount: document.querySelectorAll(`${homeScope} .bili-feed-card, ${homeScope} .feed-card:not(:has(.bili-feed-card))`).length,
+        adCount: document.querySelectorAll([
+          ...homeAdMarkers.map((m) => `${homeScope} .bili-feed-card:has(${m})`),
+          ...homeAdMarkers.map((m) => `${homeScope} .feed-card:not(:has(.bili-feed-card)):has(${m})`),
+        ].join(',')).length,
+        liveCardCount: document.querySelectorAll(`${homeScope} .bili-live-card`).length,
+        floorCardCount: document.querySelectorAll(`${homeScope} .floor-single-card`).length,
+      } : null;
+
+      return { subdomain, pageType, localeVariant, header, home, video, search, live, space, dynamic };
     },
   };
 

@@ -3,7 +3,10 @@
 /* Hide All Ads & Promos */
 html[data-zm-bi_global_hideAllAds] .feed-card:has(.bili-video-card__info--ad),
 html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] .feed-card:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(.bili-video-card__info--creative-ad),
 html[data-zm-bi_global_hideAllAds] .feed-card:has(.ad-report),
+html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(.ad-report),
 html[data-zm-bi_global_hideAllAds] .feed-card:has(a[href*="cm.bilibili.com"]),
 html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(a[href*="cm.bilibili.com"]),
 html[data-zm-bi_global_hideAllAds] .palette-button-wrap .fixed-card:has(.palette-button-adcard),
@@ -74,12 +77,86 @@ html[data-zm-bi_home_hideHeaderChannels] main.bili-feed4-layout {
   margin-top: 25px !important;
 }
 
+/* Hide Featured Carousel */
+html[data-zm-bi_home_hideCarousel] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .recommended-swipe,
+html[data-zm-bi_home_hideCarousel] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .carousel-area {
+  display: none !important;
+}
+
+/* Hide All Home Videos */
+html[data-zm-bi_home_hideAllVideos] .feed2,
+html[data-zm-bi_home_hideAllVideos] .bili-feed4-layout .container,
+html[data-zm-bi_home_hideAllVideos] .recommended-container_overseas {
+  display: none !important;
+}
+
+/* Hide Feed Ads & Promoted Cards */
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .feed-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-feed-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .feed-card:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-feed-card:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .feed-card:has(.ad-report),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-feed-card:has(.ad-report),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .feed-card:has(a[href*="cm.bilibili.com"]),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-feed-card:has(a[href*="cm.bilibili.com"]),
+html[data-zm-bi_home_hideAds] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__info--creative-ad {
+  display: none !important;
+}
+
+/* Hide Live Stream Cards */
+html[data-zm-bi_home_hideLiveCards] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-live-card,
+html[data-zm-bi_home_hideLiveCards] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .feed-card:has(.bili-live-card),
+html[data-zm-bi_home_hideLiveCards] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-feed-card:has(.bili-live-card) {
+  display: none !important;
+}
+
+/* Hide Category / Bangumi Floor Cards */
+html[data-zm-bi_home_hideFloorCards] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .floor-single-card {
+  display: none !important;
+}
+
+/* Hide Thumbnail Hover Preview */
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .v-inline-player,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .v-inline-live-player,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .bpx-player-container,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image video,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .bili-video-card__preview,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .van-framepreview,
+html[data-zm-bi_home_hideHoverPreview] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .bili-video-card__image .bili-video-card__danmu {
+  display: none !important;
+}
+
+/* Hide Floating Side Toolbar */
+html[data-zm-bi_home_hideFloatingToolbar] .palette-button-wrap,
+html[data-zm-bi_home_hideFloatingToolbar] .fixed-sidenav-storage {
+  display: none !important;
+}
+
 /* Hide Customer Service */
 html[data-zm-bi_home_hideCustomerService] .palette-button-wrap .storage-box,
 html[data-zm-bi_home_hideCustomerService] .palette-button-wrap .customer-service-btn,
 html[data-zm-bi_home_hideCustomerService] .fixed-sidenav-storage .customer-service,
 html[data-zm-bi_home_hideCustomerService] .fixed-sidenav-storage > div:has(> .customer-service:only-child) {
   display: none !important;
+}
+
+/* Hide Page Footer */
+html[data-zm-bi_home_hideFooter] .bili-footer,
+html[data-zm-bi_home_hideFooter] .international-footer {
+  display: none !important;
+}
+
+/* Videos Per Row */
+html[data-zm-bi_home_videosPerRow] .feed2 .container,
+html[data-zm-bi_home_videosPerRow] .bili-feed4-layout .container,
+html[data-zm-bi_home_videosPerRow] .recommended-container_floor-aside .container,
+html[data-zm-bi_home_videosPerRow] .recommended-container_overseas .container,
+html[data-zm-bi_home_videosPerRow] .recommended-container_overseas {
+  grid-template-columns: repeat(var(--zm-bi_home_videosPerRow, 5), minmax(0, 1fr)) !important;
+}
+html[data-zm-bi_home_hideCarousel] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .container > :is(.feed-card, .bili-feed-card, .floor-single-card),
+html[data-zm-bi_home_videosPerRow] :is(.feed2, .bili-feed4-layout, .recommended-container_overseas) .container > :is(.feed-card, .bili-feed-card, .floor-single-card) {
+  margin-top: 0 !important;
 }
 
 /* Header */
