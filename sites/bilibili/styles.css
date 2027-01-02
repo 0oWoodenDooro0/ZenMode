@@ -16,7 +16,6 @@ html[data-zm-bi_global_hideAllAds] #activity_vote,
 html[data-zm-bi_global_hideAllAds] .video-ad-creative-card,
 html[data-zm-bi_global_hideAllAds] .left-container .ad-report,
 html[data-zm-bi_global_hideAllAds] .left-container .video-resource-list,
-html[data-zm-bi_global_hideAllAds] .video-resource-list,
 html[data-zm-bi_global_hideAllAds] #slide_ad,
 html[data-zm-bi_global_hideAllAds] .right-container .ad-report,
 html[data-zm-bi_global_hideAllAds] .video-card-ad-small,
@@ -287,8 +286,7 @@ html[data-zm-bi_video_hidemorebutton] #arc_toolbar_report .video-toolbar-right .
 html[data-zm-bi_video_hideActivityBanner] #activity_vote,
 html[data-zm-bi_video_hideActivityBanner] .video-ad-creative-card,
 html[data-zm-bi_video_hideActivityBanner] .left-container .ad-report,
-html[data-zm-bi_video_hideActivityBanner] .left-container .video-resource-list,
-html[data-zm-bi_video_hideActivityBanner] .video-resource-list {
+html[data-zm-bi_video_hideActivityBanner] .left-container .video-resource-list {
   display: none !important;
 }
 

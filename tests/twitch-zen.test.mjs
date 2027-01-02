@@ -1239,6 +1239,8 @@ describe('Twitch ZenMode browser behavior', () => {
           <div><div data-a-target="nav-search-box"><input></div></div>
           <div id="right-nav">
             <div id="nav-prime" class="top-nav__prime"><button data-a-target="prime-offers-icon">Prime</button></div>
+            <div id="nav-notif" class="onsite-notifications"><button aria-label="開啟通知">Notif</button></div>
+            <div id="nav-whispers"><button data-a-target="whisper-box-button">Whispers</button></div>
             <div id="nav-bits"><button data-a-target="top-nav-get-bits-button">Bits</button></div>
             <div id="nav-turbo-btn-wrap">
               <div><div><div>
@@ -1320,14 +1322,14 @@ describe('Twitch ZenMode browser behavior', () => {
 
     await withFixturePage(liveFixture, async ({ evalPage }) => {
       const cases = [
-        ['tw_header_hideTurboIcon', ['#nav-turbo-btn-wrap', '#nav-turbo-btn'], ['#nav-login', '#nav-signup', '#nav-user', '#nav-bits', '#nav-prime']],
+        ['tw_header_hideTurboIcon', ['#nav-turbo-btn-wrap', '#nav-turbo-btn'], ['#nav-login', '#nav-signup', '#nav-user', '#nav-bits', '#nav-prime', '#nav-notif', '#nav-whispers']],
         ['tw_stream_hideClipButton', ['#ctrl-clip'], ['#ctrl-play', '#ctrl-settings', '#ctrl-theatre', '#ctrl-fs']],
         ['tw_stream_hideTheatreButton', ['#ctrl-theatre'], ['#ctrl-play', '#ctrl-clip', '#ctrl-settings', '#ctrl-fs']],
         ['tw_stream_hideNotificationButton', ['#bell-wrap', '#btn-bell'], ['#btn-unfollow', '#btn-gift', '#btn-sub', '#btn-share']],
         ['tw_chat_hideLeaderboard', ['#lb-marquee', '#lb-entry'], ['#sticky-hl-generic', '#chat-msg']],
         ['tw_stream_hideGoalsAndDrops', ['#sticky-hl-drops', '#about-goals-section'], ['#about-bio-keep', '#sticky-hl-generic', '#lb-marquee', '#chat-msg']],
         ['tw_chat_hidePinnedAndHighlights', ['#sticky-hl-drops', '#sticky-hl-generic'], ['#lb-marquee', '#chat-msg']],
-        ['tw_global_hideAllPromos', ['#nav-turbo-btn-wrap', '#turbo-inline-banner', '#twilight-sticky-footer-root', '#chat-callout'], ['#nav-login', '#nav-signup', '#nav-user', '#btn-unfollow', '#btn-sub', '#chat-msg', '#chat-textarea']],
+        ['tw_global_hideAllPromos', ['#nav-turbo-btn-wrap', '#turbo-inline-banner', '#twilight-sticky-footer-root', '#chat-callout'], ['#nav-login', '#nav-signup', '#nav-user', '#nav-notif', '#nav-whispers', '#btn-unfollow', '#btn-sub', '#chat-msg', '#chat-textarea']],
       ];
 
       for (const [opt, hiddenSels, visibleSels] of cases) {
@@ -1357,11 +1359,28 @@ describe('Twitch ZenMode browser behavior', () => {
         return collector();
       })()`);
       assert.notEqual(snap.header.turboDisplay, null, 'DebugSnapshot must detect button-based Turbo header promo');
+      assert.notEqual(snap.home.signupBannerDisplay, null, 'DebugSnapshot must detect modern sticky footer promo banner');
       assert.notEqual(snap.stream.clipBtnDisplay, null, 'DebugSnapshot must detect localized (alt+x) clip button');
       assert.notEqual(snap.stream.theatreBtnDisplay, null, 'DebugSnapshot must detect localized (alt+t) theatre button');
       assert.notEqual(snap.stream.notifBtnDisplay, null, 'DebugSnapshot must detect localized bell notification sibling');
+      assert.ok(snap.stream.goalsAndDropsCount >= 1, 'DebugSnapshot must count About Creator Goals and dropsHighlight');
       assert.ok(snap.chat.leaderboardCount >= 1, 'DebugSnapshot must count CSS-module leaderboard entries');
       assert.ok(snap.chat.highlightCount >= 1, 'DebugSnapshot must count .sticky-community-highlight entries');
+
+      // Non-bleed guard: when no bell exists, an adjacent subscribe/gift wrapper with aria-expanded must NOT be hidden
+      const nonBellRes = await evalPage(`(() => {
+        document.getElementById('bell-wrap').remove();
+        document.getElementById('btn-sub').setAttribute('aria-expanded', 'false');
+        document.documentElement.setAttribute('data-zm-tw_stream_hideNotificationButton', 'true');
+        const out = {
+          subWrapVis: vis('#sub-wrap'),
+          subBtnVis: vis('#btn-sub'),
+          giftBtnVis: vis('#btn-gift'),
+        };
+        document.documentElement.removeAttribute('data-zm-tw_stream_hideNotificationButton');
+        return out;
+      })()`);
+      assert.deepEqual(nonBellRes, { subWrapVis: true, subBtnVis: true, giftBtnVis: true }, 'tw_stream_hideNotificationButton must never bleed into adjacent subscribe/gift wrapper with aria-expanded');
     });
   });
 });

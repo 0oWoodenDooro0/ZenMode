@@ -328,7 +328,7 @@ html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information 
 html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information [data-test-selector="notifications-toggle"],
 html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information button[data-a-target*="notification"],
 html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information button[aria-label*="notification" i],
-html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information div:has(button[data-a-target="unfollow-button"]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], [data-a-target="stream-title"])) + div:has(button[aria-expanded]) {
+html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information div:has(button[data-a-target="unfollow-button"]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], [data-a-target="stream-title"])) + div:has(button[aria-expanded]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], button[data-a-target="report-button-more-button"], button[data-a-target="follow-button"], button[data-a-target="top-nav-get-bits-button"])) {
   display: none !important;
 }
 

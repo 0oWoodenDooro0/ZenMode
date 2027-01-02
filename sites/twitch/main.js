@@ -62,7 +62,7 @@
           shelfCount: this.count('#front-page-main-content .find-me, [data-a-target="front-page-main-content"] .find-me'),
           tagCount: this.count('#front-page-main-content .tw-tag, [data-a-target="front-page-main-content"] .tw-tag'),
           viewerStatCount: this.count('#front-page-main-content .tw-media-card-stat, [data-a-target="front-page-main-content"] .tw-media-card-stat'),
-          signupBannerDisplay: this.displayFirst('#twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat), .anon-front-page-banner, [data-a-target="anon-front-page-banner"]'),
+          signupBannerDisplay: this.displayFirst('#twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat, a[href*="annual-recap"], button[data-a-target="signup-button"], [class*="banner--"]), .anon-front-page-banner, [data-a-target="anon-front-page-banner"]'),
         },
         browse: {
           bannerAdDisplay: this.displayFirst('[data-a-target="browse-banner-ad-slot"]'),
@@ -86,7 +86,7 @@
           liveBadgeDisplay: this.displayFirst('.channel-root .tw-channel-status-text-indicator, #live-channel-stream-information .tw-channel-status-text-indicator'),
           followBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="follow-button"]'),
           unfollowBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="unfollow-button"]'),
-          notifBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="notifications-toggle-button"], #live-channel-stream-information div:has(button[data-a-target="unfollow-button"]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], [data-a-target="stream-title"])) + div:has(button[aria-expanded])'),
+          notifBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="notifications-toggle-button"], #live-channel-stream-information div:has(button[data-a-target="unfollow-button"]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], [data-a-target="stream-title"])) + div:has(button[aria-expanded]):not(:has(button[data-a-target="subscribe-button"], button[data-a-target="gift-button"], button[data-a-target="share-button"], button[data-a-target="report-button-more-button"], button[data-a-target="follow-button"], button[data-a-target="top-nav-get-bits-button"]))'),
           bitsBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="top-nav-get-bits-button"], #live-channel-stream-information [data-test-selector="bits-button"]'),
           giftBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="gift-button"]'),
           subBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="subscribe-button"]'),
