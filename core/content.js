@@ -49,6 +49,12 @@ window.ZenEngine = {
           .replace(/^\/video\/[^/]+/i, '/video/<id>');
         sanitized = `/<channel>${rest}`;
       }
+    } else {
+      sanitized = sanitized
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/video\/[^/]+/, '$1/video/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/space\/[^/]+/, '$1/space/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/opus\/[^/]+/, '$1/opus/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/\d+(?=\/|$)/, '$1/<id>');
     }
 
     return sanitized;

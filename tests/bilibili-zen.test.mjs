@@ -11,8 +11,14 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const require = createRequire(import.meta.url);
 
 const BI_CSS = fs.readFileSync(path.join(REPO_ROOT, 'sites/bilibili/styles.css'), 'utf8');
+const BI_MAIN_JS = fs.readFileSync(path.join(REPO_ROOT, 'sites/bilibili/main.js'), 'utf8');
 const CORE_CONTENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/content.js'), 'utf8');
 const POPUP_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.js'), 'utf8');
+const POPUP_HTML = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.html'), 'utf8');
+const POPUP_CSS = fs.readFileSync(path.join(REPO_ROOT, 'popup/popup.css'), 'utf8');
+const SELECTOR_PARSER_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/selector-parser.js'), 'utf8');
+const INSPECTOR_JS = fs.readFileSync(path.join(REPO_ROOT, 'core/inspector.js'), 'utf8');
+const INSPECTOR_CLIENT_JS = fs.readFileSync(path.join(REPO_ROOT, 'popup/inspector-client.js'), 'utf8');
 const { parseSelectorsByOption } = require(path.join(REPO_ROOT, 'core/selector-parser.js'));
 
 const LEGACY_LOWERCASE_VIDEO_IDS = [
@@ -35,11 +41,15 @@ const LEGACY_LOWERCASE_VIDEO_IDS = [
   'bi_video_hiderecommendedvideos',
 ];
 
-function extractBilibiliPopupOptionIds() {
+function extractBilibiliPopupConfigBlock() {
   const biStart = POPUP_JS.indexOf('siteKey: "bilibili"');
   const presetsStart = POPUP_JS.indexOf('const sitePresets');
   assert.ok(biStart !== -1 && presetsStart > biStart, 'bilibili config block must exist in popup/popup.js');
-  const biBlock = POPUP_JS.slice(biStart, presetsStart);
+  return POPUP_JS.slice(biStart, presetsStart);
+}
+
+function extractBilibiliPopupOptionIds() {
+  const biBlock = extractBilibiliPopupConfigBlock();
   const catRe = /name:\s*"([^"]+)",\s*options:\s*\[([\s\S]*?)\]/g;
   const optRe = /id:\s*"([^"]+)"/g;
   const keys = [];
@@ -52,6 +62,24 @@ function extractBilibiliPopupOptionIds() {
     }
   }
   return keys;
+}
+
+function extractBilibiliCategoryNames() {
+  const biBlock = extractBilibiliPopupConfigBlock();
+  const catRe = /name:\s*"([^"]+)",\s*options:\s*\[/g;
+  const names = [];
+  let cm;
+  while ((cm = catRe.exec(biBlock))) names.push(cm[1]);
+  return names;
+}
+
+function extractBilibiliPresets() {
+  const presetsStart = POPUP_JS.indexOf('const sitePresets =');
+  const afterPresets = POPUP_JS.indexOf('\nasync function initPopup()', presetsStart);
+  assert.ok(presetsStart !== -1 && afterPresets > presetsStart, 'sitePresets must exist in popup/popup.js');
+  const src = POPUP_JS.slice(presetsStart, afterPresets) + '\nreturn sitePresets;';
+  const allPresets = new Function(src)();
+  return allPresets.bilibili || null;
 }
 
 function findNestedHasViolations(cssText) {
@@ -93,23 +121,53 @@ describe('Bilibili stylesheet & storage static guardrails', () => {
     assert.deepEqual(nested, [], `nested :has() found: ${nested.join(', ')}`);
   });
 
-  it('matches all 36 Bilibili options in popup/popup.js 1-to-1', () => {
-    const popupKeys = extractBilibiliPopupOptionIds().map((k) => k.toLowerCase()).sort();
-    const cssKeys = Object.keys(parseSelectorsByOption(BI_CSS)).map((k) => k.toLowerCase()).sort();
-    assert.equal(popupKeys.length, 36, `expected 36 Bilibili popup options, got ${popupKeys.length}`);
-    assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Bilibili options 1-to-1');
+  it('matches all 77 Bilibili options in popup/popup.js 1-to-1 with exact casing', () => {
+    const popupKeys = extractBilibiliPopupOptionIds().sort();
+    const cssKeys = Object.keys(parseSelectorsByOption(BI_CSS)).sort();
+    assert.equal(popupKeys.length, 77, `expected 77 Bilibili popup options, got ${popupKeys.length}`);
+    assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Bilibili options 1-to-1 (case-sensitive)');
   });
 
-  it('preserves all 17 legacy lowercase bi_video_* option IDs for storage compatibility', () => {
+  it('orders categories with Global first across 7 categories and enables inspector', () => {
+    assert.deepEqual(extractBilibiliCategoryNames(), [
+      'Global',
+      'Home',
+      'Header',
+      'Video',
+      'Live',
+      'Space',
+      'Dynamic',
+    ]);
+    assert.match(extractBilibiliPopupConfigBlock(), /inspector:\s*true/);
+  });
+
+  it('preserves all 17 legacy lowercase bi_video_* option IDs verbatim for storage compatibility', () => {
     const rawPopupKeys = extractBilibiliPopupOptionIds();
     const videoKeys = rawPopupKeys.filter((k) => k.startsWith('bi_video_'));
-    assert.deepEqual(videoKeys, LEGACY_LOWERCASE_VIDEO_IDS);
+    assert.equal(videoKeys.length, 35, `expected 35 bi_video_* options (17 legacy + 18 new), got ${videoKeys.length}`);
+    for (const legacyId of LEGACY_LOWERCASE_VIDEO_IDS) {
+      assert.ok(videoKeys.includes(legacyId), `missing legacy lowercase video option ID: ${legacyId}`);
+    }
   });
 
-  it('guards bi_header_hidebilibilihome against unscoped [href*="www.bilibili.com"]', () => {
+  it('maps every sitePresets.bilibili key 1-to-1 to a real Bilibili siteConfig option', () => {
+    const presets = extractBilibiliPresets();
+    assert.ok(Array.isArray(presets), 'sitePresets.bilibili must be an array');
+    assert.deepEqual(presets.map((p) => p.id), ['cleanWatch', 'noDanmu', 'cleanLive', 'minimalFocus']);
+    const validKeys = new Set(extractBilibiliPopupOptionIds());
+    for (const preset of presets) {
+      const keys = Object.keys(preset.settings || {});
+      assert.ok(keys.length > 0, `preset ${preset.id} must have at least one setting`);
+      for (const key of keys) {
+        assert.ok(validKeys.has(key), `preset ${preset.id} references unknown option key: ${key}`);
+      }
+    }
+  });
+
+  it('guards bi_header_hideBiliBiliHome against unscoped [href*="www.bilibili.com"]', () => {
     const map = parseSelectorsByOption(BI_CSS);
-    const homeSels = map['bi_header_hidebilibilihome'] || [];
-    assert.ok(homeSels.length > 0, 'bi_header_hidebilibilihome must exist');
+    const homeSels = map['bi_header_hideBiliBiliHome'] || [];
+    assert.ok(homeSels.length > 0, 'bi_header_hideBiliBiliHome must exist');
     for (const sel of homeSels) {
       assert.equal(
         /\[href\*="[^"]*www\.bilibili\.com"\]/.test(sel),
@@ -164,7 +222,7 @@ describe('Bilibili ZenMode browser behavior', () => {
   }
 
   it('Chromium accepts every CSS rule block in sites/bilibili/styles.css without dropping any', async () => {
-    // 36 hide rule blocks + 1 margin-top layout helper block for bi_home_hideheaderchannels = 37
+    // 77 hide rule blocks + 1 margin-top layout helper block for bi_home_hideHeaderChannels = 78
     const expectedBlocks = Object.keys(parseSelectorsByOption(BI_CSS)).length + 1;
     await withFixturePage('<div id="stub"></div>', async ({ evalPage }) => {
       const ruleCount = await evalPage(`document.styleSheets[0].cssRules.length`);
@@ -612,6 +670,911 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.deepEqual(res.active, { site: 'bilibili', home: false, charge: false });
       assert.deepEqual(res.paused, { pausedAttr: 'true', home: true, charge: true });
       assert.deepEqual(res.resumed, { pausedAttr: null, home: false, charge: false });
+    });
+  });
+
+  it('ZenEngine.sanitizePathname redacts Bilibili and YouTube private paths while preserving public routes', async () => {
+    await withFixturePage('<div id="stub"></div>', async ({ evalPage }) => {
+      const results = await evalPage(`(() => {
+        ${CORE_CONTENT_JS}
+        const cases = [
+          ['/@someHandle/videos', '/@<handle>/videos'],
+          ['/channel/UC123456', '/channel/<id>'],
+          ['/c/CreatorName', '/c/<name>'],
+          ['/user/UserName', '/user/<name>'],
+          ['/shorts/abc123', '/shorts/<id>'],
+          ['/video/BV1s22bz4ECG/', '/video/<id>/'],
+          ['/video/av170001', '/video/<id>'],
+          ['/en/video/BV1s22bz4ECG/', '/en/video/<id>/'],
+          ['/zh-Hans/video/BV1s22bz4ECG', '/zh-Hans/video/<id>'],
+          ['/zh-Hant/video/av12345', '/zh-Hant/video/<id>'],
+          ['/space/6054967', '/space/<id>'],
+          ['/en/space/6054967/video', '/en/space/<id>/video'],
+          ['/opus/1234567890', '/opus/<id>'],
+          ['/zh-Hans/opus/987654321', '/zh-Hans/opus/<id>'],
+          ['/6054967', '/<id>'],
+          ['/6054967/video', '/<id>/video'],
+          ['/zh-Hans/6054967/video', '/zh-Hans/<id>/video'],
+          ['/en/14433523', '/en/<id>'],
+          ['/14433523', '/<id>'],
+          ['/feed/subscriptions', '/feed/subscriptions'],
+          ['/watch', '/watch'],
+          ['/anime', '/anime'],
+          ['/en/anime', '/en/anime'],
+          ['/history', '/history'],
+          ['/', '/'],
+          ['', '/'],
+          [null, '/'],
+          ['/2024recap', '/2024recap'],
+        ];
+        return cases.map(([input, expected]) => ({
+          input,
+          expected,
+          actual: window.ZenEngine.sanitizePathname(input),
+        }));
+      })()`);
+
+      for (const { input, expected, actual } of results) {
+        assert.equal(actual, expected, `sanitizePathname(${JSON.stringify(input)})`);
+      }
+    });
+  });
+
+  it('Video (#68): all 15 new CSS toggles + 3 light-DOM comment fallbacks hide exact targets without bleeding into siblings', async () => {
+    const video68Fixture = `
+      <div class="bpx-player-container">
+        <div id="v-dm" class="bpx-player-dm-wrap">DM</div>
+        <div id="v-row-dm" class="bpx-player-row-dm-wrap">Row DM</div>
+        <div id="v-cmd-dm" class="bpx-player-cmd-dm-wrap">Cmd DM</div>
+        <div id="v-pbp" class="bpx-player-pbp">High Energy</div>
+        <div id="v-ending" class="bpx-player-ending-wrap">Ending</div>
+        <div id="v-vip-q" class="bpx-player-ctrl-quality-badge-bigvip">VIP Quality</div>
+        <div id="v-login-q" class="bpx-player-ctrl-quality-badge-needlogin">Login Quality</div>
+        <div id="v-unlogin-rate" class="bpx-player-ctrl-playbackrate-unlogin">Unlogin Rate</div>
+        <div id="v-sending" class="bpx-player-sending-area">
+          <div class="bpx-player-video-inputbar">Input</div>
+        </div>
+        <div id="v-mini-state" class="bpx-state-mini">Mini State</div>
+      </div>
+      <div id="v-mini-win" class="mini-player-window">Mini Window</div>
+      <div id="v-ai-1" class="video-ai-assistant">AI 1</div>
+      <div id="v-ai-2" class="custom-ai-assistant-btn">AI 2</div>
+      <div id="viewbox_report">
+        <h1 id="v-title" class="video-title">Title</h1>
+        <div id="v-stats" class="video-info-detail">Stats</div>
+      </div>
+      <div class="left-container">
+        <div id="v-activity" ></div>
+        <div id="activity_vote">Activity Vote</div>
+        <div id="v-ad-creative" class="video-ad-creative-card">Creative Ad</div>
+        <div id="v-left-ad" class="ad-report">Left Ad</div>
+        <div id="commentapp">
+          <div id="v-c-replybox-wrap" class="reply-box-wrap">Light Reply Input</div>
+          <div id="v-c-send" class="comment-send">Light Comment Send</div>
+          <div id="v-c-subreply" class="sub-reply-container">Light Sub Reply</div>
+          <div id="v-c-replybox" class="reply-box">Light Reply Box</div>
+          <div id="v-c-root-avatar" class="root-reply-avatar">Root Avatar</div>
+          <div id="v-c-sub-avatar" class="sub-user-avatar">Sub Avatar</div>
+          <div id="v-c-user-face" class="user-face">User Face</div>
+          <div id="v-c-text" class="reply-content">Comment text</div>
+        </div>
+      </div>
+      <div class="right-container">
+        <div id="v-up-panel" class="up-panel-container">UP Panel</div>
+        <div id="v-up-info" class="up-info-container">UP Info</div>
+        <div id="slide_ad">Slide Ad</div>
+        <div id="v-right-ad" class="ad-report">Right Ad</div>
+        <div id="v-ad-small" class="video-card-ad-small">Ad Small</div>
+        <div id="v-special-small" class="video-page-special-card-small">Special Small</div>
+        <div id="v-live-rec" class="pop-live-small-mode">Live Rec</div>
+        <div id="v-next-play" class="next-play">Autoplay Next</div>
+        <div id="v-pod" class="video-pod">Video Pod</div>
+        <div id="multi_page">Multi Page</div>
+        <div id="v-safe-sibling" class="video-page-card-small">Safe Sibling</div>
+      </div>
+    `;
+
+    await withFixturePage(video68Fixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_video_hideDanmuOverlay', ['#v-dm', '#v-row-dm']],
+        ['bi_video_hideInteractiveDanmu', ['#v-cmd-dm']],
+        ['bi_video_hideHighEnergyBar', ['#v-pbp']],
+        ['bi_video_hideEndingScreen', ['#v-ending']],
+        ['bi_video_hideSendingArea', ['#v-sending']],
+        ['bi_video_hideAiAssistant', ['#v-ai-1', '#v-ai-2']],
+        ['bi_video_hidePlayerUpsells', ['#v-vip-q', '#v-login-q', '#v-unlogin-rate']],
+        ['bi_video_hideMiniPlayer', ['#v-mini-win', '#v-mini-state']],
+        ['bi_video_hideVideoStats', ['#v-stats']],
+        ['bi_video_hideActivityBanner', ['#activity_vote', '#v-ad-creative', '#v-left-ad']],
+        ['bi_video_hideCommentInput', ['#v-c-replybox-wrap', '#v-c-send']],
+        ['bi_video_hideCommentReplies', ['#v-c-subreply', '#v-c-replybox']],
+        ['bi_video_hideCommentAvatars', ['#v-c-root-avatar', '#v-c-sub-avatar', '#v-c-user-face']],
+        ['bi_video_hideUpInfo', ['#v-up-panel', '#v-up-info']],
+        ['bi_video_hideSidebarAds', ['#slide_ad', '#v-right-ad', '#v-ad-small', '#v-special-small']],
+        ['bi_video_hideLiveRecommend', ['#v-live-rec']],
+        ['bi_video_hideAutoplayNext', ['#v-next-play']],
+        ['bi_video_hidePlaylist', ['#v-pod', '#multi_page']],
+      ];
+      const allTargets = [
+        ...checks.flatMap(([, sels]) => sels),
+        '#v-title',
+        '#v-c-text',
+        '#v-safe-sibling',
+      ];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+    });
+  });
+
+  it('Live (#69): all 12 toggles hide exact Live targets and never bleed into Home or Video', async () => {
+    const liveFixture = `
+      <div id="lv-nav-cls" class="link-navbar">Navbar Class</div>
+      <div id="link-navbar-vm">Navbar VM</div>
+      <div id="room-background-vm">Room BG VM</div>
+      <div id="lv-bg-cls" class="room-bg-wrapper">Room BG Class</div>
+      <div id="head-info-vm">Room Header</div>
+      <div id="sections-vm">Bottom Sections</div>
+      <div id="sidebar-vm">Floating Sidebar</div>
+      <div id="gift-control-vm">Gift VM</div>
+      <div id="lv-gift-cls" class="gift-control-panel">Gift Panel</div>
+      <div id="web-player__bottom-bar__container">Bottom Bar</div>
+      <div id="pk-vm">PK</div>
+      <div id="universal-pk-vm">Universal PK</div>
+      <div id="awesome-pk-vm">Awesome PK</div>
+      <div id="interactive-sticker-vm">Sticker</div>
+      <div id="__MF__liveroom-activity-pendant">Pendant</div>
+      <div id="lv-activity" class="activity-gather-entry">Activity</div>
+      <div id="switch-login-guide-vm">Login Guide</div>
+      <div id="aside-area-vm">
+        <div id="rank-list-vm">Rank VM</div>
+        <div id="LiveRoomHotrankEntries">Hotrank</div>
+        <div id="lv-medal" class="fans-medal-item-ctnr">Medal</div>
+        <div id="lv-brush" class="brush-prompt">Brush</div>
+        <div id="lv-wealth" class="wealth-medal-ctnr">Wealth</div>
+        <div id="chat-control-panel-vm">Chat Input</div>
+        <div id="lv-chat-msg" class="chat-item">Chat Msg</div>
+      </div>
+      <div id="aside-area-toggle-btn">Toggle Chat</div>
+      <div id="lv-player" class="live-player-mounter">Player</div>
+    `;
+
+    await withFixturePage(liveFixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_live_hideNavbar', ['#lv-nav-cls', '#link-navbar-vm']],
+        ['bi_live_hideRoomBackground', ['#room-background-vm', '#lv-bg-cls']],
+        ['bi_live_hideRoomHeader', ['#head-info-vm']],
+        ['bi_live_hideBottomSections', ['#sections-vm']],
+        ['bi_live_hideFloatingSidebar', ['#sidebar-vm']],
+        ['bi_live_hideGiftBar', ['#gift-control-vm', '#lv-gift-cls', '#web-player__bottom-bar__container']],
+        ['bi_live_hidePkAndActivities', ['#pk-vm', '#universal-pk-vm', '#awesome-pk-vm', '#interactive-sticker-vm', '#__MF__liveroom-activity-pendant', '#lv-activity']],
+        ['bi_live_hideLoginGuide', ['#switch-login-guide-vm']],
+        ['bi_live_hideChatPanel', ['#aside-area-vm', '#aside-area-toggle-btn', '#rank-list-vm', '#LiveRoomHotrankEntries', '#lv-medal', '#lv-brush', '#lv-wealth', '#chat-control-panel-vm', '#lv-chat-msg']],
+        ['bi_live_hideRankList', ['#rank-list-vm', '#LiveRoomHotrankEntries']],
+        ['bi_live_hideChatMedals', ['#lv-medal', '#lv-brush', '#lv-wealth']],
+        ['bi_live_hideChatInput', ['#chat-control-panel-vm']],
+      ];
+      const allTargets = [...new Set([...checks.flatMap(([, sels]) => sels), '#lv-player'])];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+    });
+
+    // Zero bleed check on Home + Video fixture
+    await withFixturePage(`
+      <div id="home-header" class="bili-header">Header</div>
+      <main id="home-feed" class="bili-feed4-layout"><div class="feed-card">Card</div></main>
+      <div id="video-player" class="bpx-player-container"><div class="bpx-player-sending-area">Send</div></div>
+      <div id="commentapp">Comments</div>
+      <div id="right-box" class="right-container"><div id="danmukuBox">Danmu</div></div>
+    `, async ({ evalPage }) => {
+      const allLiveAttrs = [
+        'bi_live_hideNavbar', 'bi_live_hideRoomBackground', 'bi_live_hideRoomHeader',
+        'bi_live_hideBottomSections', 'bi_live_hideFloatingSidebar', 'bi_live_hideGiftBar',
+        'bi_live_hidePkAndActivities', 'bi_live_hideLoginGuide', 'bi_live_hideChatPanel',
+        'bi_live_hideRankList', 'bi_live_hideChatMedals', 'bi_live_hideChatInput',
+      ];
+      const visible = await evalPage(`(() => {
+        for (const a of ${JSON.stringify(allLiveAttrs)}) document.documentElement.setAttribute('data-zm-' + a, 'true');
+        return ['#home-header', '#home-feed', '#video-player', '#commentapp', '#right-box', '#danmukuBox'].every(vis);
+      })()`);
+      assert.equal(visible, true, 'Live toggles must never bleed onto Home or Video');
+    });
+  });
+
+  it('Space & Dynamic (#70): all 8 toggles hide exact mainland/overseas targets and never bleed into Home or Video', async () => {
+    const spaceDynFixture = `
+      <div class="space-header">
+        <div id="sp-toutu-1" class="header-toutu">Banner 1</div>
+        <div id="sp-toutu-2" class="toutu">Banner 2</div>
+        <div id="sp-stats-hdr" class="nav-statistics">Header Stats</div>
+      </div>
+      <div class="space-navbar">
+        <div id="sp-stats-nav" class="nav-statistics">Nav Stats</div>
+        <div id="sp-tabs-ov" class="nav-bar__main-left">Overseas Tabs</div>
+      </div>
+      <div class="n">
+        <div id="sp-stats-ml" class="n-statistics">Mainland Stats</div>
+        <div id="sp-tabs-ml" class="n-tab-links">Mainland Tabs</div>
+      </div>
+      <div class="space-home">
+        <div id="sp-mp-block" class="masterpiece-block">Masterpiece</div>
+        <section id="sp-mp-section"><div id="sp-mp-card" class="masterpiece-block__card">MP Card</div></section>
+        <section id="sp-normal-section"><div id="sp-normal-card">Normal Video</div></section>
+      </div>
+      <div class="bili-dyn-home--member">
+        <aside id="dyn-left" class="left">Left</aside>
+        <main>
+          <div id="dyn-composer" class="bili-dyn-publishing">Composer</div>
+          <div id="dyn-normal" class="bili-dyn-list__item"><div class="bili-dyn-card-video">Normal</div></div>
+          <div id="dyn-goods-1" class="bili-dyn-list__item"><div class="bili-dyn-card-goods">Goods 1</div></div>
+          <div id="dyn-goods-2" class="bili-dyn-list__item"><div class="dyn-goods">Goods 2</div></div>
+          <div id="dyn-ad" class="bili-dyn-list__item"><div class="bili-dyn-item__ad">Ad</div></div>
+          <div id="dyn-goods-cls" class="bili-dyn-list__item"><div class="foo-goods-card">Goods Cls</div></div>
+          <div id="dyn-mall" class="bili-dyn-list__item"><a href="https://mall.bilibili.com/item">Mall</a></div>
+          <div id="dyn-cm" class="bili-dyn-list__item"><a href="https://cm.bilibili.com/track">CM</a></div>
+        </main>
+        <aside id="dyn-right" class="right">Right</aside>
+      </div>
+      <div id="dyn-topic" class="bili-dyn-topic-box">Topics</div>
+    `;
+
+    await withFixturePage(spaceDynFixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_space_hideBanner', ['#sp-toutu-1', '#sp-toutu-2']],
+        ['bi_space_hideStats', ['#sp-stats-hdr', '#sp-stats-nav', '#sp-stats-ml']],
+        ['bi_space_hideTabs', ['#sp-tabs-ov', '#sp-tabs-ml']],
+        ['bi_space_hideMasterpiece', ['#sp-mp-block', '#sp-mp-section', '#sp-mp-card']],
+        ['bi_dynamic_hideLeftSidebar', ['#dyn-left']],
+        ['bi_dynamic_hideRightSidebar', ['#dyn-right', '#dyn-topic']],
+        ['bi_dynamic_hideComposer', ['#dyn-composer']],
+        ['bi_dynamic_hideAdsAndGoods', ['#dyn-goods-1', '#dyn-goods-2', '#dyn-ad', '#dyn-goods-cls', '#dyn-mall', '#dyn-cm']],
+      ];
+      const allTargets = [...new Set([
+        ...checks.flatMap(([, sels]) => sels),
+        '#sp-normal-section',
+        '#dyn-normal',
+      ])];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+    });
+
+    // Zero bleed check on Home + Video fixture
+    await withFixturePage(`
+      <main id="home-feed" class="bili-feed4-layout"><div class="feed-card">Card</div></main>
+      <div id="video-player" class="bpx-player-container"><div class="bpx-player-sending-area">Send</div></div>
+      <div id="right-box" class="right-container"><div class="recommend-list-v1">Rec</div></div>
+    `, async ({ evalPage }) => {
+      const attrs = [
+        'bi_space_hideBanner', 'bi_space_hideStats', 'bi_space_hideTabs', 'bi_space_hideMasterpiece',
+        'bi_dynamic_hideLeftSidebar', 'bi_dynamic_hideRightSidebar', 'bi_dynamic_hideComposer', 'bi_dynamic_hideAdsAndGoods',
+      ];
+      const visible = await evalPage(`(() => {
+        for (const a of ${JSON.stringify(attrs)}) document.documentElement.setAttribute('data-zm-' + a, 'true');
+        return ['#home-feed', '#video-player', '#right-box'].every(vis);
+      })()`);
+      assert.equal(visible, true, 'Space & Dynamic toggles must never bleed onto Home or Video');
+    });
+  });
+
+  it('Global (#71): hideAllAds, hideLoginPrompts, and hideAllDanmu apply across Home/Search/Video/Live/Dynamic', async () => {
+    const globalFixture = `
+      <div id="g-home-ad-1" class="feed-card"><div class="bili-video-card__info--ad">Ad</div></div>
+      <div id="g-home-ad-2" class="bili-feed-card"><div class="bili-video-card__info--ad">Ad</div></div>
+      <div id="g-home-ad-3" class="feed-card"><div class="ad-report">Ad</div></div>
+      <div id="g-home-ad-4" class="bili-video-card__info--creative-ad">Creative</div>
+      <div id="g-home-normal" class="feed-card"><div class="bili-video-card__info--tit">Normal</div></div>
+      <div class="search-page-wrapper">
+        <div id="g-s-banner" class="activity-banner">Search Banner</div>
+        <div id="g-s-activity" class="search-activity">Search Activity</div>
+        <div id="g-s-ad" class="bili-video-card"><div class="bili-video-card__info--ad">Search Ad</div></div>
+        <div id="g-s-normal" class="bili-video-card"><div class="bili-video-card__info--tit">Normal</div></div>
+      </div>
+      <div class="left-container">
+        <div id="activity_vote">Activity Vote</div>
+        <div id="g-v-creative" class="video-ad-creative-card">Creative</div>
+        <div id="g-v-lad" class="ad-report">Left Ad</div>
+      </div>
+      <div class="right-container">
+        <div id="slide_ad">Slide Ad</div>
+        <div id="g-v-rad" class="ad-report">Right Ad</div>
+        <div id="g-v-small" class="video-card-ad-small">Small</div>
+        <div id="g-v-special" class="video-page-special-card-small">Special</div>
+        <div id="danmukuBox">Danmu Box</div>
+      </div>
+      <div id="g-d-goods" class="bili-dyn-list__item"><div class="bili-dyn-card-goods">Goods</div></div>
+      <div id="g-d-dyngoods" class="bili-dyn-list__item"><div class="dyn-goods">Dyn Goods</div></div>
+      <div id="g-d-ad" class="bili-dyn-list__item"><div class="bili-dyn-item__ad">Dyn Ad</div></div>
+      <div id="g-d-card" class="bili-dyn-list__item"><div class="x-goods-card">Card</div></div>
+      <div id="g-d-mall" class="bili-dyn-list__item"><a href="https://mall.bilibili.com/p">Mall</a></div>
+      <div id="g-d-cm" class="bili-dyn-list__item"><a href="https://cm.bilibili.com/c">CM</a></div>
+      <div id="g-d-normal" class="bili-dyn-list__item"><div class="bili-dyn-card-video">Dyn Normal</div></div>
+
+      <div id="g-lp-1" class="login-panel-popover">Popover</div>
+      <div id="g-lp-2" class="login-tip">Tip</div>
+      <div id="g-lp-3" class="vip-login-tip">VIP Tip</div>
+      <div id="g-lp-4" class="bili-mini-mask">Mask</div>
+      <div id="g-lp-5" class="bili-mini-login-wrapper">Login</div>
+      <div id="g-lp-6" class="unlogin-popover">Unlogin</div>
+      <div id="g-lp-7" class="bpx-player-ctrl-quality-badge-needlogin">Need Login</div>
+      <div id="g-lp-8" class="bpx-player-ctrl-playbackrate-unlogin">Unlogin Rate</div>
+      <div id="switch-login-guide-vm">Live Login Guide</div>
+
+      <div id="g-dm-1" class="bpx-player-dm-wrap">DM</div>
+      <div id="g-dm-2" class="bpx-player-row-dm-wrap">Row DM</div>
+      <div id="g-dm-3" class="bpx-player-cmd-dm-wrap">Cmd DM</div>
+      <div class="bpx-player-sending-area"><div id="g-dm-4" class="bpx-player-video-inputbar">DM Input</div></div>
+      <div id="g-dm-5" class="web-player-danmaku">Live DM</div>
+      <div id="g-dm-6" class="danmaku-item-container">Live DM Item</div>
+      <div id="chat-control-panel-vm">Live Chat Input</div>
+    `;
+
+    await withFixturePage(globalFixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_global_hideAllAds', [
+          '#g-home-ad-1', '#g-home-ad-2', '#g-home-ad-3', '#g-home-ad-4',
+          '#g-s-banner', '#g-s-activity', '#g-s-ad',
+          '#activity_vote', '#g-v-creative', '#g-v-lad',
+          '#slide_ad', '#g-v-rad', '#g-v-small', '#g-v-special',
+          '#g-d-goods', '#g-d-dyngoods', '#g-d-ad', '#g-d-card', '#g-d-mall', '#g-d-cm',
+        ]],
+        ['bi_global_hideLoginPrompts', [
+          '#g-lp-1', '#g-lp-2', '#g-lp-3', '#g-lp-4', '#g-lp-5',
+          '#g-lp-6', '#g-lp-7', '#g-lp-8', '#switch-login-guide-vm',
+        ]],
+        ['bi_global_hideAllDanmu', [
+          '#g-dm-1', '#g-dm-2', '#g-dm-3', '#g-dm-4', '#danmukuBox',
+          '#g-dm-5', '#g-dm-6', '#chat-control-panel-vm',
+        ]],
+      ];
+      const allTargets = [
+        ...checks.flatMap(([, sels]) => sels),
+        '#g-home-normal', '#g-s-normal', '#g-d-normal',
+      ];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+    });
+  });
+
+  it('CommentShadowSync (#68 BV16): hides input/replies/avatars across nested <bili-comments> Shadow DOM, handles pause/unpause, dynamic mounts, no duplicate styles, and cleans detached observers', async () => {
+    await withFixturePage('<div id="commentapp"></div>', async ({ evalPage }) => {
+      const res = await evalPage(`(async () => {
+        window.chrome = {
+          storage: {
+            local: { get: async () => ({ zm_settings_bilibili: {} }) },
+            onChanged: { addListener: () => {} },
+          },
+          runtime: {
+            onMessage: { addListener: () => {} },
+            getManifest: () => ({ version: '2.2' }),
+          },
+        };
+        ${CORE_CONTENT_JS}
+        ${BI_MAIN_JS}
+
+        const waitTick = () => new Promise((r) => setTimeout(r, 25));
+
+        function buildCommentTree() {
+          const app = document.getElementById('commentapp');
+          app.innerHTML = '';
+
+          const comments = document.createElement('bili-comments');
+          const commentsSR = comments.attachShadow({ mode: 'open' });
+
+          const replyBoxTop = document.createElement('div');
+          replyBoxTop.id = 'reply-commentbox';
+          replyBoxTop.textContent = 'Top Reply Box';
+          const commentBoxTop = document.createElement('bili-comment-box');
+          const commentBoxTopSR = commentBoxTop.attachShadow({ mode: 'open' });
+          const boxAvatar = document.createElement('bili-avatar');
+          boxAvatar.id = 'user-avatar';
+          boxAvatar.textContent = 'Box Avatar';
+          commentBoxTopSR.appendChild(boxAvatar);
+
+          const header = document.createElement('bili-comments-header-renderer');
+          const headerSR = header.attachShadow({ mode: 'open' });
+          const hCommentBox = document.createElement('div');
+          hCommentBox.id = 'commentbox';
+          hCommentBox.textContent = 'Header Input';
+          const hDisabledBox = document.createElement('div');
+          hDisabledBox.id = 'disabled-commentbox';
+          hDisabledBox.textContent = 'Disabled Input';
+          const hAvatar = document.createElement('div');
+          hAvatar.id = 'user-avatar';
+          hAvatar.textContent = 'Header Avatar';
+          headerSR.append(hCommentBox, hDisabledBox, hAvatar);
+
+          const thread = document.createElement('bili-comment-thread-renderer');
+          const threadSR = thread.attachShadow({ mode: 'open' });
+          const tReplyContainer = document.createElement('div');
+          tReplyContainer.id = 'reply-container';
+          tReplyContainer.textContent = 'Thread Reply Input';
+          const tCommentBox = document.createElement('bili-comment-box');
+          const tReplies = document.createElement('div');
+          tReplies.id = 'replies';
+          const repliesRenderer = document.createElement('bili-comment-replies-renderer');
+          const repliesSR = repliesRenderer.attachShadow({ mode: 'open' });
+          const replyRenderer = document.createElement('bili-comment-reply-renderer');
+          const replySR = replyRenderer.attachShadow({ mode: 'open' });
+          const replyAvatar = document.createElement('bili-avatar');
+          replyAvatar.id = 'user-avatar';
+          replyAvatar.textContent = 'Reply Avatar';
+          replySR.appendChild(replyAvatar);
+          repliesSR.appendChild(replyRenderer);
+          tReplies.appendChild(repliesRenderer);
+
+          const commentRenderer = document.createElement('bili-comment-renderer');
+          const commentSR = commentRenderer.attachShadow({ mode: 'open' });
+          const rootAvatar = document.createElement('div');
+          rootAvatar.id = 'user-avatar';
+          rootAvatar.textContent = 'Root Avatar';
+          commentSR.appendChild(rootAvatar);
+
+          threadSR.append(tReplyContainer, tCommentBox, tReplies, commentRenderer);
+          commentsSR.append(replyBoxTop, commentBoxTop, header, thread);
+          app.appendChild(comments);
+
+          return {
+            commentsSR, headerSR, threadSR, commentSR, repliesSR, replySR, commentBoxTopSR,
+            els: {
+              replyBoxTop, commentBoxTop, boxAvatar,
+              hCommentBox, hDisabledBox, hAvatar,
+              tReplyContainer, tCommentBox, tReplies, repliesRenderer,
+              rootAvatar, replyAvatar,
+            },
+          };
+        }
+
+        const isDisp = (el) => getComputedStyle(el).display !== 'none';
+        const styleCount = (sr) => sr.querySelectorAll('style[data-zm-comments-style="true"]').length;
+
+        const t1 = buildCommentTree();
+        await waitTick();
+
+        // Initially visible, no injected styles
+        const initial = {
+          input: isDisp(t1.els.replyBoxTop) && isDisp(t1.els.hCommentBox) && isDisp(t1.els.tReplyContainer),
+          replies: isDisp(t1.els.tReplies),
+          avatars: isDisp(t1.els.boxAvatar) && isDisp(t1.els.hAvatar) && isDisp(t1.els.rootAvatar) && isDisp(t1.els.replyAvatar),
+          styles: styleCount(t1.commentsSR) + styleCount(t1.headerSR) + styleCount(t1.threadSR) + styleCount(t1.commentSR) + styleCount(t1.replySR) + styleCount(t1.commentBoxTopSR),
+        };
+
+        // Enable all 3 shadow comment toggles (mixed case attribute names)
+        document.documentElement.setAttribute('data-zm-bi_video_hideCommentInput', 'true');
+        document.documentElement.setAttribute('data-zm-bi_video_hideCommentReplies', 'true');
+        document.documentElement.setAttribute('data-zm-bi_video_hideCommentAvatars', 'true');
+        await waitTick();
+
+        const hidden = {
+          replyBoxTop: isDisp(t1.els.replyBoxTop),
+          commentBoxTop: isDisp(t1.els.commentBoxTop),
+          hCommentBox: isDisp(t1.els.hCommentBox),
+          hDisabledBox: isDisp(t1.els.hDisabledBox),
+          tReplyContainer: isDisp(t1.els.tReplyContainer),
+          tCommentBox: isDisp(t1.els.tCommentBox),
+          tReplies: isDisp(t1.els.tReplies),
+          repliesRenderer: isDisp(t1.els.repliesRenderer),
+          boxAvatar: isDisp(t1.els.boxAvatar),
+          hAvatar: isDisp(t1.els.hAvatar),
+          rootAvatar: isDisp(t1.els.rootAvatar),
+          replyAvatar: isDisp(t1.els.replyAvatar),
+          styleCounts: [
+            styleCount(t1.commentsSR),
+            styleCount(t1.headerSR),
+            styleCount(t1.threadSR),
+            styleCount(t1.commentSR),
+            styleCount(t1.replySR),
+            styleCount(t1.commentBoxTopSR),
+          ],
+        };
+
+        // Toggle off/on repeatedly: never duplicate <style>
+        document.documentElement.removeAttribute('data-zm-bi_video_hideCommentInput');
+        await waitTick();
+        document.documentElement.setAttribute('data-zm-bi_video_hideCommentInput', 'true');
+        await waitTick();
+        const noDupCounts = [
+          styleCount(t1.commentsSR),
+          styleCount(t1.headerSR),
+          styleCount(t1.threadSR),
+          styleCount(t1.commentSR),
+          styleCount(t1.replySR),
+          styleCount(t1.commentBoxTopSR),
+        ];
+
+        // Pause removes all injected styles and restores visibility
+        document.documentElement.setAttribute('data-zm-paused', 'true');
+        await waitTick();
+        const paused = {
+          input: isDisp(t1.els.hCommentBox),
+          replies: isDisp(t1.els.tReplies),
+          avatars: isDisp(t1.els.rootAvatar) && isDisp(t1.els.replyAvatar),
+          styles: styleCount(t1.commentsSR) + styleCount(t1.headerSR) + styleCount(t1.threadSR) + styleCount(t1.commentSR) + styleCount(t1.replySR) + styleCount(t1.commentBoxTopSR),
+        };
+
+        // Unpause re-applies
+        document.documentElement.removeAttribute('data-zm-paused');
+        await waitTick();
+        const resumed = {
+          input: isDisp(t1.els.hCommentBox),
+          replies: isDisp(t1.els.tReplies),
+          avatars: isDisp(t1.els.rootAvatar),
+        };
+
+        // Dynamic mount + SPA navigation replaces tree and prunes detached observers
+        const observerCountBefore = window.ZenBilibiliComments?.getObserverCount?.() ?? -1;
+        const t2 = buildCommentTree();
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await waitTick();
+        const afterNav = {
+          input: isDisp(t2.els.hCommentBox),
+          replies: isDisp(t2.els.tReplies),
+          avatars: isDisp(t2.els.rootAvatar) && isDisp(t2.els.replyAvatar),
+          t2Styles: [styleCount(t2.commentsSR), styleCount(t2.headerSR), styleCount(t2.threadSR), styleCount(t2.commentSR), styleCount(t2.replySR), styleCount(t2.commentBoxTopSR)],
+          observerCountBefore,
+          observerCountAfter: window.ZenBilibiliComments?.getObserverCount?.() ?? -1,
+        };
+
+        return { initial, hidden, noDupCounts, paused, resumed, afterNav };
+      })()`);
+
+      assert.deepEqual(res.initial, { input: true, replies: true, avatars: true, styles: 0 });
+      assert.deepEqual(res.hidden, {
+        replyBoxTop: false,
+        commentBoxTop: false,
+        hCommentBox: false,
+        hDisabledBox: false,
+        tReplyContainer: false,
+        tCommentBox: false,
+        tReplies: false,
+        repliesRenderer: false,
+        boxAvatar: false,
+        hAvatar: false,
+        rootAvatar: false,
+        replyAvatar: false,
+        styleCounts: [1, 1, 1, 1, 1, 1],
+      });
+      assert.deepEqual(res.noDupCounts, [1, 1, 1, 1, 1, 1]);
+      assert.deepEqual(res.paused, { input: true, replies: true, avatars: true, styles: 0 });
+      assert.deepEqual(res.resumed, { input: false, replies: false, avatars: false });
+      assert.deepEqual(res.afterNav.input, false);
+      assert.deepEqual(res.afterNav.replies, false);
+      assert.deepEqual(res.afterNav.avatars, false);
+      assert.deepEqual(res.afterNav.t2Styles, [1, 1, 1, 1, 1, 1]);
+      assert.ok(res.afterNav.observerCountBefore > 0, 'must track attached shadow-root observers');
+      assert.equal(res.afterNav.observerCountAfter, res.afterNav.observerCountBefore,
+        'SPA navigation must disconnect and prune detached shadow-root observers');
+    });
+  });
+
+  it('DebugSnapshot: collects privacy-safe structural snapshot across page types/locales with zero private leaks', async () => {
+    const richDom = `
+      <div id="zenmode-inspector-root">Inspector Should Never Appear</div>
+      <div class="bili-header">
+        <div class="bili-header__menu is-zh bili-header__bar">
+          <div class="left-entry">
+            <div class="left-entry__item"><a href="//www.bilibili.com/en">Home</a></div>
+            <div class="left-entry__item"><a href="//www.bilibili.com/en/anime">Anime</a></div>
+          </div>
+          <div class="center-search-container"><input value="SECRET_SEARCH_QUERY"></div>
+          <div class="right-entry">
+            <div class="right-entry__item overseas-vip-entry">VIP</div>
+            <div class="right-entry__item"><a href="//space.bilibili.com/99887766">SECRET_USERNAME</a></div>
+          </div>
+        </div>
+      </div>
+      <div class="bpx-player-container">
+        <div class="bpx-player-dm-wrap">SECRET_DANMU</div>
+        <div class="bpx-player-cmd-dm-wrap">CMD</div>
+        <div class="bpx-player-pbp">PBP</div>
+        <div class="bpx-player-ending-wrap">END</div>
+        <div class="bpx-player-sending-area"><div class="bpx-player-video-inputbar"></div></div>
+      </div>
+      <div id="viewbox_report">
+        <h1 class="video-title">SECRET_VIDEO_TITLE_ABC123</h1>
+        <div class="video-info-detail">12345 views</div>
+      </div>
+      <div id="v_desc">SECRET_EMAIL@example.com</div>
+      <div id="commentapp"><div class="reply-content">SECRET_COMMENT_BODY</div></div>
+      <div class="right-container">
+        <div class="up-info-container"><a href="//space.bilibili.com/11223344">SECRET_UP_NAME</a></div>
+        <div id="danmukuBox"></div>
+        <div class="video-pod"></div>
+        <div class="pop-live-small-mode"></div>
+        <div class="next-play"></div>
+        <div id="slide_ad"></div>
+        <div class="rcmd-tab"><div class="recommend-list-v1"><div class="video-page-card-small">BV1SECRET999</div></div></div>
+      </div>
+      <div id="head-info-vm">Live Title SECRET_LIVE_ROOM</div>
+      <div id="gift-control-vm"></div>
+      <div id="pk-vm"></div>
+      <div id="aside-area-vm"><div id="rank-list-vm"></div><div id="chat-control-panel-vm"></div></div>
+      <div id="sections-vm"></div>
+      <div id="sidebar-vm"></div>
+      <div class="space-header"><div class="header-toutu"></div></div>
+      <div class="space-navbar"><div class="nav-statistics"></div><div class="nav-bar__main-left"></div></div>
+      <div class="space-home"><div class="masterpiece-block"></div></div>
+      <div class="bili-dyn-home--member">
+        <aside class="left"></aside>
+        <div class="bili-dyn-publishing"></div>
+        <div class="bili-dyn-list__item"><div class="bili-dyn-card-video"></div></div>
+        <div class="bili-dyn-list__item"><div class="bili-dyn-card-goods"></div></div>
+        <aside class="right"></aside>
+      </div>
+    `;
+
+    await withFixturePage(richDom, async ({ evalPage }) => {
+      const res = await evalPage(`(async () => {
+        // Override location via getter-safe mock URL passed to ZenEngine? Wait: we test actual collectDebugSnapshot
+        // and verify helper classification with history.replaceState on about:blank won't change hostname,
+        // so also verify ZenBilibiliDebug.detectSubdomain / detectPageType / detectLocaleVariant if exposed.
+        window.chrome = {
+          storage: {
+            local: { get: async () => ({ zm_settings_bilibili: { bi_video_hideEndingScreen: true, __paused: false } }) },
+            onChanged: { addListener: () => {} },
+          },
+          runtime: {
+            onMessage: { addListener: () => {} },
+            getManifest: () => ({ version: '2.2' }),
+          },
+        };
+        ${CORE_CONTENT_JS}
+        ${BI_MAIN_JS}
+        await window.ZenEngine.init('bilibili');
+        await new Promise((r) => setTimeout(r, 15));
+        const snapshot = await window.ZenEngine.collectDebugSnapshot();
+        return snapshot;
+      })()`);
+
+      assert.equal(res.schema, 'zenmode-debug/v1');
+      assert.equal(res.site, 'bilibili');
+      assert.ok(res.dom, 'DebugSnapshot collector must be registered with ZenEngine');
+      assert.equal(typeof res.dom.subdomain, 'string');
+      assert.equal(typeof res.dom.pageType, 'string');
+      assert.equal(res.dom.localeVariant, 'zh-Hans', 'should detect overseas zh-Hans marker .bili-header__menu.is-zh');
+      assert.equal(res.dom.header.layout, 'overseas');
+      assert.equal(res.dom.header.leftItemCount, 2);
+      assert.equal(res.dom.header.rightItemCount, 2);
+      assert.equal(res.dom.header.searchBarDisplay, 'block');
+      assert.equal(res.dom.video.endingScreenDisplay, 'none');
+      assert.equal(res.dom.video.recommendedCount, 1);
+      assert.equal(res.dom.live.giftBarDisplay, 'block');
+      assert.equal(res.dom.space.bannerDisplay, 'block');
+      assert.equal(res.dom.dynamic.itemCount, 2);
+      assert.equal(res.dom.dynamic.goodsOrAdCount, 1);
+
+      const serialized = JSON.stringify(res);
+      for (const secret of [
+        'SECRET_VIDEO_TITLE_ABC123',
+        'SECRET_SEARCH_QUERY',
+        'SECRET_USERNAME',
+        'SECRET_DANMU',
+        'SECRET_EMAIL@example.com',
+        'SECRET_COMMENT_BODY',
+        'SECRET_UP_NAME',
+        'BV1SECRET999',
+        'SECRET_LIVE_ROOM',
+        '99887766',
+        '11223344',
+        'zenmode-inspector-root',
+      ]) {
+        assert.equal(serialized.includes(secret), false, `snapshot leaked sensitive value: ${secret}`);
+      }
+    });
+  });
+
+  it('Popup UI & Inspector for Bilibili: Global first, subgroups/indent, 4 presets apply, Pick visible, hover preview uses exact-case selectors', async () => {
+    const popupBodyMatch = POPUP_HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    assert.ok(popupBodyMatch, 'popup.html body must exist');
+    const popupBody = popupBodyMatch[1].replace(/<script[\s\S]*?<\/script>/gi, '');
+
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    await cdp.send('Page.enable', {}, sessionId);
+    await cdp.send('Runtime.enable', {}, sessionId);
+    const { frameTree } = await cdp.send('Page.getFrameTree', {}, sessionId);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${POPUP_CSS}</style></head><body>${popupBody}</body></html>`;
+    await cdp.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, sessionId);
+
+    try {
+      const res = await cdp.send('Runtime.evaluate', {
+        expression: `(async () => {
+          const sentMessages = [];
+          const storageData = { zm_settings_bilibili: {} };
+          window.__zmStylesCss = ${JSON.stringify(BI_CSS)};
+          window.chrome = {
+            tabs: {
+              query: async () => [{ id: 1, url: 'https://www.bilibili.com/en/video/BV1test123/' }],
+              connect: () => ({ onDisconnect: { addListener: () => {} }, disconnect: () => {} }),
+              sendMessage: async (tabId, msg) => {
+                sentMessages.push({ tabId, msg });
+                if (msg.type === 'HIGHLIGHT_OPTION') {
+                  return { status: 'visible', count: msg.selectors.length };
+                }
+                return { ok: true };
+              },
+            },
+            storage: {
+              local: {
+                get: async (key) => ({ [key]: { ...(storageData[key] || {}) } }),
+                set: async (obj) => { Object.assign(storageData, obj); },
+              },
+            },
+            runtime: { lastError: null, getURL: (p) => 'chrome-extension://test/' + p },
+          };
+          ${SELECTOR_PARSER_JS}
+          ${INSPECTOR_CLIENT_JS}
+          ${POPUP_JS}
+          await initPopup();
+
+          const categoryTitles = Array.from(document.querySelectorAll('.category-title')).map((el) => el.textContent);
+          const pickHidden = document.getElementById('pick-element-btn').hidden;
+          const presetButtons = Array.from(document.querySelectorAll('#presets-bar .preset-btn')).map((el) => ({
+            id: el.dataset.presetId,
+            label: el.textContent,
+          }));
+          const subgroupHeaders = Array.from(document.querySelectorAll('.subgroup-header')).map((el) => el.textContent);
+          const indentedIds = Array.from(document.querySelectorAll('.option-item.is-indented')).map((el) => el.dataset.fullId);
+
+          // Apply "Clean Live" preset and inspect stored settings
+          document.querySelector('[data-preset-id="cleanLive"]').click();
+          await new Promise((r) => setTimeout(r, 20));
+          const cleanLiveStored = { ...storageData.zm_settings_bilibili };
+
+          // Trigger hover preview on a mixed-case new option and check sent selectors
+          const item = document.querySelector('.option-item[data-full-id="bi_video_hideEndingScreen"]');
+          item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 20));
+          const highlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_video_hideEndingScreen');
+          const previewHint = item.querySelector('.option-preview-hint').textContent;
+
+          return {
+            siteName: document.getElementById('site-name').textContent,
+            categoryTitles,
+            pickHidden,
+            presetButtons,
+            subgroupCount: subgroupHeaders.length,
+            indentedIds,
+            cleanLiveGiftBar: cleanLiveStored.bi_live_hideGiftBar,
+            cleanLivePk: cleanLiveStored.bi_live_hidePkAndActivities,
+            cleanLiveRank: cleanLiveStored.bi_live_hideRankList,
+            cleanLiveBg: cleanLiveStored.bi_live_hideRoomBackground,
+            cleanLiveBottom: cleanLiveStored.bi_live_hideBottomSections,
+            highlightSelectors: highlightMsg ? highlightMsg.msg.selectors : null,
+            previewHint,
+          };
+        })()`,
+        awaitPromise: true,
+        returnByValue: true,
+      }, sessionId);
+
+      if (res.exceptionDetails) {
+        throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+      }
+      const out = res.result.value;
+      assert.equal(out.siteName, 'bilibili');
+      assert.deepEqual(out.categoryTitles, ['Global', 'Home', 'Header', 'Video', 'Live', 'Space', 'Dynamic']);
+      assert.equal(out.pickHidden, false, 'Pick button must be visible when inspector: true');
+      assert.deepEqual(out.presetButtons, [
+        { id: 'cleanWatch', label: 'Clean Watch' },
+        { id: 'noDanmu', label: 'No Danmu' },
+        { id: 'cleanLive', label: 'Clean Live' },
+        { id: 'minimalFocus', label: 'Minimal Focus' },
+      ]);
+      assert.ok(out.subgroupCount >= 12, `expected >= 12 subgroup headers, got ${out.subgroupCount}`);
+      assert.deepEqual(out.indentedIds, [
+        'bi_video_hidedanmuinput',
+        'bi_video_hideCommentInput',
+        'bi_video_hideCommentReplies',
+        'bi_video_hideCommentAvatars',
+        'bi_video_hidesendmessage',
+        'bi_video_hidechargebutton',
+        'bi_video_hidefollowbutton',
+        'bi_video_hidefollowedbutton',
+        'bi_live_hideRankList',
+        'bi_live_hideChatMedals',
+        'bi_live_hideChatInput',
+      ]);
+      assert.equal(out.cleanLiveGiftBar, true);
+      assert.equal(out.cleanLivePk, true);
+      assert.equal(out.cleanLiveRank, true);
+      assert.equal(out.cleanLiveBg, true);
+      assert.equal(out.cleanLiveBottom, true);
+      assert.deepEqual(out.highlightSelectors, ['.bpx-player-ending-wrap']);
+      assert.equal(out.previewHint, 'Highlighted');
+    } finally {
+      await cdp.send('Target.closeTarget', { targetId });
+    }
+  });
+
+  it('ZenInspector highlights Bilibili elements using exact-case parsed selectors', async () => {
+    await withFixturePage(`
+      <div class="bpx-player-container" style="width: 400px; height: 220px;">
+        <div class="bpx-player-ending-wrap" style="width: 200px; height: 100px;">Ending</div>
+      </div>
+    `, async ({ evalPage }) => {
+      const res = await evalPage(`(async () => {
+        let messageListener = null;
+        window.chrome = {
+          runtime: {
+            onMessage: { addListener: (fn) => { messageListener = fn; } },
+            onConnect: { addListener: () => {} },
+            lastError: null,
+          },
+          storage: { onChanged: { addListener: () => {} } },
+        };
+        ${SELECTOR_PARSER_JS}
+        ${INSPECTOR_JS}
+        const map = window.ZenSelectorParser.parseSelectorsByOption(${JSON.stringify(BI_CSS)});
+        const selectors = map['bi_video_hideEndingScreen'];
+        const reply = await new Promise((resolve) => {
+          messageListener(
+            { type: 'HIGHLIGHT_OPTION', fullId: 'bi_video_hideEndingScreen', label: 'Hide Ending Screen', category: 'Video', selectors, isAction: false },
+            {},
+            resolve
+          );
+        });
+        const hostPresent = Boolean(document.getElementById('zenmode-inspector-root'));
+        messageListener({ type: 'CLEAR_HIGHLIGHT' }, {}, () => {});
+        const hostRemovedAfterClear = !document.getElementById('zenmode-inspector-root');
+        return { selectors, reply, hostPresent, hostRemovedAfterClear };
+      })()`);
+
+      assert.deepEqual(res.selectors, ['.bpx-player-ending-wrap']);
+      assert.equal(res.reply?.status, 'visible');
+      assert.equal(res.reply?.count, 1);
+      assert.equal(res.hostPresent, true);
+      assert.equal(res.hostRemovedAfterClear, true);
     });
   });
 });

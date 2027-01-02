@@ -88,24 +88,32 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideTwitchLogo target rule present');
   });
 
-  it('bilibili: produces a non-empty map covering all 36 hide rules', () => {
+  it('bilibili: produces an exact-case map covering all 77 hide rules', () => {
     const map = parseSelectorsByOption(BI_CSS);
     const keys = Object.keys(map);
-    assert.equal(keys.length, 36, `expected 36 bilibili option keys, got ${keys.length}`);
+    assert.equal(keys.length, 77, `expected 77 bilibili option keys, got ${keys.length}`);
     // Every parsed key must carry at least one non-empty target selector.
     for (const key of keys) {
       const sels = map[key];
       assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
       assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
     }
-    assert.ok(map['bi_header_hidebilibilihome'].some((s) => s.includes('.home-page-entry')),
-      'overseas Home entry selector present');
-    assert.ok(map['bi_header_hideaccountavatar'].some((s) => s.includes('.header-avatar-unlogin-wrap')),
-      'overseas unlogin avatar selector present');
-    assert.ok(map['bi_home_hidecustomerservice'].some((s) => s.includes('.fixed-sidenav-storage')),
-      'fixed-sidenav-storage customer service selector present');
-    assert.ok(map['bi_video_hidechargebutton'].some((s) => s.includes('.charge-btn')),
+    assert.ok(map['bi_header_hideBiliBiliHome']?.some((s) => s.includes('.home-page-entry')),
+      'overseas Home entry selector present with exact case');
+    assert.ok(map['bi_header_hideAccountAvatar']?.some((s) => s.includes('.header-avatar-unlogin-wrap')),
+      'overseas unlogin avatar selector present with exact case');
+    assert.ok(map['bi_home_hideCustomerService']?.some((s) => s.includes('.fixed-sidenav-storage')),
+      'fixed-sidenav-storage customer service selector present with exact case');
+    assert.ok(map['bi_video_hidechargebutton']?.some((s) => s.includes('.charge-btn')),
       'modern charge-btn selector present');
+    assert.ok(map['bi_live_hideGiftBar']?.some((s) => s.includes('#gift-control-vm')),
+      'live gift bar selector present with exact case');
+    assert.ok(map['bi_space_hideBanner']?.some((s) => s.includes('.header-toutu')),
+      'space banner selector present with exact case');
+    assert.ok(map['bi_dynamic_hideComposer']?.some((s) => s.includes('.bili-dyn-publishing')),
+      'dynamic composer selector present with exact case');
+    assert.ok(map['bi_global_hideAllAds']?.some((s) => s.includes('#slide_ad')),
+      'global hideAllAds selector present with exact case');
   });
 });
 

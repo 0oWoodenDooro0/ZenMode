@@ -1,135 +1,236 @@
+/* Global */
+
+/* Hide All Ads & Promos */
+html[data-zm-bi_global_hideAllAds] .feed-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] .feed-card:has(.ad-report),
+html[data-zm-bi_global_hideAllAds] .bili-video-card__info--creative-ad,
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .activity-banner,
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .search-activity,
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] #activity_vote,
+html[data-zm-bi_global_hideAllAds] .video-ad-creative-card,
+html[data-zm-bi_global_hideAllAds] .left-container .ad-report,
+html[data-zm-bi_global_hideAllAds] #slide_ad,
+html[data-zm-bi_global_hideAllAds] .right-container .ad-report,
+html[data-zm-bi_global_hideAllAds] .video-card-ad-small,
+html[data-zm-bi_global_hideAllAds] .video-page-special-card-small,
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has(.bili-dyn-card-goods),
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has(.dyn-goods),
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has(.bili-dyn-item__ad),
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has([class*="goods-card"]),
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has(a[href*="mall.bilibili.com"]),
+html[data-zm-bi_global_hideAllAds] .bili-dyn-list__item:has(a[href*="cm.bilibili.com"]) {
+  display: none !important;
+}
+
+/* Hide Login Prompts */
+html[data-zm-bi_global_hideLoginPrompts] .login-panel-popover,
+html[data-zm-bi_global_hideLoginPrompts] .login-tip,
+html[data-zm-bi_global_hideLoginPrompts] .vip-login-tip,
+html[data-zm-bi_global_hideLoginPrompts] .bili-mini-mask,
+html[data-zm-bi_global_hideLoginPrompts] .bili-mini-login-wrapper,
+html[data-zm-bi_global_hideLoginPrompts] .unlogin-popover,
+html[data-zm-bi_global_hideLoginPrompts] .bpx-player-ctrl-quality-badge-needlogin,
+html[data-zm-bi_global_hideLoginPrompts] .bpx-player-ctrl-playbackrate-unlogin,
+html[data-zm-bi_global_hideLoginPrompts] #switch-login-guide-vm {
+  display: none !important;
+}
+
+/* Hide All Danmu */
+html[data-zm-bi_global_hideAllDanmu] .bpx-player-dm-wrap,
+html[data-zm-bi_global_hideAllDanmu] .bpx-player-row-dm-wrap,
+html[data-zm-bi_global_hideAllDanmu] .bpx-player-cmd-dm-wrap,
+html[data-zm-bi_global_hideAllDanmu] .bpx-player-sending-area .bpx-player-video-inputbar,
+html[data-zm-bi_global_hideAllDanmu] .right-container #danmukuBox,
+html[data-zm-bi_global_hideAllDanmu] .web-player-danmaku,
+html[data-zm-bi_global_hideAllDanmu] .danmaku-item-container,
+html[data-zm-bi_global_hideAllDanmu] #chat-control-panel-vm {
+  display: none !important;
+}
+
 /* Home */
 
 /* Hide Header Channels */
-html[data-zm-bi_home_hideheaderchannels] .bili-header__channel,
-html[data-zm-bi_home_hideheaderchannels] .header-channel,
-html[data-zm-bi_home_hideheaderchannels] .fixed-channel-shim {
+html[data-zm-bi_home_hideHeaderChannels] .bili-header__channel,
+html[data-zm-bi_home_hideHeaderChannels] .header-channel,
+html[data-zm-bi_home_hideHeaderChannels] .fixed-channel-shim {
   display: none !important;
 }
-html[data-zm-bi_home_hideheaderchannels] main.bili-feed4-layout {
+html[data-zm-bi_home_hideHeaderChannels] main.bili-feed4-layout {
   margin-top: 25px !important;
 }
 
 /* Hide Customer Service */
-html[data-zm-bi_home_hidecustomerservice] .palette-button-wrap .storage-box,
-html[data-zm-bi_home_hidecustomerservice] .palette-button-wrap .customer-service-btn,
-html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage .customer-service,
-html[data-zm-bi_home_hidecustomerservice] .fixed-sidenav-storage > div:has(> .customer-service:only-child) {
+html[data-zm-bi_home_hideCustomerService] .palette-button-wrap .storage-box,
+html[data-zm-bi_home_hideCustomerService] .palette-button-wrap .customer-service-btn,
+html[data-zm-bi_home_hideCustomerService] .fixed-sidenav-storage .customer-service,
+html[data-zm-bi_home_hideCustomerService] .fixed-sidenav-storage > div:has(> .customer-service:only-child) {
   display: none !important;
 }
 
 /* Header */
 
 /* Hide BiliBili Home */
-html[data-zm-bi_header_hidebilibilihome] .left-entry .home-page-entry,
-html[data-zm-bi_header_hidebilibilihome] .left-entry .home-page-panel-entry,
-html[data-zm-bi_header_hidebilibilihome] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a:is([href="//www.bilibili.com"], [href="//www.bilibili.com/"], [href="https://www.bilibili.com"], [href="https://www.bilibili.com/"], [href^="//www.bilibili.com/?"], [href^="https://www.bilibili.com/?"], [href$="//www.bilibili.com/en"], [href$="//www.bilibili.com/en/"], [href$="//www.bilibili.com/zh-Hans"], [href$="//www.bilibili.com/zh-Hans/"], [href$="//www.bilibili.com/zh-Hant"], [href$="//www.bilibili.com/zh-Hant/"], [href*="//www.bilibili.com/en?"], [href*="//www.bilibili.com/en/?"], [href*="//www.bilibili.com/zh-Hans?"], [href*="//www.bilibili.com/zh-Hans/?"], [href*="//www.bilibili.com/zh-Hant?"], [href*="//www.bilibili.com/zh-Hant/?"])) {
+html[data-zm-bi_header_hideBiliBiliHome] .left-entry .home-page-entry,
+html[data-zm-bi_header_hideBiliBiliHome] .left-entry .home-page-panel-entry,
+html[data-zm-bi_header_hideBiliBiliHome] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a:is([href="//www.bilibili.com"], [href="//www.bilibili.com/"], [href="https://www.bilibili.com"], [href="https://www.bilibili.com/"], [href^="//www.bilibili.com/?"], [href^="https://www.bilibili.com/?"], [href$="//www.bilibili.com/en"], [href$="//www.bilibili.com/en/"], [href$="//www.bilibili.com/zh-Hans"], [href$="//www.bilibili.com/zh-Hans/"], [href$="//www.bilibili.com/zh-Hant"], [href$="//www.bilibili.com/zh-Hant/"], [href*="//www.bilibili.com/en?"], [href*="//www.bilibili.com/en/?"], [href*="//www.bilibili.com/zh-Hans?"], [href*="//www.bilibili.com/zh-Hans/?"], [href*="//www.bilibili.com/zh-Hant?"], [href*="//www.bilibili.com/zh-Hant/?"])) {
   display: none !important;
 }
 
 /* Hide Anime */
-html[data-zm-bi_header_hideanime] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//www.bilibili.com"][href*="/anime"]) {
+html[data-zm-bi_header_hideAnime] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//www.bilibili.com"][href*="/anime"]) {
   display: none !important;
 }
 
 /* Hide Live */
-html[data-zm-bi_header_hidelive] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//live.bilibili.com"]) {
+html[data-zm-bi_header_hideLive] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//live.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Game */
-html[data-zm-bi_header_hidegame] .left-entry .game-entry-popover-wrap,
-html[data-zm-bi_header_hidegame] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//game.bilibili.com"]) {
+html[data-zm-bi_header_hideGame] .left-entry .game-entry-popover-wrap,
+html[data-zm-bi_header_hideGame] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//game.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Shop */
-html[data-zm-bi_header_hideshop] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//show.bilibili.com"]) {
+html[data-zm-bi_header_hideShop] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//show.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Manga */
-html[data-zm-bi_header_hidemanga] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//manga.bilibili.com"]) {
+html[data-zm-bi_header_hideManga] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//manga.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Esports */
-html[data-zm-bi_header_hideesports] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//www.bilibili.com"][href*="/match"]) {
+html[data-zm-bi_header_hideEsports] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//www.bilibili.com"][href*="/match"]) {
   display: none !important;
 }
 
 /* Hide Download Client */
-html[data-zm-bi_header_hidedownloadclient] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//app.bilibili.com"]),
-html[data-zm-bi_header_hidedownloadclient] .left-entry .download-notify-entry-wrap,
-html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(a.left-entry__item-trigger:not([href]) svg.trigger-icon[width="16"][height="16"]),
-html[data-zm-bi_header_hidedownloadclient] .left-entry .left-entry-fake-triggers .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(.left-entry__item-trigger svg.trigger-icon[width="16"][height="16"]) {
+html[data-zm-bi_header_hideDownloadClient] .left-entry :is(li, .left-entry__item, .more-entry__item):has(a[href*="//app.bilibili.com"]),
+html[data-zm-bi_header_hideDownloadClient] .left-entry .download-notify-entry-wrap,
+html[data-zm-bi_header_hideDownloadClient] .left-entry .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(a.left-entry__item-trigger:not([href]) svg.trigger-icon[width="16"][height="16"]),
+html[data-zm-bi_header_hideDownloadClient] .left-entry .left-entry-fake-triggers .left-entry__item:not(.home-page-entry):not(.home-page-panel-entry):not(.more-entry):not(.left-loc-entry):has(.left-entry__item-trigger svg.trigger-icon[width="16"][height="16"]) {
   display: none !important;
 }
 
 /* Hide Search Bar */
-html[data-zm-bi_header_hidesearchbar] .center-search-container {
+html[data-zm-bi_header_hideSearchBar] .center-search-container {
   display: none !important;
 }
 
 /* Hide Account Avatar */
-html[data-zm-bi_header_hideaccountavatar] .right-entry .header-avatar-wrap,
-html[data-zm-bi_header_hideaccountavatar] .right-entry .header-avatar-unlogin-wrap,
-html[data-zm-bi_header_hideaccountavatar] .right-entry :is(li, .right-entry__item):has(.header-login-entry),
-html[data-zm-bi_header_hideaccountavatar] .right-entry :is(li, .right-entry__item):has(a[href*="//space.bilibili.com"]:not([href*="/favlist"])) {
+html[data-zm-bi_header_hideAccountAvatar] .right-entry .header-avatar-wrap,
+html[data-zm-bi_header_hideAccountAvatar] .right-entry .header-avatar-unlogin-wrap,
+html[data-zm-bi_header_hideAccountAvatar] .right-entry :is(li, .right-entry__item):has(.header-login-entry),
+html[data-zm-bi_header_hideAccountAvatar] .right-entry :is(li, .right-entry__item):has(a[href*="//space.bilibili.com"]:not([href*="/favlist"])) {
   display: none !important;
 }
 
 /* Hide Big Member */
-html[data-zm-bi_header_hidebigmember] .right-entry .vip-entry,
-html[data-zm-bi_header_hidebigmember] .right-entry .overseas-vip-entry,
-html[data-zm-bi_header_hidebigmember] .right-entry :is(li, .right-entry__item):has([data-idx="vip"]),
-html[data-zm-bi_header_hidebigmember] .right-entry :is(li, .right-entry__item):has(a[href*="//account.bilibili.com/big"]),
-html[data-zm-bi_header_hidebigmember] ul.right-entry > div:has(a[href*="//account.bilibili.com/big"]) {
+html[data-zm-bi_header_hideBigMember] .right-entry .vip-entry,
+html[data-zm-bi_header_hideBigMember] .right-entry .overseas-vip-entry,
+html[data-zm-bi_header_hideBigMember] .right-entry :is(li, .right-entry__item):has([data-idx="vip"]),
+html[data-zm-bi_header_hideBigMember] .right-entry :is(li, .right-entry__item):has(a[href*="//account.bilibili.com/big"]),
+html[data-zm-bi_header_hideBigMember] ul.right-entry > div:has(a[href*="//account.bilibili.com/big"]) {
   display: none !important;
 }
 
 /* Hide Message */
-html[data-zm-bi_header_hidemessage] .right-entry :is(li, .right-entry__item):has([data-idx="message"]),
-html[data-zm-bi_header_hidemessage] .right-entry :is(li, .right-entry__item):has(a[href*="//message.bilibili.com"]) {
+html[data-zm-bi_header_hideMessage] .right-entry :is(li, .right-entry__item):has([data-idx="message"]),
+html[data-zm-bi_header_hideMessage] .right-entry :is(li, .right-entry__item):has(a[href*="//message.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Dynamic */
-html[data-zm-bi_header_hidedynamic] .right-entry :is(li, .right-entry__item):has([data-idx="dynamic"]),
-html[data-zm-bi_header_hidedynamic] .right-entry :is(li, .right-entry__item):has(a[href*="//t.bilibili.com"]) {
+html[data-zm-bi_header_hideDynamic] .right-entry :is(li, .right-entry__item):has([data-idx="dynamic"]),
+html[data-zm-bi_header_hideDynamic] .right-entry :is(li, .right-entry__item):has(a[href*="//t.bilibili.com"]) {
   display: none !important;
 }
 
 /* Hide Favorite */
-html[data-zm-bi_header_hidefavorite] .right-entry :is(li, .right-entry__item):has([data-idx="fav"]),
-html[data-zm-bi_header_hidefavorite] .right-entry :is(li, .right-entry__item):has(a[href*="//space.bilibili.com"][href*="/favlist"]) {
+html[data-zm-bi_header_hideFavorite] .right-entry :is(li, .right-entry__item):has([data-idx="fav"]),
+html[data-zm-bi_header_hideFavorite] .right-entry :is(li, .right-entry__item):has(a[href*="//space.bilibili.com"][href*="/favlist"]) {
   display: none !important;
 }
 
 /* Hide History */
-html[data-zm-bi_header_hidehistory] .right-entry :is(li, .right-entry__item):has([data-idx="history"]),
-html[data-zm-bi_header_hidehistory] .right-entry :is(li, .right-entry__item):has(a[href*="//www.bilibili.com"][href*="/history"]) {
+html[data-zm-bi_header_hideHistory] .right-entry :is(li, .right-entry__item):has([data-idx="history"]),
+html[data-zm-bi_header_hideHistory] .right-entry :is(li, .right-entry__item):has(a[href*="//www.bilibili.com"][href*="/history"]) {
   display: none !important;
 }
 
 /* Hide Creator Center */
-html[data-zm-bi_header_hidecreatorcenter] .right-entry :is(li, .right-entry__item):has([data-idx="creation"]),
-html[data-zm-bi_header_hidecreatorcenter] .right-entry :is(li, .right-entry__item):has(a[href*="//member.bilibili.com"][href*="/platform/home"]) {
+html[data-zm-bi_header_hideCreatorCenter] .right-entry :is(li, .right-entry__item):has([data-idx="creation"]),
+html[data-zm-bi_header_hideCreatorCenter] .right-entry :is(li, .right-entry__item):has(a[href*="//member.bilibili.com"][href*="/platform/home"]) {
   display: none !important;
 }
 
 /* Hide Upload */
-html[data-zm-bi_header_hideupload] .right-entry .right-upload-entry,
-html[data-zm-bi_header_hideupload] .right-entry .upload-entry,
-html[data-zm-bi_header_hideupload] .right-entry :is(li, .right-entry__item):has([data-idx="upload"]),
-html[data-zm-bi_header_hideupload] .right-entry :is(li, .right-entry__item):has(a[href*="//member.bilibili.com"][href*="/platform/upload"]) {
+html[data-zm-bi_header_hideUpload] .right-entry .right-upload-entry,
+html[data-zm-bi_header_hideUpload] .right-entry .upload-entry,
+html[data-zm-bi_header_hideUpload] .right-entry :is(li, .right-entry__item):has([data-idx="upload"]),
+html[data-zm-bi_header_hideUpload] .right-entry :is(li, .right-entry__item):has(a[href*="//member.bilibili.com"][href*="/platform/upload"]) {
   display: none !important;
 }
 
 /* Video */
 
+/* Hide Danmu Overlay */
+html[data-zm-bi_video_hideDanmuOverlay] .bpx-player-dm-wrap,
+html[data-zm-bi_video_hideDanmuOverlay] .bpx-player-row-dm-wrap {
+  display: none !important;
+}
+
+/* Hide Interactive Danmu */
+html[data-zm-bi_video_hideInteractiveDanmu] .bpx-player-cmd-dm-wrap {
+  display: none !important;
+}
+
+/* Hide High-Energy Bar */
+html[data-zm-bi_video_hideHighEnergyBar] .bpx-player-pbp {
+  display: none !important;
+}
+
+/* Hide Ending Screen */
+html[data-zm-bi_video_hideEndingScreen] .bpx-player-ending-wrap {
+  display: none !important;
+}
+
+/* Hide Sending Area Bar */
+html[data-zm-bi_video_hideSendingArea] .bpx-player-sending-area {
+  display: none !important;
+}
+
 /* Hide Danmu Input */
 html[data-zm-bi_video_hidedanmuinput] .bpx-player-sending-area .bpx-player-video-inputbar {
+  display: none !important;
+}
+
+/* Hide AI Assistant */
+html[data-zm-bi_video_hideAiAssistant] .video-ai-assistant,
+html[data-zm-bi_video_hideAiAssistant] [class*="ai-assistant"] {
+  display: none !important;
+}
+
+/* Hide Player Upsells */
+html[data-zm-bi_video_hidePlayerUpsells] .bpx-player-ctrl-quality-badge-bigvip,
+html[data-zm-bi_video_hidePlayerUpsells] .bpx-player-ctrl-quality-badge-needlogin,
+html[data-zm-bi_video_hidePlayerUpsells] .bpx-player-ctrl-playbackrate-unlogin {
+  display: none !important;
+}
+
+/* Hide Floating Mini-Player */
+html[data-zm-bi_video_hideMiniPlayer] .mini-player-window,
+html[data-zm-bi_video_hideMiniPlayer] .bpx-state-mini {
+  display: none !important;
+}
+
+/* Hide Video Stats */
+html[data-zm-bi_video_hideVideoStats] #viewbox_report .video-info-detail {
   display: none !important;
 }
 
@@ -174,6 +275,13 @@ html[data-zm-bi_video_hidemorebutton] #arc_toolbar_report .video-toolbar-right .
   display: none !important;
 }
 
+/* Hide Activity / Ad Banner */
+html[data-zm-bi_video_hideActivityBanner] #activity_vote,
+html[data-zm-bi_video_hideActivityBanner] .video-ad-creative-card,
+html[data-zm-bi_video_hideActivityBanner] .left-container .ad-report {
+  display: none !important;
+}
+
 /* Hide Description */
 html[data-zm-bi_video_hidedescription] #v_desc {
   display: none !important;
@@ -186,6 +294,31 @@ html[data-zm-bi_video_hidetags] .video-tag-container {
 
 /* Hide Comments (hides #commentapp host wrapping <bili-comments> Shadow DOM) */
 html[data-zm-bi_video_hidecomments] #commentapp {
+  display: none !important;
+}
+
+/* Hide Comment Input (light DOM fallback; Shadow DOM handled by sites/bilibili/main.js) */
+html[data-zm-bi_video_hideCommentInput] #commentapp .reply-box-wrap,
+html[data-zm-bi_video_hideCommentInput] #commentapp .comment-send {
+  display: none !important;
+}
+
+/* Hide Comment Replies (light DOM fallback; Shadow DOM handled by sites/bilibili/main.js) */
+html[data-zm-bi_video_hideCommentReplies] #commentapp .sub-reply-container,
+html[data-zm-bi_video_hideCommentReplies] #commentapp .reply-box {
+  display: none !important;
+}
+
+/* Hide Comment Avatars (light DOM fallback; Shadow DOM handled by sites/bilibili/main.js) */
+html[data-zm-bi_video_hideCommentAvatars] #commentapp .root-reply-avatar,
+html[data-zm-bi_video_hideCommentAvatars] #commentapp .sub-user-avatar,
+html[data-zm-bi_video_hideCommentAvatars] #commentapp .user-face {
+  display: none !important;
+}
+
+/* Hide UP Creator Card */
+html[data-zm-bi_video_hideUpInfo] .right-container .up-panel-container,
+html[data-zm-bi_video_hideUpInfo] .up-info-container {
   display: none !important;
 }
 
@@ -215,7 +348,164 @@ html[data-zm-bi_video_hidedanmulist] .right-container #danmukuBox {
   display: none !important;
 }
 
+/* Hide Sidebar Ads & Promos */
+html[data-zm-bi_video_hideSidebarAds] #slide_ad,
+html[data-zm-bi_video_hideSidebarAds] .right-container .ad-report,
+html[data-zm-bi_video_hideSidebarAds] .video-card-ad-small,
+html[data-zm-bi_video_hideSidebarAds] .video-page-special-card-small {
+  display: none !important;
+}
+
+/* Hide Live Recommendation */
+html[data-zm-bi_video_hideLiveRecommend] .right-container .pop-live-small-mode {
+  display: none !important;
+}
+
+/* Hide Autoplay Next */
+html[data-zm-bi_video_hideAutoplayNext] .right-container .next-play {
+  display: none !important;
+}
+
+/* Hide Playlist / Episodes */
+html[data-zm-bi_video_hidePlaylist] .right-container .video-pod,
+html[data-zm-bi_video_hidePlaylist] #multi_page {
+  display: none !important;
+}
+
 /* Hide Recommended Videos */
 html[data-zm-bi_video_hiderecommendedvideos] .right-container .rcmd-tab .recommend-list-v1 {
+  display: none !important;
+}
+
+/* Live */
+
+/* Hide Live Top Navbar */
+html[data-zm-bi_live_hideNavbar] .link-navbar,
+html[data-zm-bi_live_hideNavbar] #link-navbar-vm {
+  display: none !important;
+}
+
+/* Hide Room Background */
+html[data-zm-bi_live_hideRoomBackground] #room-background-vm,
+html[data-zm-bi_live_hideRoomBackground] .room-bg-wrapper {
+  display: none !important;
+}
+
+/* Hide Room Header Info */
+html[data-zm-bi_live_hideRoomHeader] #head-info-vm {
+  display: none !important;
+}
+
+/* Hide Below-Player Sections */
+html[data-zm-bi_live_hideBottomSections] #sections-vm {
+  display: none !important;
+}
+
+/* Hide Floating Sidebar */
+html[data-zm-bi_live_hideFloatingSidebar] #sidebar-vm {
+  display: none !important;
+}
+
+/* Hide Gift Control Bar */
+html[data-zm-bi_live_hideGiftBar] #gift-control-vm,
+html[data-zm-bi_live_hideGiftBar] .gift-control-panel,
+html[data-zm-bi_live_hideGiftBar] #web-player__bottom-bar__container {
+  display: none !important;
+}
+
+/* Hide PK & Activities */
+html[data-zm-bi_live_hidePkAndActivities] #pk-vm,
+html[data-zm-bi_live_hidePkAndActivities] #universal-pk-vm,
+html[data-zm-bi_live_hidePkAndActivities] #awesome-pk-vm,
+html[data-zm-bi_live_hidePkAndActivities] #interactive-sticker-vm,
+html[data-zm-bi_live_hidePkAndActivities] #__MF__liveroom-activity-pendant,
+html[data-zm-bi_live_hidePkAndActivities] .activity-gather-entry {
+  display: none !important;
+}
+
+/* Hide Live Login Guide */
+html[data-zm-bi_live_hideLoginGuide] #switch-login-guide-vm {
+  display: none !important;
+}
+
+/* Hide Chat Sidebar */
+html[data-zm-bi_live_hideChatPanel] #aside-area-vm,
+html[data-zm-bi_live_hideChatPanel] #aside-area-toggle-btn {
+  display: none !important;
+}
+
+/* Hide Rank List */
+html[data-zm-bi_live_hideRankList] #rank-list-vm,
+html[data-zm-bi_live_hideRankList] #LiveRoomHotrankEntries {
+  display: none !important;
+}
+
+/* Hide Fan Medals & Prompts */
+html[data-zm-bi_live_hideChatMedals] #aside-area-vm .fans-medal-item-ctnr,
+html[data-zm-bi_live_hideChatMedals] #aside-area-vm .brush-prompt,
+html[data-zm-bi_live_hideChatMedals] #aside-area-vm .wealth-medal-ctnr {
+  display: none !important;
+}
+
+/* Hide Chat Input */
+html[data-zm-bi_live_hideChatInput] #chat-control-panel-vm {
+  display: none !important;
+}
+
+/* Space */
+
+/* Hide Space Banner */
+html[data-zm-bi_space_hideBanner] .space-header .header-toutu,
+html[data-zm-bi_space_hideBanner] .space-header .toutu,
+html[data-zm-bi_space_hideBanner] .header-toutu {
+  display: none !important;
+}
+
+/* Hide Follower & View Stats */
+html[data-zm-bi_space_hideStats] .space-navbar .nav-statistics,
+html[data-zm-bi_space_hideStats] .space-header .nav-statistics,
+html[data-zm-bi_space_hideStats] .n .n-statistics {
+  display: none !important;
+}
+
+/* Hide Space Navigation Tabs */
+html[data-zm-bi_space_hideTabs] .space-navbar .nav-bar__main-left,
+html[data-zm-bi_space_hideTabs] .n .n-tab-links {
+  display: none !important;
+}
+
+/* Hide Pinned / Masterpiece Video */
+html[data-zm-bi_space_hideMasterpiece] .space-home .masterpiece-block,
+html[data-zm-bi_space_hideMasterpiece] .masterpiece-block,
+html[data-zm-bi_space_hideMasterpiece] .space-home .masterpiece-block__card,
+html[data-zm-bi_space_hideMasterpiece] .space-home section:has(.masterpiece-block__card) {
+  display: none !important;
+}
+
+/* Dynamic */
+
+/* Hide Left Sidebar */
+html[data-zm-bi_dynamic_hideLeftSidebar] .bili-dyn-home--member aside.left {
+  display: none !important;
+}
+
+/* Hide Right Sidebar & Topics */
+html[data-zm-bi_dynamic_hideRightSidebar] .bili-dyn-home--member aside.right,
+html[data-zm-bi_dynamic_hideRightSidebar] .bili-dyn-topic-box {
+  display: none !important;
+}
+
+/* Hide Publish Composer */
+html[data-zm-bi_dynamic_hideComposer] .bili-dyn-publishing {
+  display: none !important;
+}
+
+/* Hide Promoted & Shopping Cards */
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has(.bili-dyn-card-goods),
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has(.dyn-goods),
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has(.bili-dyn-item__ad),
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has([class*="goods-card"]),
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has(a[href*="mall.bilibili.com"]),
+html[data-zm-bi_dynamic_hideAdsAndGoods] .bili-dyn-list__item:has(a[href*="cm.bilibili.com"]) {
   display: none !important;
 }
