@@ -121,10 +121,10 @@ describe('Twitch stylesheet static guardrails', () => {
     );
   });
 
-  it('matches all 59 Twitch options in popup/popup.js 1-to-1 case-sensitively', () => {
+  it('matches all 69 Twitch options in popup/popup.js 1-to-1 case-sensitively', () => {
     const popupKeys = extractTwitchPopupOptionIds().sort();
     const cssKeys = Object.keys(parseSelectorsByOption(TW_CSS)).sort();
-    assert.equal(popupKeys.length, 59, `expected 59 Twitch popup options, got ${popupKeys.length}`);
+    assert.equal(popupKeys.length, 69, `expected 69 Twitch popup options, got ${popupKeys.length}`);
     assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Twitch options 1-to-1 (case-sensitive)');
   });
 
@@ -671,15 +671,28 @@ describe('Twitch ZenMode browser behavior', () => {
       <nav class="top-nav">
         <a data-a-target="home-link" href="/">Twitch</a>
         <div data-a-target="nav-search-box">Search</div>
+        <div class="search-tray" id="dbg-tray">Suggestions</div>
+        <div class="anon-user"><button data-a-target="login-button">Log In</button></div>
+        <div class="prime-offers"><span class="prime-offers__pill">Prime</span></div>
+        <div class="onsite-notifications"><span class="tw-number-badge">1</span></div>
         <button data-a-target="user-menu-toggle">SECRET_USER_99</button>
       </nav>
-      <div id="side-nav">
+      <div id="side-nav" class="side-nav">
         <div class="side-nav-section" aria-label="Followed Channels">
           <a data-test-selector="followed-channel" href="/SECRET_CHANNEL_99">SECRET_CHANNEL_99</a>
         </div>
         <div class="side-nav-section" aria-label="Live Channels">
           <a data-test-selector="recommended-channel" href="/SECRET_OTHER_CHANNEL">SECRET_OTHER_CHANNEL</a>
         </div>
+        <div class="storiesLeftNavSection">Stories</div>
+        <div class="side-nav-section" aria-label="Viewers Also Watch">
+          <a data-test-selector="similarity-channel" href="/SECRET_OTHER_CHANNEL">SECRET_OTHER_CHANNEL</a>
+        </div>
+        <div class="side-nav-card">
+          <span data-a-target="side-nav-game-title">SECRET_GAME_99</span>
+          <span class="side-nav-card__metadata">SECRET_META_99</span>
+        </div>
+        <div class="side-nav-card"><a class="side-nav-card__link--offline" href="/SECRET_CHANNEL_99">SECRET_CHANNEL_99</a></div>
       </div>
       <main class="twilight-main">
         <div id="live-channel-stream-information">
@@ -788,9 +801,22 @@ describe('Twitch ZenMode browser behavior', () => {
         'SECRET_CHAT_MSG_99',
         'secretToken',
         'XYZ123',
+        'SECRET_GAME_99',
+        'SECRET_META_99',
       ]) {
         assert.equal(serialized.includes(secret), false, `DebugSnapshot leaked ${secret}`);
       }
+
+      // New header/sidebar telemetry fields report display strings and counts only.
+      assert.equal(res.snap.dom.header.searchSuggestionsDisplay, 'block');
+      assert.equal(res.snap.dom.header.loginButtonsDisplay, 'block');
+      assert.equal(res.snap.dom.header.primeBadgeDisplay, 'inline');
+      assert.equal(res.snap.dom.header.notificationsBadgeDisplay, 'inline');
+      assert.equal(res.snap.dom.sidebar.sidebarContainerDisplay, 'block');
+      assert.equal(res.snap.dom.sidebar.similarSectionDisplay, 'block');
+      assert.equal(res.snap.dom.sidebar.storiesDisplay, 'block');
+      assert.equal(res.snap.dom.sidebar.gameNameCount, 2);
+      assert.equal(res.snap.dom.sidebar.offlineCount, 1);
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
       await new Promise((resolve) => {
@@ -1147,6 +1173,200 @@ describe('Twitch ZenMode browser behavior', () => {
       })()`);
       assert.deepEqual(counts.hidden, Array(6).fill(false), 'tw_global_hideAllViewerCounts must hide viewer counts across surfaces');
       assert.deepEqual(counts.visible, Array(3).fill(true), 'tw_global_hideAllViewerCounts must preserve title, uptime, follow');
+    });
+  });
+
+  it('Header (4 new options): search suggestions, prime badge, notification badge, and login buttons hide without touching sibling controls', async () => {
+    const header = `
+      <nav class="top-nav" data-a-target="top-nav-container">
+        <div class="top-nav__menu">
+          <div id="nav-left"><a data-a-target="home-link" href="/">Twitch</a></div>
+          <div id="nav-center">
+            <div class="top-nav__search-container">
+              <div class="search-box" data-a-target="nav-search-box">
+                <form>
+                  <div>
+                    <div class="search-suggestions-wrap" id="suggestions-wrap">
+                      <div class="search-tray" data-a-target="nav-search-tray" id="search-tray">Suggestions</div>
+                    </div>
+                    <input data-a-target="tray-search-input" id="search-input" aria-label="Search">
+                  </div>
+                </form>
+                <div id="search-tray__container">Legacy Tray</div>
+              </div>
+            </div>
+          </div>
+          <div id="nav-right">
+            <div id="prime-slot" class="top-nav__prime">
+              <div class="prime-offers">
+                <div data-test-selector="test_selector_prime_tracking_button_wrapper">
+                  <button data-a-target="prime-offers-icon" id="prime-icon">Prime</button>
+                  <span class="prime-offers__pill" id="prime-pill">Prime</span>
+                  <span class="tw-number-badge" id="prime-badge">2</span>
+                </div>
+              </div>
+            </div>
+            <div id="notif-slot">
+              <div class="onsite-notifications">
+                <div data-a-target="tw-animation-target" id="notif-shared-anim">
+                  <button data-a-target="notifications-button" id="notif-btn">Bell</button>
+                  <span class="tw-number-badge" id="notif-badge">3</span>
+                </div>
+                <span class="onsite-notifications__badge" id="notif-badge2">!</span>
+              </div>
+            </div>
+            <div id="account-slot">
+              <div data-a-target="dropdown-up">
+                <button data-a-target="user-menu-toggle" data-test-selector="user-menu__toggle" id="account-btn">Account</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    `;
+
+    const cases = [
+      ['tw_header_hideSearchSuggestions',
+        ['#suggestions-wrap', '#search-tray', '#search-tray__container'],
+        ['#search-input', '[data-a-target="nav-search-box"]', '#prime-icon']],
+      ['tw_header_hidePrimeBadge',
+        ['#prime-pill', '#prime-badge'],
+        ['#prime-icon', '#notif-btn', '#account-btn']],
+      ['tw_header_hideNotificationsBadge',
+        ['#notif-badge', '#notif-badge2'],
+        ['#notif-btn', '#prime-icon', '#account-btn']],
+    ];
+
+    await withFixturePage(header, async ({ evalPage }) => {
+      for (const [opt, hiddenSels, visibleSels] of cases) {
+        const res = await evalPage(`(() => {
+          const attr = 'data-zm-' + ${JSON.stringify(opt)};
+          document.documentElement.setAttribute(attr, 'true');
+          const out = {
+            hidden: ${JSON.stringify(hiddenSels)}.map((s) => vis(s)),
+            visible: ${JSON.stringify(visibleSels)}.map((s) => vis(s)),
+          };
+          document.documentElement.removeAttribute(attr);
+          return out;
+        })()`);
+        assert.deepEqual(res.hidden, hiddenSels.map(() => false), `${opt}: expected hidden ${hiddenSels}`);
+        assert.deepEqual(res.visible, visibleSels.map(() => true), `${opt}: expected visible ${visibleSels}`);
+      }
+    });
+
+    // Logged-out anon wrapper: login/signup buttons hide while the account menu toggle stays.
+    await withFixturePage(`
+      <nav class="top-nav">
+        <div class="top-nav__menu">
+          <div id="nav-right">
+            <div class="anon-user" data-a-target="user-card" id="anon-wrap">
+              <button data-a-target="login-button" id="login-btn">Log In</button>
+              <button data-a-target="signup-button" id="signup-btn">Sign Up</button>
+            </div>
+            <div data-a-target="dropdown-up">
+              <button data-a-target="user-menu-toggle" data-test-selector="user-menu__toggle" id="menu-btn">Menu</button>
+            </div>
+          </div>
+        </div>
+      </nav>
+    `, async ({ evalPage }) => {
+      const res = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_header_hideLoginButtons', 'true');
+        const out = {
+          hidden: ['#anon-wrap', '#login-btn', '#signup-btn'].map((s) => vis(s)),
+          visible: ['#menu-btn', '[data-a-target="user-menu-toggle"]'].map((s) => vis(s)),
+        };
+        document.documentElement.removeAttribute('data-zm-tw_header_hideLoginButtons');
+        return out;
+      })()`);
+      assert.deepEqual(res.hidden, Array(3).fill(false), 'tw_header_hideLoginButtons must hide anon wrapper + login/signup');
+      assert.deepEqual(res.visible, Array(2).fill(true), 'tw_header_hideLoginButtons must keep the account menu toggle visible');
+    });
+  });
+
+  it('Sidebar (6 new options): entire sidebar, stories, offline channels, similar channels, viewer counts, and game name hide without bleeding', async () => {
+    const sidebar = `
+      <div class="side-nav" data-test-selector="side-nav" id="side-nav-outer">
+        <div id="side-nav">
+          <div class="storiesLeftNavSection" id="stories-sec">Stories</div>
+          <div class="side-nav-section" id="sec-followed" aria-label="Followed Channels">
+            <a data-test-selector="followed-channel" href="/streamerA">StreamerA</a>
+          </div>
+          <div class="side-nav-section" id="sec-live" aria-label="Live Channels">
+            <a data-test-selector="recommended-channel" href="/streamerB">StreamerB</a>
+          </div>
+          <div class="side-nav-section" id="sec-similar" aria-label="Viewers Also Watch">
+            <a data-test-selector="similarity-channel" href="/streamerC">StreamerC</a>
+          </div>
+          <div class="side-nav-section" id="sec-similar-local" aria-label="Les spectateurs de StreamerB regardent aussi">
+            <a data-test-selector="similarity-channel" href="/streamerD">StreamerD</a>
+          </div>
+          <div class="side-nav-card" id="card1">
+            <a data-a-target="side-nav-title" id="card-title">StreamerB</a>
+            <span class="side-nav-card__live-status" id="card-viewers">1.2K viewers</span>
+            <span data-a-target="side-nav-live-status" id="card-live">LIVE</span>
+            <span data-a-target="side-nav-game-title" id="card-game">Music</span>
+            <div data-a-target="side-nav-card-metadata">
+              <span class="side-nav-card__metadata" id="card-meta">Just Chatting</span>
+            </div>
+          </div>
+          <div class="tw-transition" id="offline-wrap">
+            <div class="side-nav-card">
+              <a class="side-nav-card__link side-nav-card__link--offline" href="/streamerE">StreamerE</a>
+            </div>
+          </div>
+          <div class="tw-transition" id="online-wrap">
+            <div class="side-nav-card">
+              <a class="side-nav-card__link" href="/streamerF">StreamerF</a>
+            </div>
+          </div>
+          <div class="tw-transition" id="mixed-wrap">
+            <div class="side-nav-card" id="mixed-offline-card">
+              <a class="side-nav-card__link side-nav-card__link--offline" href="/streamerG">StreamerG</a>
+            </div>
+            <div class="side-nav-card" id="mixed-online-card">
+              <a class="side-nav-card__link" href="/streamerH">StreamerH</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <main class="twilight-main"><section id="front-page-main-content">Feed</section></main>
+    `;
+
+    await withFixturePage(sidebar, async ({ evalPage }) => {
+      const check = async (opt, hiddenSels, visibleSels) => {
+        const res = await evalPage(`(() => {
+          const attr = 'data-zm-' + ${JSON.stringify(opt)};
+          document.documentElement.setAttribute(attr, 'true');
+          const out = {
+            hidden: ${JSON.stringify(hiddenSels)}.map((s) => vis(s)),
+            visible: ${JSON.stringify(visibleSels)}.map((s) => vis(s)),
+          };
+          document.documentElement.removeAttribute(attr);
+          return out;
+        })()`);
+        assert.deepEqual(res.hidden, hiddenSels.map(() => false), `${opt}: expected hidden ${hiddenSels}`);
+        assert.deepEqual(res.visible, visibleSels.map(() => true), `${opt}: expected visible ${visibleSels}`);
+      };
+
+      await check('tw_sidebar_hideSidebar',
+        ['#side-nav-outer', '[data-test-selector="side-nav"]', '#side-nav'],
+        ['main.twilight-main', '#front-page-main-content']);
+      await check('tw_sidebar_hideStories',
+        ['#stories-sec'],
+        ['#sec-followed', '#sec-live', '#sec-similar', '#sec-similar-local']);
+      await check('tw_sidebar_hideOfflineChannels',
+        ['#offline-wrap', '#offline-wrap .side-nav-card', '#mixed-offline-card'],
+        ['#online-wrap', '#mixed-wrap', '#mixed-online-card', '#sec-followed']);
+      await check('tw_sidebar_hideSimilarChannels',
+        ['#sec-similar', '#sec-similar-local'],
+        ['#sec-followed', '#sec-live', '#stories-sec']);
+      await check('tw_sidebar_hideViewerCounts',
+        ['#card-viewers', '#card-live', '[data-a-target="side-nav-live-status"]'],
+        ['#card-title', '#card-game', '#card-meta']);
+      await check('tw_sidebar_hideGameName',
+        ['#card-game', '#card-meta', '[data-a-target="side-nav-game-title"]'],
+        ['#card-title', '#card-viewers', '#card-live']);
     });
   });
 

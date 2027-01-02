@@ -63,12 +63,16 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       s.includes('ytd-rich-item-renderer:has(a[href*="/shorts/"])')), 'hideShorts target chain intact');
   });
 
-  it('twitch: maps all 59 camelCase options', () => {
+  it('twitch: maps all 69 camelCase options', () => {
     const map = parseSelectorsByOption(TW_CSS);
     const keys = Object.keys(map);
-    assert.equal(keys.length, 59, `expected 59 twitch option keys, got ${keys.length}`);
+    assert.equal(keys.length, 69, `expected 69 twitch option keys, got ${keys.length}`);
     assert.ok(keys.includes('tw_home_hideAllStream'), 'tw_home_hideAllStream mapped with exact camelCase');
     assert.ok(keys.includes('tw_header_hideTwitchLogo'), 'tw_header_hideTwitchLogo mapped with exact camelCase');
+    assert.ok(keys.includes('tw_header_hideSearchSuggestions'), 'tw_header_hideSearchSuggestions mapped with exact camelCase');
+    assert.ok(keys.includes('tw_header_hideLoginButtons'), 'tw_header_hideLoginButtons mapped with exact camelCase');
+    assert.ok(keys.includes('tw_sidebar_hideSidebar'), 'tw_sidebar_hideSidebar mapped with exact camelCase');
+    assert.ok(keys.includes('tw_sidebar_hideOfflineChannels'), 'tw_sidebar_hideOfflineChannels mapped with exact camelCase');
     assert.ok(!keys.includes('tw_home_hideallstream'), 'lowercase key must not appear');
     assert.ok(!keys.includes('tw_header_hidetwitchlogo'), 'lowercase key must not appear');
     assert.equal(map['tw_chat_hideChat'], undefined, 'removed tw_chat_hideChat must not appear');
