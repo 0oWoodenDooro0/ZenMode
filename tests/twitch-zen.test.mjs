@@ -539,7 +539,7 @@ describe('Twitch ZenMode browser behavior', () => {
             <button data-a-target="report-button-more-button" aria-label="More options">More</button>
           </div>
         </div>
-        <div id="live-channel-about-panel">About Streamer</div>
+        <div id="live-channel-about-panel" class="about-section">About Streamer</div>
         <div class="channel-panels-container">Channel Panels</div>
       </main>
     `;
@@ -1510,7 +1510,10 @@ describe('Twitch ZenMode browser behavior', () => {
           <div id="about-goals-section" class="about-section__actions about-section__actions--wide">
             <div>
               <h3>粒鷗滴 的目標</h3>
-              <div role="region"><div aria-label="訂閱目標">還差 4,526 份訂閱！</div></div>
+              <div role="region">
+                <div role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
+                <div aria-label="訂閱目標">還差 4,526 份訂閱！</div>
+              </div>
             </div>
           </div>
         </div>
@@ -1584,6 +1587,7 @@ describe('Twitch ZenMode browser behavior', () => {
       assert.notEqual(snap.stream.theatreBtnDisplay, null, 'DebugSnapshot must detect localized (alt+t) theatre button');
       assert.notEqual(snap.stream.notifBtnDisplay, null, 'DebugSnapshot must detect localized bell notification sibling');
       assert.ok(snap.stream.goalsAndDropsCount >= 1, 'DebugSnapshot must count About Creator Goals and dropsHighlight');
+      assert.notEqual(snap.chat.privateCalloutDisplay, null, 'DebugSnapshot must detect non-alert chat private callout promo');
       assert.ok(snap.chat.leaderboardCount >= 1, 'DebugSnapshot must count CSS-module leaderboard entries');
       assert.ok(snap.chat.highlightCount >= 1, 'DebugSnapshot must count .sticky-community-highlight entries');
 
@@ -1601,6 +1605,127 @@ describe('Twitch ZenMode browser behavior', () => {
         return out;
       })()`);
       assert.deepEqual(nonBellRes, { subWrapVis: true, subBtnVis: true, giftBtnVis: true }, 'tw_stream_hideNotificationButton must never bleed into adjacent subscribe/gift wrapper with aria-expanded');
+    });
+  });
+  it('Tightened heuristic selectors preserve non-promo sticky footers, alert/moderation chat callouts, non-goal About regions, and attributed right-nav CTAs', async () => {
+    const fixture = `
+      <nav class="top-nav">
+        <div class="top-nav__menu">
+          <div><a data-a-target="home-link" href="/">Home</a></div>
+          <div id="right-nav">
+            <div id="nav-turbo-promo">
+              <div><div><div>
+                <button id="nav-turbo-btn"><div><div data-a-target="tw-core-button-label-text">Turbo 40% off</div></div></button>
+              </div></div></div>
+            </div>
+            <div id="nav-creator-dash"><button data-a-target="creator-dashboard-button"><div data-a-target="tw-core-button-label-text">Creator Dashboard</div></button></div>
+            <div id="nav-go-live"><button data-test-selector="go-live-cta"><div data-a-target="tw-core-button-label-text">Go Live</div></button></div>
+            <div id="nav-more-menu"><button aria-haspopup="menu"><div data-a-target="tw-core-button-label-text">More</div></button></div>
+          </div>
+        </div>
+      </nav>
+      <div class="channel-info-content">
+        <div id="live-channel-about-panel" class="about-section">
+          <div id="about-social-row" class="about-section__actions">
+            <a id="about-social-link" class="social-media-link" href="https://twitter.com/example">Twitter</a>
+            <div id="about-goal-block"><div role="region"><div role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div></div></div>
+          </div>
+          <div id="about-nongoal-row" class="about-section__actions">
+            <div id="about-region-nongoal" role="region"><span>Team info</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="right-column">
+        <div class="chat-input" id="chat-input-box">
+          <div id="callout-promo" data-test-selector="chat-private-callout-queue__callout-container">Enable emotes</div>
+          <div id="callout-alert" role="alert" data-test-selector="chat-private-callout-queue__callout-container">You were timed out</div>
+          <div id="callout-mod" data-test-selector="chat-private-callout-queue__callout-container"><span data-test-selector="chat-moderation-notice">Mod note</span></div>
+          <div id="callout-security" data-test-selector="chat-private-callout-queue__callout-container"><a href="/settings/security">Secure account</a></div>
+        </div>
+      </div>
+      <footer id="twilight-sticky-footer-root">
+        <div id="footer-consent" class="banner--xyz"><a href="https://www.twitch.tv/privacy-policy">Privacy</a></div>
+      </footer>
+    `;
+
+    // a. Sticky footer: consent/privacy banner stays visible, promo banner is hidden
+    await withFixturePage(fixture, async ({ evalPage }) => {
+      const consentRes = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_global_hideAllPromos', 'true');
+        const out = { consentVis: vis('#footer-consent') };
+        document.documentElement.removeAttribute('data-zm-tw_global_hideAllPromos');
+        return out;
+      })()`);
+      assert.equal(consentRes.consentVis, true, 'consent/privacy banner-- footer must stay visible under tw_global_hideAllPromos');
+    });
+
+    await withFixturePage(fixture.replace(
+      '<div id="footer-consent" class="banner--xyz"><a href="https://www.twitch.tv/privacy-policy">Privacy</a></div>',
+      '<div id="footer-promo" class="banner--promo"><span>Twitch Prime offer</span></div>',
+    ), async ({ evalPage }) => {
+      const promoRes = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_global_hideAllPromos', 'true');
+        const out = { promoVis: vis('#footer-promo') };
+        document.documentElement.removeAttribute('data-zm-tw_global_hideAllPromos');
+        return out;
+      })()`);
+      assert.equal(promoRes.promoVis, false, 'promo banner-- footer must be hidden under tw_global_hideAllPromos');
+    });
+
+    await withFixturePage(fixture, async ({ evalPage }) => {
+
+      // b. Chat callouts: alert / moderation / security stay visible, plain promo is hidden
+      const calloutRes = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_global_hideAllPromos', 'true');
+        const out = {
+          promoVis: vis('#callout-promo'),
+          alertVis: vis('#callout-alert'),
+          modVis: vis('#callout-mod'),
+          securityVis: vis('#callout-security'),
+        };
+        document.documentElement.removeAttribute('data-zm-tw_global_hideAllPromos');
+        return out;
+      })()`);
+      assert.equal(calloutRes.promoVis, false, 'plain promo chat private callout must be hidden');
+      assert.equal(calloutRes.alertVis, true, 'role="alert" chat callout must stay visible');
+      assert.equal(calloutRes.modVis, true, 'moderation-notice chat callout must stay visible');
+      assert.equal(calloutRes.securityVis, true, 'security-link chat callout must stay visible');
+
+      // c. About actions: non-goal region stays; goal div hidden while .social-media-link stays
+      const aboutRes = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-tw_stream_hideGoalsAndDrops', 'true');
+        const out = {
+          nongoalRowVis: vis('#about-nongoal-row'),
+          nongoalRegionVis: vis('#about-region-nongoal'),
+          socialVis: vis('#about-social-link'),
+          goalVis: vis('#about-goal-block'),
+        };
+        document.documentElement.removeAttribute('data-zm-tw_stream_hideGoalsAndDrops');
+        return out;
+      })()`);
+      assert.equal(aboutRes.nongoalRegionVis, true, 'About region without a progressbar goal must stay visible');
+      assert.equal(aboutRes.nongoalRowVis, true, 'About actions row without a progressbar goal must stay visible');
+      assert.equal(aboutRes.socialVis, true, '.social-media-link must stay visible alongside a Creator Goal');
+      assert.equal(aboutRes.goalVis, false, 'goal div containing region + progressbar must be hidden');
+
+      // d. Right-nav attributed CTAs stay visible; unattributed Turbo promo button is hidden
+      for (const opt of ['tw_header_hideTurboIcon', 'tw_global_hideAllPromos']) {
+        const navRes = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {
+            turboVis: vis('#nav-turbo-btn'),
+            creatorVis: vis('[data-a-target="creator-dashboard-button"]'),
+            goLiveVis: vis('[data-test-selector="go-live-cta"]'),
+            haspopupVis: vis('[aria-haspopup="menu"]'),
+          };
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+        assert.equal(navRes.turboVis, false, `${opt}: unattributed Turbo header button must be hidden`);
+        assert.equal(navRes.creatorVis, true, `${opt}: creator-dashboard-button CTA must stay visible`);
+        assert.equal(navRes.goLiveVis, true, `${opt}: go-live-cta CTA must stay visible`);
+        assert.equal(navRes.haspopupVis, true, `${opt}: aria-haspopup menu CTA must stay visible`);
+      }
     });
   });
 });

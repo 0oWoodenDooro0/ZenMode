@@ -46,7 +46,7 @@
           notificationsDisplay: this.displayFirst('nav.top-nav [data-a-target="notifications-button"]'),
           whispersDisplay: this.displayFirst('nav.top-nav [data-a-target="whisper-box-button"]'),
           bitsDisplay: this.displayFirst('nav.top-nav [data-a-target="top-nav-get-bits-button"]'),
-          turboDisplay: this.displayFirst('nav.top-nav a[href*="/turbo"], nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target="login-button"]):not([data-a-target="signup-button"]):not([data-a-target="user-menu-toggle"]):not([data-a-target="prime-offers-icon"]):not([data-a-target="top-nav-get-bits-button"]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications))'),
+          turboDisplay: this.displayFirst('nav.top-nav a[href*="/turbo"], nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target]):not([data-test-selector]):not([aria-haspopup]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications))'),
           accountDisplay: this.displayFirst('nav.top-nav [data-a-target="user-menu-toggle"]'),
         },
         sidebar: {
@@ -71,7 +71,7 @@
           shelfCount: this.count('#front-page-main-content .find-me, [data-a-target="front-page-main-content"] .find-me'),
           tagCount: this.count('#front-page-main-content .tw-tag, [data-a-target="front-page-main-content"] .tw-tag'),
           viewerStatCount: this.count('#front-page-main-content .tw-media-card-stat, [data-a-target="front-page-main-content"] .tw-media-card-stat'),
-          signupBannerDisplay: this.displayFirst('#twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat, a[href*="annual-recap"], button[data-a-target="signup-button"], [class*="banner--"]), .anon-front-page-banner, [data-a-target="anon-front-page-banner"]'),
+          signupBannerDisplay: this.displayFirst('#twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat, a[href*="annual-recap"], a[href*="/turbo"], a[href*="prime"], button[data-a-target="signup-button"]), #twilight-sticky-footer-root:has([class*="banner--"]):not(:has([role="alert"], [role="alertdialog"], [role="dialog"], [data-a-target*="consent" i], [data-test-selector*="consent" i], [class*="consent" i], [class*="cookie" i], a[href*="cookie"], a[href*="privacy"])), .anon-front-page-banner, [data-a-target="anon-front-page-banner"]'),
         },
         browse: {
           bannerAdDisplay: this.displayFirst('[data-a-target="browse-banner-ad-slot"]'),
@@ -105,10 +105,11 @@
           channelPanelsDisplay: this.displayFirst('.channel-panels-container'),
           offlineBannerDisplay: this.displayFirst('.channel-root__player--offline, .home-offline-hero, [data-a-target="channel-offline-banner"]'),
           channelTabsDisplay: this.displayFirst('.home-header-sticky ul[role="tablist"], .channel-info-content ul[role="tablist"]'),
-          goalsAndDropsCount: this.count('#live-channel-stream-information [data-a-target*="goal"], #live-channel-stream-information [data-test-selector*="goal"], .about-section .about-section__actions:has([role="region"]), .drops-campaign-callout, .goal-bar, .right-column [class*="dropsHighlight"]'),
+          goalsAndDropsCount: this.count('#live-channel-stream-information [data-a-target*="goal"], #live-channel-stream-information [data-test-selector*="goal"], .about-section .about-section__actions > div:has([role="region"] [role="progressbar"]), .drops-campaign-callout, .goal-bar, .right-column [class*="dropsHighlight"]'),
         },
         chat: {
           chatColumnDisplay: this.displayFirst('.right-column, .channel-root__right-column'),
+          privateCalloutDisplay: this.displayFirst('.chat-input [data-test-selector="chat-private-callout-queue__callout-container"]:not([role="alert"]):not([role="alertdialog"]):not(:has([role="alert"], [role="alertdialog"], [data-test-selector*="moderation" i], [data-test-selector*="timeout" i], [data-test-selector*="ban" i], [data-test-selector*="verify" i], [data-test-selector*="verification" i], [data-a-target*="verify" i], [data-a-target*="moderation" i], a[href*="/settings/security"], a[href*="community-guidelines"]))'),
           headerDisplay: this.displayFirst('.stream-chat-header, [data-a-target="chat-room-header-label"]'),
           whispersDrawerDisplay: this.displayFirst('.whispers-threads-box__container'),
           leaderboardCount: this.count('.channel-leaderboard, .hype-train-banner, .right-column [data-testid="leaderboard-top-three-entry"], .right-column [class*="bitsLeaderboard"], .right-column [class*="channelLeaderboard"]'),
