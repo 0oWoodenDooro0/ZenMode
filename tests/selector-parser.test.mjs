@@ -92,10 +92,10 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideTwitchLogo target rule present');
   });
 
-  it('bilibili: produces an exact-case map covering all 77 hide rules', () => {
+  it('bilibili: produces an exact-case map covering all 87 hide rules', () => {
     const map = parseSelectorsByOption(BI_CSS);
     const keys = Object.keys(map);
-    assert.equal(keys.length, 77, `expected 77 bilibili option keys, got ${keys.length}`);
+    assert.equal(keys.length, 87, `expected 87 bilibili option keys, got ${keys.length}`);
     // Every parsed key must carry at least one non-empty target selector.
     for (const key of keys) {
       const sels = map[key];
@@ -104,12 +104,16 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
     }
     assert.ok(map['bi_header_hideBiliBiliHome']?.some((s) => s.includes('.home-page-entry')),
       'overseas Home entry selector present with exact case');
+    assert.deepEqual(map['bi_header_hideSearchPlaceholder'], ['.nav-search-input'],
+      'placeholder-hiding rule must map to .nav-search-input');
     assert.ok(map['bi_header_hideAccountAvatar']?.some((s) => s.includes('.header-avatar-unlogin-wrap')),
       'overseas unlogin avatar selector present with exact case');
     assert.ok(map['bi_home_hideCustomerService']?.some((s) => s.includes('.fixed-sidenav-storage')),
       'fixed-sidenav-storage customer service selector present with exact case');
     assert.ok(map['bi_video_hidechargebutton']?.some((s) => s.includes('.charge-btn')),
       'modern charge-btn selector present');
+    assert.ok(map['bi_search_hideTabs']?.includes('.search-page-wrapper .search-tabs'),
+      'search tabs selector present with exact case');
     assert.ok(map['bi_live_hideGiftBar']?.some((s) => s.includes('#gift-control-vm')),
       'live gift bar selector present with exact case');
     assert.ok(map['bi_space_hideBanner']?.some((s) => s.includes('.header-toutu')),
@@ -162,6 +166,31 @@ describe('parseSelectorsByOption synthetic edge cases', () => {
       'html[data-zm-g] a, a { display: none; }'
     );
     assert.deepEqual(map.g, ['a']);
+  });
+
+  it('includes placeholder-hiding rules (color: transparent / opacity: 0) and ignores non-hide placeholder rules', () => {
+    const css = [
+      'html[data-zm-ph_transparent] .nav-search-input::placeholder { color: transparent !important; }',
+      'html[data-zm-ph_opacity] .search-box::placeholder { opacity: 0 !important; }',
+      'html[data-zm-ph_webkit] .old-input::-webkit-input-placeholder { color: transparent; opacity: 0; }',
+      'html[data-zm-ph_opacity_plain] .plain-input::placeholder { opacity: 0; }',
+      'html[data-zm-ph_italic] .styled-input::placeholder { font-style: italic; color: #999; }',
+      'html[data-zm-ph_partial_opacity] .dim-input::placeholder { opacity: 0.5; }',
+      'html[data-zm-ph_bg_transparent] .bg-input::placeholder { background-color: transparent; }',
+      'html[data-zm-ph_fill_opacity] .svg-input::placeholder { fill-opacity: 0; }',
+      'html[data-zm-ph_not_placeholder] .other-el { opacity: 0 !important; color: transparent !important; }',
+    ].join('\n');
+
+    const map = parseSelectorsByOption(css);
+    assert.deepEqual(map.ph_transparent, ['.nav-search-input']);
+    assert.deepEqual(map.ph_opacity, ['.search-box']);
+    assert.deepEqual(map.ph_webkit, ['.old-input']);
+    assert.deepEqual(map.ph_opacity_plain, ['.plain-input']);
+    assert.equal(map.ph_italic, undefined, 'non-hide placeholder styling must be ignored');
+    assert.equal(map.ph_partial_opacity, undefined, 'opacity: 0.5 must not be treated as hidden');
+    assert.equal(map.ph_bg_transparent, undefined, 'background-color: transparent must not match color: transparent');
+    assert.equal(map.ph_fill_opacity, undefined, 'fill-opacity: 0 must not match opacity: 0');
+    assert.equal(map.ph_not_placeholder, undefined, 'opacity: 0 on non-placeholder rules must remain excluded');
   });
 
   it('returns an empty map for empty, nullish or invalid input', () => {

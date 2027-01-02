@@ -121,19 +121,20 @@ describe('Bilibili stylesheet & storage static guardrails', () => {
     assert.deepEqual(nested, [], `nested :has() found: ${nested.join(', ')}`);
   });
 
-  it('matches all 77 Bilibili options in popup/popup.js 1-to-1 with exact casing', () => {
+  it('matches all 87 Bilibili options in popup/popup.js 1-to-1 with exact casing', () => {
     const popupKeys = extractBilibiliPopupOptionIds().sort();
     const cssKeys = Object.keys(parseSelectorsByOption(BI_CSS)).sort();
-    assert.equal(popupKeys.length, 77, `expected 77 Bilibili popup options, got ${popupKeys.length}`);
+    assert.equal(popupKeys.length, 87, `expected 87 Bilibili popup options, got ${popupKeys.length}`);
     assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Bilibili options 1-to-1 (case-sensitive)');
   });
 
-  it('orders categories with Global first across 7 categories and enables inspector', () => {
+  it('orders categories with Global first across 8 categories and enables inspector', () => {
     assert.deepEqual(extractBilibiliCategoryNames(), [
       'Global',
       'Home',
       'Header',
       'Video',
+      'Search',
       'Live',
       'Space',
       'Dynamic',
@@ -222,8 +223,9 @@ describe('Bilibili ZenMode browser behavior', () => {
   }
 
   it('Chromium accepts every CSS rule block in sites/bilibili/styles.css without dropping any', async () => {
-    // 77 hide rule blocks + 1 margin-top layout helper block for bi_home_hideHeaderChannels = 78
-    const expectedBlocks = Object.keys(parseSelectorsByOption(BI_CSS)).length + 1;
+    // 87 hide/placeholder rule blocks + 1 margin-top helper (bi_home_hideHeaderChannels)
+    // + 2 compact bar layout/contrast helpers (bi_header_hideHeaderBanner) = 90
+    const expectedBlocks = Object.keys(parseSelectorsByOption(BI_CSS)).length + 3;
     await withFixturePage('<div id="stub"></div>', async ({ evalPage }) => {
       const ruleCount = await evalPage(`document.styleSheets[0].cssRules.length`);
       assert.equal(ruleCount, expectedBlocks, `expected ${expectedBlocks} valid CSSStyleRules, got ${ruleCount}`);
@@ -1306,13 +1308,18 @@ describe('Bilibili ZenMode browser behavior', () => {
             <div class="left-entry__item"><a href="//www.bilibili.com/en">Home</a></div>
             <div class="left-entry__item"><a href="//www.bilibili.com/en/anime">Anime</a></div>
           </div>
-          <div class="center-search-container"><input value="SECRET_SEARCH_QUERY"></div>
+          <div class="center-search-container">
+            <input value="SECRET_SEARCH_QUERY">
+            <div class="search-panel">SECRET_SUGGESTION_KEYWORD</div>
+          </div>
           <div class="right-entry">
-            <div class="right-entry__item overseas-vip-entry">VIP</div>
-            <div class="right-entry__item"><a href="//space.bilibili.com/99887766">SECRET_USERNAME</a></div>
+            <div class="right-entry__item overseas-vip-entry">VIP<span class="red-num">3</span></div>
+            <div class="right-entry__item"><a href="//space.bilibili.com/99887766">SECRET_USERNAME</a><span class="red-dot"></span></div>
           </div>
         </div>
+        <div class="bili-header__banner">SECRET_BANNER_ALT</div>
       </div>
+      <div class="login-panel-popover">SECRET_LOGIN_PROMPT</div>
       <div class="bpx-player-container">
         <div class="bpx-player-dm-wrap">SECRET_DANMU</div>
         <div class="bpx-player-cmd-dm-wrap">CMD</div>
@@ -1351,6 +1358,26 @@ describe('Bilibili ZenMode browser behavior', () => {
         <div class="bili-dyn-list__item"><div class="bili-dyn-card-goods"></div></div>
         <aside class="right"></aside>
       </div>
+      <div class="search-header">
+        <div class="search-tabs">SECRET_SEARCH_TAB</div>
+        <div class="search-conditions"></div>
+      </div>
+      <div class="search-page-wrapper">
+        <div class="activity-banner"></div>
+        <div class="brand-ad-list"></div>
+        <div class="search-page-all">
+          <div class="live-room-card"></div>
+          <div class="media-card"></div>
+          <div class="user-card"></div>
+          <div class="bili-video-card">
+            <div class="bili-video-card__info--tit">SECRET_CARD_TITLE</div>
+            <div class="bili-video-card__stats--left"><span class="bili-video-card__stats--item">1.2万</span></div>
+          </div>
+          <div class="bili-video-card">
+            <div class="bili-video-card__info--ad">Ad</div>
+          </div>
+        </div>
+      </div>
     `;
 
     await withFixturePage(richDom, async ({ evalPage }) => {
@@ -1386,8 +1413,18 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.equal(res.dom.header.leftItemCount, 2);
       assert.equal(res.dom.header.rightItemCount, 2);
       assert.equal(res.dom.header.searchBarDisplay, 'block');
+      assert.equal(res.dom.header.bannerDisplay, 'block');
+      assert.equal(res.dom.header.searchSuggestionsDisplay, 'block');
+      assert.equal(res.dom.header.loginPopoverDisplay, 'block');
+      assert.equal(res.dom.header.unreadBadgeCount, 2);
       assert.equal(res.dom.video.endingScreenDisplay, 'none');
       assert.equal(res.dom.video.recommendedCount, 1);
+      assert.equal(res.dom.search.tabsDisplay, 'block');
+      assert.equal(res.dom.search.conditionsDisplay, 'block');
+      assert.equal(res.dom.search.adCount, 3);
+      assert.equal(res.dom.search.nonVideoCardCount, 3);
+      assert.equal(res.dom.search.videoCardCount, 2);
+      assert.equal(res.dom.search.cardStatsDisplay, 'block');
       assert.equal(res.dom.live.giftBarDisplay, 'block');
       assert.equal(res.dom.space.bannerDisplay, 'block');
       assert.equal(res.dom.dynamic.itemCount, 2);
@@ -1397,6 +1434,11 @@ describe('Bilibili ZenMode browser behavior', () => {
       for (const secret of [
         'SECRET_VIDEO_TITLE_ABC123',
         'SECRET_SEARCH_QUERY',
+        'SECRET_SUGGESTION_KEYWORD',
+        'SECRET_BANNER_ALT',
+        'SECRET_LOGIN_PROMPT',
+        'SECRET_SEARCH_TAB',
+        'SECRET_CARD_TITLE',
         'SECRET_USERNAME',
         'SECRET_DANMU',
         'SECRET_EMAIL@example.com',
@@ -1471,12 +1513,22 @@ describe('Bilibili ZenMode browser behavior', () => {
           await new Promise((r) => setTimeout(r, 20));
           const cleanLiveStored = { ...storageData.zm_settings_bilibili };
 
-          // Trigger hover preview on a mixed-case new option and check sent selectors
+          // Trigger hover preview on mixed-case options including placeholder & search tabs
           const item = document.querySelector('.option-item[data-full-id="bi_video_hideEndingScreen"]');
           item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
           await new Promise((r) => setTimeout(r, 20));
           const highlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_video_hideEndingScreen');
           const previewHint = item.querySelector('.option-preview-hint').textContent;
+
+          const phItem = document.querySelector('.option-item[data-full-id="bi_header_hideSearchPlaceholder"]');
+          phItem.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 20));
+          const phHighlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_header_hideSearchPlaceholder');
+
+          const stItem = document.querySelector('.option-item[data-full-id="bi_search_hideTabs"]');
+          stItem.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 20));
+          const stHighlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_search_hideTabs');
 
           return {
             siteName: document.getElementById('site-name').textContent,
@@ -1492,6 +1544,8 @@ describe('Bilibili ZenMode browser behavior', () => {
             cleanLiveBottom: cleanLiveStored.bi_live_hideBottomSections,
             highlightSelectors: highlightMsg ? highlightMsg.msg.selectors : null,
             previewHint,
+            phHighlightSelectors: phHighlightMsg ? phHighlightMsg.msg.selectors : null,
+            stHighlightSelectors: stHighlightMsg ? stHighlightMsg.msg.selectors : null,
           };
         })()`,
         awaitPromise: true,
@@ -1503,7 +1557,7 @@ describe('Bilibili ZenMode browser behavior', () => {
       }
       const out = res.result.value;
       assert.equal(out.siteName, 'bilibili');
-      assert.deepEqual(out.categoryTitles, ['Global', 'Home', 'Header', 'Video', 'Live', 'Space', 'Dynamic']);
+      assert.deepEqual(out.categoryTitles, ['Global', 'Home', 'Header', 'Video', 'Search', 'Live', 'Space', 'Dynamic']);
       assert.equal(out.pickHidden, false, 'Pick button must be visible when inspector: true');
       assert.deepEqual(out.presetButtons, [
         { id: 'cleanWatch', label: 'Clean Watch' },
@@ -1511,8 +1565,10 @@ describe('Bilibili ZenMode browser behavior', () => {
         { id: 'cleanLive', label: 'Clean Live' },
         { id: 'minimalFocus', label: 'Minimal Focus' },
       ]);
-      assert.ok(out.subgroupCount >= 12, `expected >= 12 subgroup headers, got ${out.subgroupCount}`);
+      assert.ok(out.subgroupCount >= 15, `expected >= 15 subgroup headers, got ${out.subgroupCount}`);
       assert.deepEqual(out.indentedIds, [
+        'bi_header_hideSearchPlaceholder',
+        'bi_header_hideSearchSuggestions',
         'bi_video_hidedanmuinput',
         'bi_video_hideCommentInput',
         'bi_video_hideCommentReplies',
@@ -1532,6 +1588,12 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.equal(out.cleanLiveBottom, true);
       assert.deepEqual(out.highlightSelectors, ['.bpx-player-ending-wrap']);
       assert.equal(out.previewHint, 'Highlighted');
+      assert.deepEqual(out.phHighlightSelectors, ['.nav-search-input']);
+      assert.deepEqual(out.stHighlightSelectors, [
+        '.search-header .search-tabs',
+        '.search-layout .search-tabs',
+        '.search-page-wrapper .search-tabs',
+      ]);
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
     }
@@ -1674,6 +1736,289 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.notEqual(snap.video?.activityBannerDisplay, null, 'DebugSnapshot must detect .video-resource-list');
       assert.notEqual(snap.live?.pkDisplay, null, 'DebugSnapshot must detect #anchor-team-pk-vm');
       assert.notEqual(snap.live?.giftBarDisplay, null, 'DebugSnapshot must detect #gift-menu-vm');
+    });
+  });
+
+  it('Header (#66 BH1-BH5): hides banner with compact bar contrast, placeholder, suggestions, login popovers, and unread badges without unintended bleed', async () => {
+    const header66Fixture = `
+      <style>
+        .bili-header.bili-header--large .bili-header__bar { position: absolute; background: transparent; color: rgb(255, 255, 255); }
+        .bili-header .left-entry a, .bili-header .right-entry a { color: rgb(255, 255, 255); }
+        .bili-header .right-entry .header-upload-entry a { color: rgb(255, 255, 255); background: rgb(251, 114, 153); }
+        .bili-header .right-entry .red-num { color: rgb(255, 255, 255); background: rgb(250, 90, 87); }
+        .bili-header .right-entry .header-avatar-unlogin-wrap a { color: rgb(255, 255, 255); background: rgb(0, 174, 236); }
+        .nav-search-input::placeholder { color: rgb(148, 153, 160); opacity: 1; }
+      </style>
+      <div class="bili-header bili-header--large">
+        <div id="bh-bar" class="bili-header__bar">
+          <ul class="left-entry">
+            <li><a id="bh-left-link" href="//www.bilibili.com/">首页</a></li>
+            <li><span id="bh-left-span" class="entry-title">番剧</span></li>
+          </ul>
+          <div id="bh-search-wrap" class="center-search-container">
+            <input id="bh-search-input" class="nav-search-input" placeholder="Hot trending query">
+            <div id="bh-trending" class="trending">Trending</div>
+            <div id="bh-search-panel" class="search-panel">
+              <div id="bh-panel-trending" class="trending">Panel Trending</div>
+            </div>
+            <div id="bh-nav-search-panel" class="nav-search-panel">Nav Panel</div>
+            <div id="bh-popover-search-panel" class="search-panel-popover">Popover Panel</div>
+          </div>
+          <ul class="right-entry">
+            <li id="bh-unlogin-avatar" class="header-avatar-unlogin-wrap"><a id="bh-login-trigger">登录</a></li>
+            <li id="bh-msg-item">
+              <a id="bh-msg-link" href="//message.bilibili.com/">消息</a>
+              <span id="bh-badge-num" class="red-num">3</span>
+              <span id="bh-badge-msg" class="red-num--message">2</span>
+              <span id="bh-badge-point" class="red-point"></span>
+              <span id="bh-badge-dot" class="red-dot"></span>
+              <div class="message-entry"><span id="bh-badge-msg-inner" class="message-inner-list__item--num">5</span></div>
+            </li>
+            <li id="bh-dyn-item">
+              <a id="bh-dyn-link" href="//t.bilibili.com/">动态</a>
+              <span id="bh-badge-dyn" class="red-num--dynamic">1</span>
+            </li>
+            <li id="bh-upload-item" class="header-upload-entry"><a id="bh-upload-link" href="//member.bilibili.com/platform/upload">投稿</a></li>
+          </ul>
+        </div>
+        <div id="bh-banner" class="bili-header__banner">Banner Artwork</div>
+        <div id="bh-channel" class="bili-header__channel">Channel Row</div>
+      </div>
+      <div class="bili-header" id="bh-has-banner-hdr">
+        <div id="bh-has-banner-bar" class="bili-header__bar"><span id="bh-hb-span" class="mini-header__title">Home</span></div>
+        <div id="bh-banner-alt" class="bili-header__banner">Alt Banner</div>
+      </div>
+      <div id="bh-outside-badge" class="red-num">9</div>
+      <div id="bh-lp-1" class="login-panel-popover">Login Popover</div>
+      <div id="bh-lp-2" class="login-tip">Login Tip</div>
+      <div id="bh-lp-3" class="login-tip-content">Login Tip Content</div>
+      <div id="bh-lp-4" class="vip-login-tip">VIP Login Tip</div>
+      <div id="bh-lp-5" class="unlogin-popover">Unlogin Popover</div>
+      <div id="bh-lp-6" class="bili-mini-mask">Mini Mask</div>
+      <div id="bh-lp-7" class="bili-mini-login-wrapper">Mini Login</div>
+    `;
+
+    await withFixturePage(header66Fixture, async ({ evalPage }) => {
+      // BH1: Banner & compact bar contrast
+      const bannerRes = await evalPage(`(() => {
+        const before = {
+          banner: vis('#bh-banner'),
+          bannerAlt: vis('#bh-banner-alt'),
+          channel: vis('#bh-channel'),
+          barPos: getComputedStyle(document.querySelector('#bh-bar')).position,
+          leftColor: getComputedStyle(document.querySelector('#bh-left-link')).color,
+        };
+        document.documentElement.setAttribute('data-zm-bi_header_hideHeaderBanner', 'true');
+        const after = {
+          banner: vis('#bh-banner'),
+          bannerAlt: vis('#bh-banner-alt'),
+          channel: vis('#bh-channel'),
+          barPos: getComputedStyle(document.querySelector('#bh-bar')).position,
+          barBg: getComputedStyle(document.querySelector('#bh-bar')).backgroundColor,
+          barShadow: getComputedStyle(document.querySelector('#bh-bar')).boxShadow,
+          hbBarPos: getComputedStyle(document.querySelector('#bh-has-banner-bar')).position,
+          hbTextColor: getComputedStyle(document.querySelector('#bh-hb-span')).color,
+          leftColor: getComputedStyle(document.querySelector('#bh-left-link')).color,
+          leftSpanColor: getComputedStyle(document.querySelector('#bh-left-span')).color,
+          rightColor: getComputedStyle(document.querySelector('#bh-msg-link')).color,
+          uploadColor: getComputedStyle(document.querySelector('#bh-upload-link')).color,
+          badgeColor: getComputedStyle(document.querySelector('#bh-badge-num')).color,
+          loginColor: getComputedStyle(document.querySelector('#bh-login-trigger')).color,
+        };
+        document.documentElement.removeAttribute('data-zm-bi_header_hideHeaderBanner');
+        return { before, after };
+      })()`);
+      assert.equal(bannerRes.before.banner, true);
+      assert.equal(bannerRes.before.bannerAlt, true);
+      assert.equal(bannerRes.before.barPos, 'absolute');
+      assert.equal(bannerRes.after.banner, false);
+      assert.equal(bannerRes.after.bannerAlt, false);
+      assert.equal(bannerRes.after.channel, true);
+      assert.equal(bannerRes.after.barPos, 'relative');
+      assert.equal(bannerRes.after.barBg, 'rgb(255, 255, 255)');
+      assert.notEqual(bannerRes.after.barShadow, 'none');
+      assert.equal(bannerRes.after.hbBarPos, 'relative');
+      assert.equal(bannerRes.after.hbTextColor, 'rgb(24, 25, 28)');
+      assert.equal(bannerRes.after.leftColor, 'rgb(24, 25, 28)');
+      assert.equal(bannerRes.after.leftSpanColor, 'rgb(24, 25, 28)');
+      assert.equal(bannerRes.after.rightColor, 'rgb(24, 25, 28)');
+      assert.equal(bannerRes.after.uploadColor, 'rgb(255, 255, 255)');
+      assert.equal(bannerRes.after.badgeColor, 'rgb(255, 255, 255)');
+      assert.equal(bannerRes.after.loginColor, 'rgb(255, 255, 255)');
+
+      // BH2: Search placeholder
+      const phRes = await evalPage(`(() => {
+        const inp = document.querySelector('#bh-search-input');
+        const before = {
+          color: getComputedStyle(inp, '::placeholder').color,
+          opacity: getComputedStyle(inp, '::placeholder').opacity,
+        };
+        document.documentElement.setAttribute('data-zm-bi_header_hideSearchPlaceholder', 'true');
+        const after = {
+          color: getComputedStyle(inp, '::placeholder').color,
+          opacity: getComputedStyle(inp, '::placeholder').opacity,
+          inputVisible: vis('#bh-search-input'),
+        };
+        document.documentElement.removeAttribute('data-zm-bi_header_hideSearchPlaceholder');
+        return { before, after };
+      })()`);
+      assert.equal(phRes.before.opacity, '1');
+      assert.equal(phRes.after.color, 'rgba(0, 0, 0, 0)');
+      assert.equal(phRes.after.opacity, '0');
+      assert.equal(phRes.after.inputVisible, true);
+
+      // BH3-BH5: Suggestions, Login Popovers, Unread Badges
+      const checks = [
+        ['bi_header_hideSearchSuggestions', ['#bh-trending', '#bh-search-panel', '#bh-panel-trending', '#bh-nav-search-panel', '#bh-popover-search-panel']],
+        ['bi_header_hideLoginPopover', ['#bh-lp-1', '#bh-lp-2', '#bh-lp-3', '#bh-lp-4', '#bh-lp-5', '#bh-lp-6', '#bh-lp-7']],
+        ['bi_header_hideUnreadBadges', ['#bh-badge-num', '#bh-badge-msg', '#bh-badge-dyn', '#bh-badge-point', '#bh-badge-dot', '#bh-badge-msg-inner']],
+      ];
+      const allTargets = [
+        ...checks.flatMap(([, sels]) => sels),
+        '#bh-search-wrap', '#bh-search-input',
+        '#bh-unlogin-avatar', '#bh-login-trigger',
+        '#bh-msg-link', '#bh-dyn-link', '#bh-outside-badge',
+      ];
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+    });
+  });
+
+  it('Search (#66 BS1-BS5): hides tabs, conditions, ads, non-video cards in All results, and card stats without bleeding into Home, Video, dedicated tabs, or duration', async () => {
+    const search66Fixture = `
+      <div class="search-header">
+        <div id="bs-tabs-hdr" class="search-tabs">Tabs Header</div>
+        <div id="bs-cond-hdr" class="search-conditions">Cond Header</div>
+      </div>
+      <div class="search-layout">
+        <div id="bs-tabs-layout" class="search-tabs">Tabs Layout</div>
+        <div id="bs-cond-layout" class="search-conditions">Cond Layout</div>
+      </div>
+      <div class="search-page-wrapper">
+        <div id="bs-tabs-wrap" class="search-tabs">Tabs Wrapper</div>
+        <div id="bs-cond-wrap" class="search-conditions">Cond Wrapper</div>
+        <div id="bs-ad-banner" class="activity-banner">Banner Ad</div>
+        <div id="bs-ad-activity" class="search-activity">Activity Ad</div>
+        <div id="bs-ad-brand" class="brand-ad-list">Brand Ad List</div>
+        <div id="bs-ad-game" class="activity-game-list">Game Activity List</div>
+        <div id="bs-ad-card-1" class="bili-video-card"><div id="bs-ad-info-1" class="bili-video-card__info--ad">Ad Tag</div></div>
+        <div id="bs-ad-card-2" class="bili-video-card"><div id="bs-ad-info-2" class="bili-video-card__info--creative-ad">Creative Ad</div></div>
+        <div id="bs-ad-item-1" class="video-list-item"><div class="bili-video-card__info--ad">Item Ad</div></div>
+        <div id="bs-ad-item-2" class="video-list-item"><div class="bili-video-card__info--creative-ad">Item Creative Ad</div></div>
+        <div class="search-page-all">
+          <div id="bs-all-live-1" class="live-room-card">Live 1</div>
+          <div id="bs-all-live-2" class="bili-live-card">Live 2</div>
+          <div id="bs-all-live-3" class="live-list">Live List</div>
+          <div id="bs-all-live-4" class="live-room-list">Live Room List</div>
+          <div id="bs-all-media-1" class="media-card">Media 1</div>
+          <div id="bs-all-media-2" class="media-list">Media List</div>
+          <div id="bs-all-media-3" class="bangumi-pgc-list">Bangumi List</div>
+          <div id="bs-all-user-1" class="user-card">User 1</div>
+          <div id="bs-all-user-2" class="user-list">User List</div>
+          <div id="bs-all-user-3" class="b-user-video-card">User Video Card</div>
+          <div class="video-list">
+            <div id="bs-grid-ad-col" class="col_3">
+              <div id="bs-grid-ad-card" class="bili-video-card">
+                <a href="//cm.bilibili.com/cm/api/fees/pc/sync/v2">Promo</a>
+                <div id="bs-grid-ad-badge" class="bili-video-card__stats--ad">广告</div>
+              </div>
+            </div>
+            <div id="bs-grid-live-col" class="col_3">
+              <div id="bs-grid-live-card" class="bili-video-card">
+                <a href="//live.bilibili.com/545068">Live Room</a>
+                <div class="v-inline-live-player"></div>
+              </div>
+            </div>
+            <div id="bs-normal-col" class="col_3">
+              <div id="bs-normal-card" class="bili-video-card">
+                <a href="//www.bilibili.com/video/BV1test/">Normal Video</a>
+                <div class="bili-video-card__stats">
+                  <div id="bs-stats-left" class="bili-video-card__stats--left">
+                    <span id="bs-stats-item" class="bili-video-card__stats--item">1.2万</span>
+                  </div>
+                  <span id="bs-stats-duration" class="bili-video-card__stats__duration">12:34</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="search-page-live">
+          <div id="bs-tab-live" class="live-room-card">Dedicated Live Tab</div>
+        </div>
+        <div class="search-page-bangumi">
+          <div id="bs-tab-bangumi" class="media-card">Dedicated Bangumi Tab</div>
+        </div>
+        <div class="search-page-upuser">
+          <div id="bs-tab-user" class="user-card">Dedicated User Tab</div>
+        </div>
+      </div>
+      <main class="bili-feed4-layout">
+        <div id="bs-home-card" class="bili-video-card">
+          <div id="bs-home-stats-left" class="bili-video-card__stats--left">
+            <span id="bs-home-stats-item" class="bili-video-card__stats--item">99万</span>
+          </div>
+          <span id="bs-home-duration" class="bili-video-card__stats__duration">05:00</span>
+        </div>
+        <div id="bs-home-live" class="live-room-card">Home Live</div>
+      </main>
+    `;
+
+    await withFixturePage(search66Fixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_search_hideTabs', ['#bs-tabs-hdr', '#bs-tabs-layout', '#bs-tabs-wrap']],
+        ['bi_search_hideConditions', ['#bs-cond-hdr', '#bs-cond-layout', '#bs-cond-wrap']],
+        ['bi_search_hideAds', [
+          '#bs-ad-banner', '#bs-ad-activity', '#bs-ad-brand', '#bs-ad-game',
+          '#bs-ad-card-1', '#bs-ad-info-1', '#bs-ad-card-2', '#bs-ad-info-2',
+          '#bs-ad-item-1', '#bs-ad-item-2',
+          '#bs-grid-ad-col', '#bs-grid-ad-card', '#bs-grid-ad-badge',
+        ]],
+        ['bi_search_hideNonVideoCards', [
+          '#bs-all-live-1', '#bs-all-live-2', '#bs-all-live-3', '#bs-all-live-4',
+          '#bs-all-media-1', '#bs-all-media-2', '#bs-all-media-3',
+          '#bs-all-user-1', '#bs-all-user-2', '#bs-all-user-3',
+          '#bs-grid-live-col', '#bs-grid-live-card',
+        ]],
+        ['bi_search_hideCardStats', ['#bs-stats-left', '#bs-stats-item']],
+        ['bi_global_hideAllAds', [
+          '#bs-ad-banner', '#bs-ad-activity', '#bs-ad-brand', '#bs-ad-game',
+          '#bs-ad-card-1', '#bs-ad-info-1', '#bs-ad-info-2',
+          '#bs-grid-ad-col', '#bs-grid-ad-card', '#bs-grid-ad-badge',
+        ]],
+      ];
+      const allTargets = [
+        ...new Set([
+          ...checks.flatMap(([, sels]) => sels),
+          '#bs-normal-col', '#bs-normal-card', '#bs-stats-duration',
+          '#bs-tab-live', '#bs-tab-bangumi', '#bs-tab-user',
+          '#bs-home-card', '#bs-home-stats-left', '#bs-home-stats-item', '#bs-home-duration', '#bs-home-live',
+        ]),
+      ];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
     });
   });
 });

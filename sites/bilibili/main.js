@@ -72,6 +72,10 @@
         leftItemCount: leftItems,
         rightItemCount: rightItems,
         searchBarDisplay: this.displayOf(document.querySelector('.center-search-container')),
+        bannerDisplay: this.displayOf(document.querySelector('.bili-header .bili-header__banner, .bili-header__banner')),
+        searchSuggestionsDisplay: this.displayOf(document.querySelector('.search-panel, .nav-search-panel, .search-panel-popover, .center-search-container .trending')),
+        loginPopoverDisplay: this.displayOf(document.querySelector('.login-panel-popover, .login-tip, .login-tip-content, .vip-login-tip, .unlogin-popover, .bili-mini-mask, .bili-mini-login-wrapper')),
+        unreadBadgeCount: document.querySelectorAll('.right-entry .red-num, .right-entry .red-num--message, .right-entry .red-num--dynamic, .right-entry .red-point, .right-entry .red-dot, .right-entry .message-entry .message-inner-list__item--num').length,
       };
 
       const hasVideo = pageType === 'video' || Boolean(document.querySelector('.bpx-player-container, #viewbox_report, #arc_toolbar_report'));
@@ -135,7 +139,34 @@
         goodsOrAdCount,
       } : null;
 
-      return { subdomain, pageType, localeVariant, header, video, live, space, dynamic };
+      const hasSearch = pageType === 'search' || Boolean(document.querySelector('.search-page-wrapper, .search-header, .search-layout'));
+      const search = hasSearch ? {
+        tabsDisplay: this.displayOf(document.querySelector('.search-header .search-tabs, .search-layout .search-tabs, .search-page-wrapper .search-tabs')),
+        conditionsDisplay: this.displayOf(document.querySelector('.search-header .search-conditions, .search-layout .search-conditions, .search-page-wrapper .search-conditions')),
+        adCount: document.querySelectorAll([
+          '.search-page-wrapper .activity-banner',
+          '.search-page-wrapper .search-activity',
+          '.search-page-wrapper .brand-ad-list',
+          '.search-page-wrapper .activity-game-list',
+          '.search-page-wrapper .bili-video-card:has(.bili-video-card__info--ad)',
+          '.search-page-wrapper .bili-video-card:has(.bili-video-card__info--creative-ad)',
+          '.search-page-wrapper .bili-video-card:has(.bili-video-card__stats--ad)',
+          '.search-page-wrapper .bili-video-card:has(a[href*="cm.bilibili.com"])',
+        ].join(',')).length,
+        nonVideoCardCount: document.querySelectorAll([
+          '.search-page-wrapper .search-page-all .live-room-card',
+          '.search-page-wrapper .search-page-all .bili-live-card',
+          '.search-page-wrapper .search-page-all .bili-video-card:has(a[href*="//live.bilibili.com/"])',
+          '.search-page-wrapper .search-page-all .bili-video-card:has(.v-inline-live-player)',
+          '.search-page-wrapper .search-page-all .media-card',
+          '.search-page-wrapper .search-page-all .user-card',
+          '.search-page-wrapper .search-page-all .b-user-video-card',
+        ].join(',')).length,
+        videoCardCount: document.querySelectorAll('.search-page-wrapper .bili-video-card').length,
+        cardStatsDisplay: this.displayOf(document.querySelector('.search-page-wrapper .bili-video-card .bili-video-card__stats--left, .search-page-wrapper .bili-video-card .bili-video-card__stats--item')),
+      } : null;
+
+      return { subdomain, pageType, localeVariant, header, video, search, live, space, dynamic };
     },
   };
 
