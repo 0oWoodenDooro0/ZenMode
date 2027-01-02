@@ -94,6 +94,25 @@ function isProcessAlive(proc) {
   return Boolean(proc && proc.exitCode === null && proc.signalCode === null);
 }
 
+function killProcessGroup(proc, signal) {
+  if (!proc?.pid) return;
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-proc.pid, signal);
+      return;
+    } catch {
+      // Process group already gone; fall through to direct kill if needed.
+    }
+  }
+  if (isProcessAlive(proc)) {
+    try {
+      proc.kill(signal);
+    } catch {
+      // Already exited.
+    }
+  }
+}
+
 async function stopChrome(proc, signal, timeoutMs) {
   if (!isProcessAlive(proc)) return;
   let timer;
@@ -117,7 +136,12 @@ async function stopChrome(proc, signal, timeoutMs) {
 
 export async function launchCdpBrowser({ tempPrefix = 'zm-test-', chromeBin } = {}) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), tempPrefix));
-  const cleanupDir = () => fs.rmSync(userDataDir, { recursive: true, force: true });
+  const cleanupDir = () => fs.promises.rm(userDataDir, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 
   let chrome;
   try {
@@ -130,9 +154,12 @@ export async function launchCdpBrowser({ tempPrefix = 'zm-test-', chromeBin } = 
       '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       'about:blank',
-    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    ], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      detached: process.platform !== 'win32',
+    });
   } catch (err) {
-    cleanupDir();
+    await cleanupDir();
     throw err;
   }
 
@@ -180,7 +207,8 @@ export async function launchCdpBrowser({ tempPrefix = 'zm-test-', chromeBin } = 
   } catch (err) {
     cdp?.close();
     await stopChrome(chrome, 'SIGKILL', 1000);
-    cleanupDir();
+    killProcessGroup(chrome, 'SIGKILL');
+    await cleanupDir();
     throw err;
   }
 
@@ -195,8 +223,11 @@ export async function launchCdpBrowser({ tempPrefix = 'zm-test-', chromeBin } = 
     }
     cdp.close();
     await stopChrome(chrome, 'SIGTERM', 3000);
-    if (isProcessAlive(chrome)) chrome.kill('SIGKILL');
-    cleanupDir();
+    if (isProcessAlive(chrome)) {
+      await stopChrome(chrome, 'SIGKILL', 1000);
+    }
+    killProcessGroup(chrome, 'SIGKILL');
+    await cleanupDir();
   }
 
   return { cdp, chrome, userDataDir, close };
