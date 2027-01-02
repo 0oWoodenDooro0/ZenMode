@@ -19,18 +19,16 @@ describe('findChromeBinary', () => {
     assert.equal(bin, '/opt/custom/chrome');
   });
 
-  it('falls through to the first existing candidate in documented order', () => {
-    const existing = new Set(['/usr/bin/google-chrome', '/usr/bin/chromium']);
+  it('prefers /usr/bin/chromium over google-chrome candidates for --load-extension support', () => {
+    const existing = new Set(['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium']);
     const bin = findChromeBinary({ env: {}, existsSync: (p) => existing.has(p) });
-    assert.equal(bin, '/usr/bin/google-chrome');
+    assert.equal(bin, '/usr/bin/chromium');
   });
 
-  it('uses /usr/bin/chromium when no google-chrome candidate exists', () => {
-    const bin = findChromeBinary({
-      env: {},
-      existsSync: (p) => p === '/usr/bin/chromium',
-    });
-    assert.equal(bin, '/usr/bin/chromium');
+  it('falls back to google-chrome when no chromium candidate exists', () => {
+    const existing = new Set(['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome']);
+    const bin = findChromeBinary({ env: {}, existsSync: (p) => existing.has(p) });
+    assert.equal(bin, '/usr/bin/google-chrome-stable');
   });
 
   it('throws when no candidate binary exists', () => {

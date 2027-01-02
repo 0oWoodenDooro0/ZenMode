@@ -30,10 +30,10 @@ export const VIS_HELPER_JS = `
 export function findChromeBinary({ env = process.env, existsSync = fs.existsSync } = {}) {
   const candidates = [
     env.CHROME_BIN,
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/google-chrome',
   ].filter(Boolean);
   for (const bin of candidates) {
     if (existsSync(bin)) return bin;
