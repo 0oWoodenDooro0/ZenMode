@@ -37,16 +37,25 @@ export function writeMatrixReport({
   const jsonPath = path.join(runDir, 'results.json');
   fs.writeFileSync(jsonPath, JSON.stringify(summary, null, 2));
 
+  const sites = Array.from(new Set(cases.map((c) => c.site || c.snapshot?.site || 'youtube')));
+  const isMultiSite = sites.length > 1 || (sites.length === 1 && sites[0] !== 'youtube');
+  const reportHeading = isMultiSite
+    ? `ZenMode Multi-Session Matrix (${sites.join(', ')})`
+    : 'ZenMode Multi-Session YouTube Matrix';
+
   const sessionKeys = sessions.map((s) => `${s.browser}:${s.profile}`);
   const rowOrder = [];
   const rowSeen = new Set();
   const cellMap = new Map();
 
   for (const item of cases) {
-    const rowKey = `${item.routeId}::${item.presetId}`;
+    const site = item.site || item.snapshot?.site || 'youtube';
+    const rowKey = isMultiSite
+      ? `${site}::${item.routeId}::${item.presetId}`
+      : `${item.routeId}::${item.presetId}`;
     if (!rowSeen.has(rowKey)) {
       rowSeen.add(rowKey);
-      rowOrder.push({ routeId: item.routeId, presetId: item.presetId, rowKey });
+      rowOrder.push({ site, routeId: item.routeId, presetId: item.presetId, rowKey });
     }
     cellMap.set(`${rowKey}::${item.sessionKey}`, item);
   }
@@ -56,7 +65,7 @@ export function writeMatrixReport({
     .join('');
 
   const matrixRows = rowOrder
-    .map(({ routeId, presetId, rowKey }) => {
+    .map(({ site, routeId, presetId, rowKey }) => {
       const hasFail = sessionKeys.some((sk) => cellMap.get(`${rowKey}::${sk}`)?.status === 'fail');
       const cells = sessionKeys
         .map((sk) => {
@@ -87,8 +96,11 @@ export function writeMatrixReport({
           </td>`;
         })
         .join('');
+      const siteTagHtml = isMultiSite
+        ? `<div class="site-tag">${escapeHtml(site)}</div>`
+        : '';
       return `<tr data-row-status="${hasFail ? 'fail' : 'pass'}">
-        <th class="row-label"><div class="route-name">${escapeHtml(routeId)}</div><div class="preset-name">${escapeHtml(presetId)}</div></th>
+        <th class="row-label">${siteTagHtml}<div class="route-name">${escapeHtml(routeId)}</div><div class="preset-name">${escapeHtml(presetId)}</div></th>
         ${cells}
       </tr>`;
     })
@@ -107,8 +119,12 @@ export function writeMatrixReport({
                 return `<li><code>${escapeHtml(d.field)}</code> — ${vals}</li>`;
               })
               .join('');
+            const diffHeading =
+              isMultiSite || diff.site
+                ? `${diff.site || 'youtube'} / ${diff.routeId} / ${diff.presetId}`
+                : `${diff.routeId} / ${diff.presetId}`;
             return `<div class="diff-card">
-              <h3>${escapeHtml(diff.routeId)} / ${escapeHtml(diff.presetId)}</h3>
+              <h3>${escapeHtml(diffHeading)}</h3>
               <ul>${rows}</ul>
             </div>`;
           })
@@ -137,6 +153,7 @@ export function writeMatrixReport({
     th, td { border: 1px solid var(--border); padding: 10px; vertical-align: top; text-align: left; }
     thead th { background: #1d2230; position: sticky; top: 0; z-index: 1; font-size: 13px; }
     .row-label { width: 170px; background: #151924; }
+    .site-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #262e42; color: #c7d2fe; margin-bottom: 4px; }
     .route-name { font-weight: 700; font-size: 14px; }
     .preset-name { color: var(--muted); font-size: 12px; margin-top: 2px; }
     .cell { min-width: 280px; }
@@ -165,7 +182,7 @@ export function writeMatrixReport({
 <body>
   <header>
     <div>
-      <h1>ZenMode Multi-Session YouTube Matrix</h1>
+      <h1>${escapeHtml(reportHeading)}</h1>
       <div class="meta">Started: ${escapeHtml(startedAt)} &middot; Finished: ${escapeHtml(finishedAt)}</div>
     </div>
     <div class="stats">

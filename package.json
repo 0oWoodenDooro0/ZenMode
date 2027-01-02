@@ -21,6 +21,9 @@
     "matrix:login:bilibili:chromium": "node scripts/live-matrix.mjs login --browser chromium --site bilibili --profile",
     "matrix:login:bilibili:firefox": "node scripts/live-matrix.mjs login --browser firefox --site bilibili --profile",
     "matrix:run": "node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 4",
+    "matrix:run:twitch": "node scripts/live-matrix.mjs run --site twitch --browser chromium --concurrency 2",
+    "matrix:run:bilibili": "node scripts/live-matrix.mjs run --site bilibili --browser chromium --concurrency 2",
+    "matrix:run:all": "node scripts/live-matrix.mjs run --site all --browser chromium,firefox --concurrency 4",
     "matrix:run:headed": "node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 2 --headed"
   },
   "devDependencies": {

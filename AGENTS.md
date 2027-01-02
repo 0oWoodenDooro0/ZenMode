@@ -31,9 +31,12 @@ Manifest V3 browser extension providing customizable UI toggles for YouTube, Twi
   node scripts/live-matrix.mjs login --browser chromium --profile acc1 --site twitch
   node scripts/live-matrix.mjs login --browser chromium --profile acc1 --site bilibili
   ```
-- Run the parallel multi-session Chromium + Firefox YouTube matrix:
+- Run the parallel multi-session Chromium + Firefox matrix (`--site` defaults to `youtube`; supports `youtube`, `twitch`, `bilibili`, `all`):
   ```bash
   node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 4
+  node scripts/live-matrix.mjs run --site twitch --browser chromium --concurrency 2
+  node scripts/live-matrix.mjs run --site bilibili --browser chromium --concurrency 2
+  node scripts/live-matrix.mjs run --site all --browser chromium,firefox --concurrency 4
   ```
 
 ## Guardrails

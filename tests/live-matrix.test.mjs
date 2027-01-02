@@ -34,7 +34,21 @@ import {
   runWithConcurrency,
   waitForYouTubeHydration,
 } from '../scripts/lib/browser-driver.mjs';
-import { parseCliArgs } from '../scripts/live-matrix.mjs';
+import { parseCliArgs, buildMultiSiteRunPlan } from '../scripts/live-matrix.mjs';
+import {
+  TWITCH_ROUTES,
+  TWITCH_PRESETS,
+  buildTwitchRunPlan,
+  evaluateTwitchCase,
+  summarizeTwitchLayoutFingerprint,
+} from '../scripts/lib/twitch-matrix.mjs';
+import {
+  BILIBILI_ROUTES,
+  BILIBILI_PRESETS,
+  buildBilibiliRunPlan,
+  evaluateBilibiliCase,
+  summarizeBilibiliLayoutFingerprint,
+} from '../scripts/lib/bilibili-matrix.mjs';
 
 describe('profiles management', () => {
   let tmpRoot;
@@ -3703,6 +3717,773 @@ describe('connectBridge / callBridge puppeteer harness', () => {
       await assert.rejects(() => callBridge(page, channel.port1, 'GET_SNAPSHOT'), /snapshot exploded/);
     } finally {
       closeChannel(channel);
+    }
+  });
+});
+
+describe('twitch matrix planning, assertions, and fingerprint', () => {
+  function makeTwitchSnapshot(overrides = {}) {
+    return {
+      schema: 'zenmode-debug/v1',
+      version: '2.0',
+      site: 'twitch',
+      pathname: '/',
+      htmlAttributes: ['data-zm-site=twitch'],
+      activeSettings: {},
+      dom: {
+        pageType: 'home',
+        header: {
+          present: true,
+          display: 'flex',
+          logoDisplay: 'flex',
+          searchDisplay: 'flex',
+          lunaDisplay: 'flex',
+          bitsDisplay: 'flex',
+          turboDisplay: 'flex',
+          accountDisplay: 'flex',
+          loginButtonsDisplay: 'flex',
+          notificationsDisplay: 'flex',
+          whispersDisplay: 'flex',
+        },
+        sidebar: {
+          present: true,
+          display: 'block',
+          sectionCount: 3,
+          liveSectionDisplay: 'block',
+          viewerCountEls: 5,
+        },
+        home: {
+          carouselDisplay: 'block',
+          mainContentDisplay: 'block',
+          tagCount: 10,
+          signupBannerDisplay: 'block',
+        },
+        browse: {
+          bannerAdDisplay: 'block',
+          tabsDisplay: 'flex',
+          filterBarDisplay: 'flex',
+          cardCount: 12,
+        },
+        stream: {
+          playerDisplay: 'block',
+          titleDisplay: 'block',
+          viewerCountDisplay: 'block',
+          clipBtnDisplay: 'flex',
+          theatreBtnDisplay: 'flex',
+          aboutPanelDisplay: 'block',
+          goalsAndDropsCount: 2,
+        },
+        chat: {
+          leaderboardCount: 1,
+          highlightCount: 1,
+          channelPointsDisplay: 'flex',
+          inputDisplay: 'block',
+          privateCalloutDisplay: 'block',
+        },
+      },
+      ...overrides,
+    };
+  }
+
+  it('defines Twitch routes and uses only valid Twitch option keys from popup.js', () => {
+    const popupJs = fs.readFileSync(path.resolve('popup/popup.js'), 'utf8');
+    const twStart = popupJs.indexOf('siteKey: "twitch"');
+    const biStart = popupJs.indexOf('siteKey: "bilibili"');
+    const twBlock = popupJs.slice(twStart, biStart);
+    const catRe = /name:\s*"([^"]+)",\s*options:\s*\[([\s\S]*?)\]/g;
+    const optRe = /id:\s*"([^"]+)"/g;
+    const validKeys = new Set();
+    let cm;
+    while ((cm = catRe.exec(twBlock))) {
+      const cat = cm[1].toLowerCase();
+      let om;
+      while ((om = optRe.exec(cm[2]))) {
+        validKeys.add(`tw_${cat}_${om[1]}`);
+      }
+    }
+
+    for (const [presetId, preset] of Object.entries(TWITCH_PRESETS)) {
+      for (const key of Object.keys(preset.settings)) {
+        assert.ok(validKeys.has(key), `Twitch preset "${presetId}" uses unknown key "${key}"`);
+      }
+    }
+
+    assert.deepEqual(
+      TWITCH_ROUTES.map((r) => r.id),
+      ['home', 'browse', 'channel']
+    );
+    assert.ok(TWITCH_ROUTES.every((r) => r.site === 'twitch'));
+    assert.equal(TWITCH_ROUTES.find((r) => r.id === 'channel').url, 'auto');
+
+    const plan = buildTwitchRunPlan({
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest', 'acc1'] },
+      routeFilter: ['channel'],
+      presetFilter: ['promos-zen'],
+      channelUrl: 'https://www.twitch.tv/examplechannel',
+    });
+    assert.equal(plan.sessions.length, 2);
+    assert.equal(plan.routes.length, 1);
+    assert.equal(plan.routes[0].url, 'https://www.twitch.tv/examplechannel');
+    assert.deepEqual(
+      plan.routes[0].presets.map((p) => p.id),
+      ['baseline', 'promos-zen']
+    );
+  });
+
+  it('catches Turbo heuristic false positive hiding non-promo right-nav controls or buttons', () => {
+    const baseline = makeTwitchSnapshot();
+    const brokenHeader = makeTwitchSnapshot({
+      htmlAttributes: ['data-zm-site=twitch', 'data-zm-tw_global_hideallpromos=true'],
+      dom: {
+        ...baseline.dom,
+        header: {
+          ...baseline.dom.header,
+          turboDisplay: 'none',
+          accountDisplay: 'none',
+          notificationsDisplay: 'none',
+        },
+        home: {
+          ...baseline.dom.home,
+          signupBannerDisplay: 'none',
+        },
+      },
+    });
+
+    const res = evaluateTwitchCase({
+      routeId: 'home',
+      presetId: 'promos-zen',
+      settings: TWITCH_PRESETS['promos-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: brokenHeader,
+      baselineDomMetrics: { visibleNonPromoRightNavButtons: 4, stickyFooterNonPromoVisible: true },
+      domMetrics: { visibleNonPromoRightNavButtons: 2, stickyFooterNonPromoVisible: true },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'header_non_promo_controls_preserved')?.status, 'fail');
+    assert.equal(
+      res.checks.find((c) => c.id === 'header_non_promo_right_nav_buttons_preserved')?.status,
+      'fail'
+    );
+  });
+
+  it('catches sticky footer false positive when consent/alert footer is hidden under promos-zen', () => {
+    const baseline = makeTwitchSnapshot();
+    const active = makeTwitchSnapshot({
+      htmlAttributes: ['data-zm-site=twitch', 'data-zm-tw_global_hideallpromos=true'],
+      dom: {
+        ...baseline.dom,
+        header: { ...baseline.dom.header, turboDisplay: 'none' },
+        home: { ...baseline.dom.home, signupBannerDisplay: 'none' },
+      },
+    });
+
+    const res = evaluateTwitchCase({
+      routeId: 'home',
+      presetId: 'promos-zen',
+      settings: TWITCH_PRESETS['promos-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      baselineDomMetrics: { stickyFooterNonPromoVisible: true, visibleNonPromoRightNavButtons: 4 },
+      domMetrics: { stickyFooterNonPromoVisible: false, visibleNonPromoRightNavButtons: 4 },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'promos_sticky_footer_non_promo_preserved')?.status, 'fail');
+  });
+
+  it('catches chat private callout false positive and chat input hide under promos-zen on channel', () => {
+    const baseline = makeTwitchSnapshot({
+      pathname: '/somechannel',
+      dom: { ...makeTwitchSnapshot().dom, pageType: 'channel' },
+    });
+    const active = makeTwitchSnapshot({
+      pathname: '/somechannel',
+      htmlAttributes: ['data-zm-site=twitch', 'data-zm-tw_global_hideallpromos=true'],
+      dom: {
+        ...baseline.dom,
+        pageType: 'channel',
+        header: { ...baseline.dom.header, turboDisplay: 'none' },
+        chat: {
+          ...baseline.dom.chat,
+          privateCalloutDisplay: 'none',
+          inputDisplay: 'none',
+        },
+      },
+    });
+
+    const res = evaluateTwitchCase({
+      routeId: 'channel',
+      presetId: 'promos-zen',
+      settings: TWITCH_PRESETS['promos-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      baselineDomMetrics: { chatCalloutNonPromoVisible: true },
+      domMetrics: { chatCalloutNonPromoVisible: false },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'chat_private_callout_hidden')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'chat_callout_non_promo_preserved')?.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'chat_input_preserved')?.status, 'fail');
+  });
+
+  it('catches about-section non-goal region false positive and about panel hide under stream-zen', () => {
+    const baseline = makeTwitchSnapshot({
+      pathname: '/somechannel',
+      dom: { ...makeTwitchSnapshot().dom, pageType: 'channel' },
+    });
+    const active = makeTwitchSnapshot({
+      pathname: '/somechannel',
+      htmlAttributes: [
+        'data-zm-site=twitch',
+        'data-zm-tw_stream_hidestreamtitle=true',
+        'data-zm-tw_stream_hideviewercount=true',
+        'data-zm-tw_stream_hidegoalsanddrops=true',
+        'data-zm-tw_stream_hideclipbutton=true',
+        'data-zm-tw_stream_hidetheatrebutton=true',
+      ],
+      dom: {
+        ...baseline.dom,
+        pageType: 'channel',
+        stream: {
+          ...baseline.dom.stream,
+          titleDisplay: 'none',
+          viewerCountDisplay: 'none',
+          clipBtnDisplay: 'none',
+          theatreBtnDisplay: 'none',
+          aboutPanelDisplay: 'none',
+        },
+      },
+    });
+
+    const res = evaluateTwitchCase({
+      routeId: 'channel',
+      presetId: 'stream-zen',
+      settings: TWITCH_PRESETS['stream-zen'].settings,
+      baselineSnapshot: baseline,
+      activeSnapshot: active,
+      baselineDomMetrics: {
+        playerVisible: true,
+        visibleAboutGoalCards: 2,
+        visibleNonGoalAboutRegions: 3,
+      },
+      domMetrics: {
+        playerVisible: true,
+        visibleAboutGoalCards: 0,
+        visibleNonGoalAboutRegions: 1,
+      },
+    });
+
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'stream_goals_and_drops_hidden')?.status, 'pass');
+    assert.equal(res.checks.find((c) => c.id === 'stream_about_panel_preserved')?.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'stream_non_goal_about_regions_preserved')?.status, 'fail');
+  });
+
+  it('passes valid Twitch header-zen, sidebar-home-zen, browse-zen, stream-zen, and chat-zen cases', () => {
+    const base = makeTwitchSnapshot();
+    const headerRes = evaluateTwitchCase({
+      routeId: 'home',
+      presetId: 'header-zen',
+      settings: TWITCH_PRESETS['header-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeTwitchSnapshot({
+        htmlAttributes: [
+          'data-zm-site=twitch',
+          'data-zm-tw_header_hidetwitchlogo=true',
+          'data-zm-tw_header_hidesearchbar=true',
+          'data-zm-tw_header_hidelunaicon=true',
+          'data-zm-tw_header_hidebitsicon=true',
+          'data-zm-tw_header_hideturboicon=true',
+        ],
+        dom: {
+          ...base.dom,
+          header: {
+            ...base.dom.header,
+            logoDisplay: 'none',
+            searchDisplay: 'none',
+            lunaDisplay: 'none',
+            bitsDisplay: 'none',
+            turboDisplay: 'none',
+          },
+        },
+      }),
+      baselineDomMetrics: { visibleNonPromoRightNavButtons: 3 },
+      domMetrics: { visibleNonPromoRightNavButtons: 3 },
+    });
+    assert.equal(headerRes.status, 'pass');
+
+    const streamRes = evaluateTwitchCase({
+      routeId: 'channel',
+      presetId: 'stream-zen',
+      settings: TWITCH_PRESETS['stream-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeTwitchSnapshot({
+        htmlAttributes: [
+          'data-zm-site=twitch',
+          'data-zm-tw_stream_hidestreamtitle=true',
+          'data-zm-tw_stream_hideviewercount=true',
+          'data-zm-tw_stream_hidegoalsanddrops=true',
+          'data-zm-tw_stream_hideclipbutton=true',
+          'data-zm-tw_stream_hidetheatrebutton=true',
+        ],
+        dom: {
+          ...base.dom,
+          stream: {
+            ...base.dom.stream,
+            titleDisplay: 'none',
+            viewerCountDisplay: 'none',
+            clipBtnDisplay: 'none',
+            theatreBtnDisplay: 'none',
+          },
+        },
+      }),
+      baselineDomMetrics: { playerVisible: true, visibleAboutGoalCards: 2, visibleNonGoalAboutRegions: 2 },
+      domMetrics: { playerVisible: true, visibleAboutGoalCards: 0, visibleNonGoalAboutRegions: 2 },
+    });
+    assert.equal(streamRes.status, 'pass');
+
+    const fp = summarizeTwitchLayoutFingerprint(base);
+    assert.deepEqual(fp, {
+      pageType: 'home',
+      headerPresent: true,
+      hasAccount: true,
+      hasLoginButtons: true,
+      hasTurboPromo: true,
+      hasSignupBanner: true,
+      sidebarSections: 3,
+      streamGoalsCount: 2,
+      chatHasLeaderboard: true,
+      chatHasPrivateCallout: true,
+    });
+  });
+});
+
+describe('bilibili matrix planning, assertions, and fingerprint', () => {
+  function makeBilibiliSnapshot(overrides = {}) {
+    return {
+      schema: 'zenmode-debug/v1',
+      version: '2.0',
+      site: 'bilibili',
+      pathname: '/',
+      htmlAttributes: ['data-zm-site=bilibili'],
+      activeSettings: {},
+      dom: {
+        subdomain: 'www',
+        pageType: 'home',
+        localeVariant: 'mainland',
+        header: {
+          layout: 'mainland',
+          leftItemCount: 8,
+          rightItemCount: 7,
+          bannerDisplay: 'block',
+          searchBarDisplay: 'flex',
+          loginPopoverDisplay: 'block',
+        },
+        home: {
+          carouselDisplay: 'block',
+          feedContainerDisplay: 'grid',
+          gridTemplateColumns: '200px 200px 200px 200px 200px',
+          floatingToolbarDisplay: 'block',
+          footerDisplay: 'block',
+          feedCardCount: 15,
+          adCount: 1,
+        },
+        search: {
+          tabsDisplay: 'flex',
+          conditionsDisplay: 'flex',
+          adCount: 1,
+          videoCardCount: 20,
+          cardStatsDisplay: 'flex',
+        },
+        video: {
+          danmuOverlayDisplay: 'block',
+          sendingAreaDisplay: 'flex',
+          statsDisplay: 'flex',
+          activityBannerDisplay: 'block',
+          commentsDisplay: 'block',
+          sidebarAdsDisplay: 'block',
+          recommendedCount: 10,
+        },
+        live: null,
+        space: null,
+        dynamic: null,
+      },
+      ...overrides,
+    };
+  }
+
+  it('defines Bilibili routes and uses only valid Bilibili option keys from popup.js', () => {
+    const popupJs = fs.readFileSync(path.resolve('popup/popup.js'), 'utf8');
+    const biStart = popupJs.indexOf('siteKey: "bilibili"');
+    const biEnd = popupJs.indexOf('const sitePresets', biStart);
+    const biBlock = popupJs.slice(biStart, biEnd);
+    const catRe = /name:\s*"([^"]+)",\s*options:\s*\[([\s\S]*?)\]/g;
+    const optRe = /id:\s*"([^"]+)"/g;
+    const validKeys = new Set();
+    let cm;
+    while ((cm = catRe.exec(biBlock))) {
+      const cat = cm[1].toLowerCase();
+      let om;
+      while ((om = optRe.exec(cm[2]))) {
+        validKeys.add(`bi_${cat}_${om[1]}`);
+      }
+    }
+
+    for (const [presetId, preset] of Object.entries(BILIBILI_PRESETS)) {
+      for (const key of Object.keys(preset.settings)) {
+        assert.ok(validKeys.has(key), `Bilibili preset "${presetId}" uses unknown key "${key}"`);
+      }
+    }
+
+    assert.deepEqual(
+      BILIBILI_ROUTES.map((r) => r.id),
+      ['home', 'search', 'video']
+    );
+    assert.ok(BILIBILI_ROUTES.every((r) => r.site === 'bilibili'));
+    assert.equal(BILIBILI_ROUTES.find((r) => r.id === 'video').url, 'auto');
+
+    const plan = buildBilibiliRunPlan({
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest', 'acc1'] },
+      routeFilter: ['video'],
+      presetFilter: ['video-zen'],
+      videoUrl: 'https://www.bilibili.com/video/BV1xx411c7mD/',
+    });
+    assert.equal(plan.sessions.length, 2);
+    assert.equal(plan.routes.length, 1);
+    assert.equal(plan.routes[0].url, 'https://www.bilibili.com/video/BV1xx411c7mD/');
+    assert.deepEqual(
+      plan.routes[0].presets.map((p) => p.id),
+      ['baseline', 'video-zen']
+    );
+  });
+
+  it('passes valid home-zen (including 4-col grid), search-zen, and video-zen cases', () => {
+    const base = makeBilibiliSnapshot();
+
+    const homeRes = evaluateBilibiliCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: BILIBILI_PRESETS['home-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeBilibiliSnapshot({
+        htmlAttributes: [
+          'data-zm-site=bilibili',
+          'data-zm-bi_home_hidecarousel=true',
+          'data-zm-bi_home_hideads=true',
+          'data-zm-bi_home_hidefloatingtoolbar=true',
+          'data-zm-bi_home_hidefooter=true',
+          'data-zm-bi_home_videosperrow=4',
+        ],
+        dom: {
+          ...base.dom,
+          home: {
+            ...base.dom.home,
+            carouselDisplay: 'none',
+            gridTemplateColumns: '250px 250px 250px 250px',
+            floatingToolbarDisplay: 'none',
+            footerDisplay: 'none',
+          },
+        },
+      }),
+      baselineDomMetrics: { visibleHomeFeedCards: 15, visibleHomeAds: 1 },
+      domMetrics: { visibleHomeFeedCards: 14, visibleHomeAds: 0 },
+    });
+    assert.equal(homeRes.status, 'pass');
+    assert.equal(homeRes.checks.find((c) => c.id === 'home_grid_columns')?.status, 'pass');
+
+    const searchRes = evaluateBilibiliCase({
+      routeId: 'search',
+      presetId: 'search-zen',
+      settings: BILIBILI_PRESETS['search-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeBilibiliSnapshot({
+        htmlAttributes: [
+          'data-zm-site=bilibili',
+          'data-zm-bi_search_hidetabs=true',
+          'data-zm-bi_search_hideconditions=true',
+          'data-zm-bi_search_hideads=true',
+          'data-zm-bi_search_hidecardstats=true',
+        ],
+        dom: {
+          ...base.dom,
+          search: {
+            ...base.dom.search,
+            tabsDisplay: 'none',
+            conditionsDisplay: 'none',
+            cardStatsDisplay: 'none',
+          },
+        },
+      }),
+      baselineDomMetrics: { visibleSearchVideoCards: 20, visibleSearchAds: 1 },
+      domMetrics: { visibleSearchVideoCards: 19, visibleSearchAds: 0 },
+    });
+    assert.equal(searchRes.status, 'pass');
+
+    const videoRes = evaluateBilibiliCase({
+      routeId: 'video',
+      presetId: 'video-zen',
+      settings: BILIBILI_PRESETS['video-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeBilibiliSnapshot({
+        htmlAttributes: [
+          'data-zm-site=bilibili',
+          'data-zm-bi_video_hidedanmuoverlay=true',
+          'data-zm-bi_video_hidesendingarea=true',
+          'data-zm-bi_video_hidevideostats=true',
+          'data-zm-bi_video_hideactivitybanner=true',
+          'data-zm-bi_video_hidecomments=true',
+          'data-zm-bi_video_hidesidebarads=true',
+          'data-zm-bi_video_hiderecommendedvideos=true',
+        ],
+        dom: {
+          ...base.dom,
+          video: {
+            ...base.dom.video,
+            danmuOverlayDisplay: 'none',
+            sendingAreaDisplay: 'none',
+            statsDisplay: 'none',
+            activityBannerDisplay: 'none',
+            commentsDisplay: 'none',
+            sidebarAdsDisplay: 'none',
+          },
+        },
+      }),
+      baselineDomMetrics: { playerVisible: true, visibleRecommendedVideos: 10 },
+      domMetrics: { playerVisible: true, visibleRecommendedVideos: 0 },
+    });
+    assert.equal(videoRes.status, 'pass');
+
+    const fp = summarizeBilibiliLayoutFingerprint(base);
+    assert.deepEqual(fp, {
+      subdomain: 'www',
+      pageType: 'home',
+      localeVariant: 'mainland',
+      headerLayout: 'mainland',
+      headerLeftItemCount: 8,
+      headerRightItemCount: 7,
+      homeFeedCards: 15,
+      searchVideoCards: 20,
+      videoRecommendedCount: 10,
+    });
+  });
+
+  it('fails when Bilibili core feed or player disappears or grid columns stay wrong', () => {
+    const base = makeBilibiliSnapshot();
+    const res = evaluateBilibiliCase({
+      routeId: 'home',
+      presetId: 'home-zen',
+      settings: BILIBILI_PRESETS['home-zen'].settings,
+      baselineSnapshot: base,
+      activeSnapshot: makeBilibiliSnapshot({
+        htmlAttributes: [
+          'data-zm-site=bilibili',
+          'data-zm-bi_home_hidecarousel=true',
+          'data-zm-bi_home_hideads=true',
+          'data-zm-bi_home_hidefloatingtoolbar=true',
+          'data-zm-bi_home_hidefooter=true',
+          'data-zm-bi_home_videosperrow=4',
+        ],
+        dom: {
+          ...base.dom,
+          home: {
+            ...base.dom.home,
+            feedContainerDisplay: 'none',
+            gridTemplateColumns: '200px 200px 200px 200px 200px',
+          },
+        },
+      }),
+      baselineDomMetrics: { visibleHomeFeedCards: 15, visibleHomeAds: 1 },
+      domMetrics: { visibleHomeFeedCards: 0, visibleHomeAds: 0 },
+    });
+    assert.equal(res.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'home_feed_preserved')?.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'home_feed_cards_preserved')?.status, 'fail');
+    assert.equal(res.checks.find((c) => c.id === 'home_grid_columns')?.status, 'fail');
+  });
+});
+
+describe('multi-site CLI planning, diffing, and HTML reporting', () => {
+  it('parses --site, --channel-url, and --video-url on run while defaulting to null (youtube)', () => {
+    const def = parseCliArgs(['run', '--browser', 'chromium']);
+    assert.equal(def.sites, null);
+    assert.equal(def.channelUrl, null);
+    assert.equal(def.videoUrl, null);
+
+    const multi = parseCliArgs([
+      'run',
+      '--browser',
+      'chromium',
+      '--site',
+      'twitch,bilibili',
+      '--channel-url',
+      'https://www.twitch.tv/testchan',
+      '--video-url',
+      'https://www.bilibili.com/video/BV1test/',
+    ]);
+    assert.deepEqual(multi.sites, ['twitch', 'bilibili']);
+    assert.equal(multi.channelUrl, 'https://www.twitch.tv/testchan');
+    assert.equal(multi.videoUrl, 'https://www.bilibili.com/video/BV1test/');
+  });
+
+  it('builds multi-site run plans with site-prefixed route/preset filters', () => {
+    const allPlan = buildMultiSiteRunPlan({
+      sites: ['youtube', 'twitch', 'bilibili'],
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest', 'acc1'] },
+      channelUrl: 'https://www.twitch.tv/chan1',
+      videoUrl: 'https://www.bilibili.com/video/BV1abc/',
+    });
+    assert.equal(allPlan.sessions.length, 2);
+    assert.equal(allPlan.routes.length, 5 + 3 + 3);
+    assert.equal(
+      allPlan.routes.find((r) => r.site === 'twitch' && r.id === 'channel').url,
+      'https://www.twitch.tv/chan1'
+    );
+    assert.equal(
+      allPlan.routes.find((r) => r.site === 'bilibili' && r.id === 'video').url,
+      'https://www.bilibili.com/video/BV1abc/'
+    );
+
+    const scoped = buildMultiSiteRunPlan({
+      sites: ['twitch', 'bilibili'],
+      browsers: ['chrome'],
+      profilesByBrowser: { chrome: ['guest'] },
+      routeFilter: ['twitch:home', 'search'],
+      presetFilter: ['promos-zen', 'search-zen'],
+    });
+    assert.deepEqual(
+      scoped.routes.map((r) => `${r.site}:${r.id}`),
+      ['twitch:home', 'bilibili:search']
+    );
+    assert.deepEqual(
+      scoped.routes[0].presets.map((p) => p.id),
+      ['baseline', 'promos-zen']
+    );
+    assert.deepEqual(
+      scoped.routes[1].presets.map((p) => p.id),
+      ['baseline', 'search-zen']
+    );
+
+    assert.throws(
+      () =>
+        buildMultiSiteRunPlan({
+          sites: ['twitch'],
+          browsers: ['chrome'],
+          profilesByBrowser: { chrome: ['guest'] },
+          routeFilter: ['does-not-exist'],
+        }),
+      /Unknown route/
+    );
+  });
+
+  it('diffs Twitch and Bilibili snapshots separately by site without colliding with YouTube home', () => {
+    const diffs = diffSessionSnapshots([
+      {
+        site: 'twitch',
+        sessionKey: 'chrome:guest',
+        routeId: 'home',
+        presetId: 'baseline',
+        snapshot: {
+          site: 'twitch',
+          dom: { header: { present: true, loginButtonsDisplay: 'flex', accountDisplay: null }, home: { signupBannerDisplay: 'flex' } },
+        },
+      },
+      {
+        site: 'twitch',
+        sessionKey: 'chrome:acc1',
+        routeId: 'home',
+        presetId: 'baseline',
+        snapshot: {
+          site: 'twitch',
+          dom: { header: { present: true, loginButtonsDisplay: null, accountDisplay: 'flex' }, home: { signupBannerDisplay: null } },
+        },
+      },
+      {
+        site: 'bilibili',
+        sessionKey: 'chrome:guest',
+        routeId: 'home',
+        presetId: 'baseline',
+        snapshot: {
+          site: 'bilibili',
+          dom: { subdomain: 'www', pageType: 'home', localeVariant: 'mainland', header: { layout: 'mainland', leftItemCount: 8, rightItemCount: 7 }, home: { feedCardCount: 10 } },
+        },
+      },
+      {
+        site: 'bilibili',
+        sessionKey: 'chrome:acc1',
+        routeId: 'home',
+        presetId: 'baseline',
+        snapshot: {
+          site: 'bilibili',
+          dom: { subdomain: 'www', pageType: 'home', localeVariant: 'en', header: { layout: 'overseas', leftItemCount: 6, rightItemCount: 5 }, home: { feedCardCount: 12 } },
+        },
+      },
+    ]);
+
+    assert.equal(diffs.length, 2);
+    const twDiff = diffs.find((d) => d.site === 'twitch');
+    const biDiff = diffs.find((d) => d.site === 'bilibili');
+    assert.ok(twDiff);
+    assert.ok(biDiff);
+    assert.ok(twDiff.differences.some((d) => d.field === 'hasAccount'));
+    assert.ok(twDiff.differences.some((d) => d.field === 'hasSignupBanner'));
+    assert.ok(biDiff.differences.some((d) => d.field === 'headerLayout'));
+    assert.ok(biDiff.differences.some((d) => d.field === 'localeVariant'));
+  });
+
+  it('renders site-aware labels and heading in multi-site HTML report', () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-multi-report-'));
+    try {
+      const runDir = path.join(tmpRoot, 'run1');
+      const out = writeMatrixReport({
+        reportsRoot: tmpRoot,
+        runDir,
+        startedAt: '2027-01-02T00:00:00.000Z',
+        sessions: [{ browser: 'chrome', profile: 'guest' }],
+        cases: [
+          {
+            site: 'twitch',
+            sessionKey: 'chrome:guest',
+            browser: 'chrome',
+            profile: 'guest',
+            routeId: 'home',
+            presetId: 'baseline',
+            status: 'pass',
+            checks: [],
+            snapshot: { schema: 'zenmode-debug/v1', site: 'twitch' },
+          },
+          {
+            site: 'bilibili',
+            sessionKey: 'chrome:guest',
+            browser: 'chrome',
+            profile: 'guest',
+            routeId: 'home',
+            presetId: 'baseline',
+            status: 'pass',
+            checks: [],
+            snapshot: { schema: 'zenmode-debug/v1', site: 'bilibili' },
+          },
+        ],
+        diffs: [
+          {
+            site: 'twitch',
+            routeId: 'home',
+            presetId: 'baseline',
+            differences: [{ field: 'hasAccount', values: { 'chrome:guest': false, 'chrome:acc1': true } }],
+          },
+        ],
+      });
+      const html = fs.readFileSync(out.htmlPath, 'utf8');
+      assert.match(html, /twitch/);
+      assert.match(html, /bilibili/);
+      assert.match(html, /twitch \/ home \/ baseline/);
+      assert.doesNotMatch(html, /<h1>ZenMode Multi-Session YouTube Matrix<\/h1>/);
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
 });

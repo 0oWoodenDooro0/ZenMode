@@ -7,7 +7,7 @@ html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has
 html[data-zm-tw_global_hideAllPromos] [data-a-target="prime-offers-icon"],
 html[data-zm-tw_global_hideAllPromos] [data-test-selector="test_selector_prime_tracking_button_wrapper"],
 html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has(a[href*="/turbo"], [data-a-target*="turbo"], [data-test-selector*="turbo"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target="login-button"]):not([data-a-target="signup-button"]):not([data-a-target="user-menu-toggle"]):not([data-a-target="prime-offers-icon"]):not([data-a-target="top-nav-get-bits-button"]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications)),
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target]):not([data-test-selector]):not([aria-haspopup]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications)),
 html[data-zm-tw_global_hideAllPromos] nav.top-nav a[href*="/turbo"],
 html[data-zm-tw_global_hideAllPromos] nav.top-nav [data-a-target*="turbo"],
 html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has([data-a-target="top-nav-get-bits-button"], [data-test-selector="bits-button"]):not(:has([data-a-target="user-menu-toggle"])),
@@ -19,11 +19,12 @@ html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information button[da
 html[data-zm-tw_global_hideAllPromos] .channel-info-content [role="banner"][aria-label*="Turbo" i],
 html[data-zm-tw_global_hideAllPromos] .channel-info-content [role="banner"]:has(img[src*="Turbo_Target_Promo"]),
 html[data-zm-tw_global_hideAllPromos] .chat-input [data-a-target="bits-button"],
-html[data-zm-tw_global_hideAllPromos] .chat-input [data-test-selector="chat-private-callout-queue__callout-container"],
+html[data-zm-tw_global_hideAllPromos] .chat-input [data-test-selector="chat-private-callout-queue__callout-container"]:not([role="alert"]):not([role="alertdialog"]):not(:has([role="alert"], [role="alertdialog"], [data-test-selector*="moderation" i], [data-test-selector*="timeout" i], [data-test-selector*="ban" i], [data-test-selector*="verify" i], [data-test-selector*="verification" i], [data-a-target*="verify" i], [data-a-target*="moderation" i], a[href*="/settings/security"], a[href*="community-guidelines"])),
 html[data-zm-tw_global_hideAllPromos] .right-column [data-a-target="bits-button"],
 html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information div:has(> div > div > button[data-a-target="gift-button"]):not(:has(button[data-a-target="subscribe-button"])):not(:has(button[data-a-target="follow-button"])):not(:has(a)),
 html[data-zm-tw_global_hideAllPromos] button[data-a-target="gift-button"],
-html[data-zm-tw_global_hideAllPromos] #twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat, a[href*="annual-recap"], button[data-a-target="signup-button"], [class*="banner--"]),
+html[data-zm-tw_global_hideAllPromos] #twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat, a[href*="annual-recap"], a[href*="/turbo"], a[href*="prime"], button[data-a-target="signup-button"]),
+html[data-zm-tw_global_hideAllPromos] #twilight-sticky-footer-root:has([class*="banner--"]):not(:has([role="alert"], [role="alertdialog"], [role="dialog"], [data-a-target*="consent" i], [data-test-selector*="consent" i], [class*="consent" i], [class*="cookie" i], a[href*="cookie"], a[href*="privacy"])),
 html[data-zm-tw_global_hideAllPromos] .anon-front-page-banner,
 html[data-zm-tw_global_hideAllPromos] [data-a-target="anon-front-page-banner"],
 html[data-zm-tw_global_hideAllPromos] [data-a-target="browse-banner-ad-slot"] {
@@ -110,7 +111,7 @@ html[data-zm-tw_header_hideBitsIcon] nav.top-nav [data-test-selector="bits-butto
 
 /* Hide Turbo Icon */
 html[data-zm-tw_header_hideTurboIcon] nav.top-nav .top-nav__menu > div > div:has(a[href*="/turbo"], [data-a-target*="turbo"], [data-test-selector*="turbo"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hideTurboIcon] nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target="login-button"]):not([data-a-target="signup-button"]):not([data-a-target="user-menu-toggle"]):not([data-a-target="prime-offers-icon"]):not([data-a-target="top-nav-get-bits-button"]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications)),
+html[data-zm-tw_header_hideTurboIcon] nav.top-nav .top-nav__menu > div:last-child > div:has(button:not([data-a-target]):not([data-test-selector]):not([aria-haspopup]) [data-a-target="tw-core-button-label-text"]):not(:has([data-a-target="login-button"], [data-a-target="signup-button"], [data-a-target="user-menu-toggle"], [data-a-target="prime-offers-icon"], [data-a-target="top-nav-get-bits-button"], [data-a-target="whisper-box-button"], .onsite-notifications)),
 html[data-zm-tw_header_hideTurboIcon] nav.top-nav a[href*="/turbo"],
 html[data-zm-tw_header_hideTurboIcon] nav.top-nav [data-a-target*="turbo"] {
   display: none !important;
@@ -386,7 +387,8 @@ html[data-zm-tw_stream_hideGoalsAndDrops] .channel-info-content [data-a-target*=
 html[data-zm-tw_stream_hideGoalsAndDrops] .channel-info-content [data-test-selector*="drops"],
 html[data-zm-tw_stream_hideGoalsAndDrops] .drops-campaign-callout,
 html[data-zm-tw_stream_hideGoalsAndDrops] .goal-bar,
-html[data-zm-tw_stream_hideGoalsAndDrops] .about-section .about-section__actions:has([role="region"]),
+html[data-zm-tw_stream_hideGoalsAndDrops] .about-section .about-section__actions:has([role="region"] [role="progressbar"]):not(:has(.social-media-link, a[rel*="me"])),
+html[data-zm-tw_stream_hideGoalsAndDrops] .about-section .about-section__actions > div:has([role="region"] [role="progressbar"]),
 html[data-zm-tw_stream_hideGoalsAndDrops] .right-column [class*="dropsHighlight"],
 html[data-zm-tw_stream_hideGoalsAndDrops] .sticky-community-highlight:has([class*="dropsHighlight"], [data-a-target*="goal"], [data-test-selector*="goal"], [data-a-target*="drops"], [data-test-selector*="drops"]),
 html[data-zm-tw_stream_hideGoalsAndDrops] .community-highlight-stack__card:has([class*="dropsHighlight"], [data-a-target*="goal"], [data-test-selector*="goal"], [data-a-target*="drops"], [data-test-selector*="drops"]) {

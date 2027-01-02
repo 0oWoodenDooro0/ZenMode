@@ -1,3 +1,6 @@
+import { summarizeTwitchLayoutFingerprint } from './twitch-matrix.mjs';
+import { summarizeBilibiliLayoutFingerprint } from './bilibili-matrix.mjs';
+
 const HOME_PANEL_HREFS = new Set(['/', '/shorts', '/feed/subscriptions']);
 
 function isYoutubePanelOnlyHref(href) {
@@ -1306,13 +1309,25 @@ export function diffSessionSnapshots(records) {
   const grouped = new Map();
   for (const rec of records) {
     if (!rec.snapshot) continue;
-    const key = `${rec.routeId}::${rec.presetId}`;
+    const site = rec.site || rec.snapshot?.site || 'youtube';
+    const key = `${site}::${rec.routeId}::${rec.presetId}`;
     if (!grouped.has(key)) {
-      grouped.set(key, { routeId: rec.routeId, presetId: rec.presetId, entries: [] });
+      grouped.set(key, {
+        site,
+        routeId: rec.routeId,
+        presetId: rec.presetId,
+        entries: [],
+      });
     }
+    const fingerprint =
+      site === 'twitch'
+        ? summarizeTwitchLayoutFingerprint(rec.snapshot)
+        : site === 'bilibili'
+          ? summarizeBilibiliLayoutFingerprint(rec.snapshot)
+          : summarizeLayoutFingerprint(rec.snapshot);
     grouped.get(key).entries.push({
       sessionKey: rec.sessionKey,
-      fingerprint: summarizeLayoutFingerprint(rec.snapshot),
+      fingerprint,
     });
   }
 
@@ -1335,6 +1350,7 @@ export function diffSessionSnapshots(records) {
     }
     if (differences.length > 0) {
       diffs.push({
+        ...(group.site !== 'youtube' ? { site: group.site } : {}),
         routeId: group.routeId,
         presetId: group.presetId,
         differences,
