@@ -330,6 +330,7 @@ const siteConfig = [
       {
         name: "Header",
         options: [
+          { id: "hideHeaderBanner", label: "Hide Header Banner Artwork", default: false, subgroup: "Banner" },
           { id: "hideBiliBiliHome", label: "Hide BiliBili Home", default: false, subgroup: "Left" },
           { id: "hideAnime", label: "Hide Anime", default: false, subgroup: "Left" },
           { id: "hideLive", label: "Hide Live", default: false, subgroup: "Left" },
@@ -339,6 +340,8 @@ const siteConfig = [
           { id: "hideEsports", label: "Hide Esports", default: false, subgroup: "Left" },
           { id: "hideDownloadClient", label: "Hide Download Client", default: false, subgroup: "Left" },
           { id: "hideSearchBar", label: "Hide Search Bar", default: false, subgroup: "Search" },
+          { id: "hideSearchPlaceholder", label: "Hide Search Trending Placeholder", default: false, subgroup: "Search", indent: true },
+          { id: "hideSearchSuggestions", label: "Hide Search Suggestions & Hot Search Panel", default: false, subgroup: "Search", indent: true },
           { id: "hideAccountAvatar", label: "Hide Account Avatar", default: false, subgroup: "Right" },
           { id: "hideBigMember", label: "Hide Big Member", default: false, subgroup: "Right" },
           { id: "hideMessage", label: "Hide Message", default: false, subgroup: "Right" },
@@ -347,6 +350,8 @@ const siteConfig = [
           { id: "hideHistory", label: "Hide History", default: false, subgroup: "Right" },
           { id: "hideCreatorCenter", label: "Hide Creator Center", default: false, subgroup: "Right" },
           { id: "hideUpload", label: "Hide Upload", default: false, subgroup: "Right" },
+          { id: "hideLoginPopover", label: "Hide Login Popovers & Prompts", default: false, subgroup: "Right" },
+          { id: "hideUnreadBadges", label: "Hide Unread Red Badges", default: false, subgroup: "Right" },
         ]
       },
       {
@@ -387,6 +392,16 @@ const siteConfig = [
           { id: "hideAutoplayNext", label: "Hide Autoplay Next", default: false, subgroup: "Right Sidebar" },
           { id: "hidePlaylist", label: "Hide Playlist / Episodes", default: false, subgroup: "Right Sidebar" },
           { id: "hiderecommendedvideos", label: "Hide Recommended Videos", default: false, subgroup: "Right Sidebar" },
+        ]
+      },
+      {
+        name: "Search",
+        options: [
+          { id: "hideTabs", label: "Hide Search Category Tabs", default: false, subgroup: "Controls" },
+          { id: "hideConditions", label: "Hide Filter Conditions Bar", default: false, subgroup: "Controls" },
+          { id: "hideAds", label: "Hide Search Ads & Activity Banners", default: false, subgroup: "Results" },
+          { id: "hideNonVideoCards", label: "Hide Live, Bangumi & User Cards in All Results", default: false, subgroup: "Results" },
+          { id: "hideCardStats", label: "Hide Video Card Stats", default: false, subgroup: "Results" },
         ]
       },
       {

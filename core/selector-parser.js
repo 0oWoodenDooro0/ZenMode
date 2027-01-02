@@ -2,8 +2,9 @@
 // Site stylesheet selector parsing (extracted from popup/popup.js — Issue #57)
 // ---------------------------------------------------------------------------
 // Parses a site's styles.css into a map of option fullId -> target selectors.
-// Only rules that actually hide something (`display: none`) or drive the rich
-// grid (`--ytd-rich-grid-items-per-row`) are kept; helper rules (height,
+// Only rules that actually hide something (`display: none`), hide placeholder
+// text (`::placeholder` with `color: transparent` / `opacity: 0`), or drive the
+// rich grid (`--ytd-rich-grid-items-per-row`) are kept; helper rules (height,
 // custom properties, visibility) are ignored.
 //
 // Classic IIFE script: loaded via <script src="../core/selector-parser.js">
@@ -163,7 +164,9 @@
     for (const rule of rules) {
       const isHide = /display\s*:\s*none/i.test(rule.body);
       const isGrid = /--ytd-rich-grid-items-per-row/i.test(rule.body);
-      if (!isHide && !isGrid) continue;
+      const isPlaceholderHide = /::(?:-webkit-input-)?placeholder\b/i.test(rule.selector)
+        && /(?:color\s*:\s*transparent|opacity\s*:\s*0(?:\s|;|!|$))/i.test(rule.body);
+      if (!isHide && !isGrid && !isPlaceholderHide) continue;
 
       // Grid rules may reference option values via var(--zm-<key>, fallback).
       const bodyKeys = [];
