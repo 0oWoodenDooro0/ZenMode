@@ -149,7 +149,7 @@ html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications
 html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications .onsite-notifications__badge,
 html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-a-target="onsite-notifications-badge"],
 html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-test-selector="onsite-notifications-badge"],
-html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-a-target="tw-animation-target"]:has(.tw-number-badge, .tw-number-badge__badge) {
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-a-target="tw-animation-target"]:has(.tw-number-badge, .tw-number-badge__badge):not(:has([data-a-target="notifications-button"], [data-test-selector="onsite-notifications-button"], button)) {
   display: none !important;
 }
 
@@ -205,7 +205,7 @@ html[data-zm-tw_sidebar_hideStories] #side-nav .side-nav-section:has([data-a-tar
 
 /* Hide Offline Channels */
 html[data-zm-tw_sidebar_hideOfflineChannels] #side-nav .side-nav-card:has(.side-nav-card__link--offline, .side-nav-card__avatar--offline),
-html[data-zm-tw_sidebar_hideOfflineChannels] #side-nav .tw-transition:has(.side-nav-card__link--offline, .side-nav-card__avatar--offline) {
+html[data-zm-tw_sidebar_hideOfflineChannels] #side-nav .tw-transition:has(.side-nav-card__link--offline, .side-nav-card__avatar--offline):not(:has(.side-nav-card__link:not(.side-nav-card__link--offline), .tw-channel-status-indicator)) {
   display: none !important;
 }
 
@@ -224,7 +224,6 @@ html[data-zm-tw_sidebar_hideViewerCounts] #side-nav [data-a-target="side-nav-liv
 
 /* Hide Game / Category Subtitle */
 html[data-zm-tw_sidebar_hideGameName] #side-nav [data-a-target="side-nav-game-title"],
-html[data-zm-tw_sidebar_hideGameName] #side-nav [data-a-target="side-nav-card-metadata"] .side-nav-card__metadata,
 html[data-zm-tw_sidebar_hideGameName] #side-nav .side-nav-card__metadata {
   display: none !important;
 }

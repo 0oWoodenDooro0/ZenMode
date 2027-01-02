@@ -1176,7 +1176,7 @@ describe('Twitch ZenMode browser behavior', () => {
     });
   });
 
-  it('Header (5 new options): search suggestions, prime badge, notification badge, and login buttons hide without touching sibling controls', async () => {
+  it('Header (4 new options): search suggestions, prime badge, notification badge, and login buttons hide without touching sibling controls', async () => {
     const header = `
       <nav class="top-nav" data-a-target="top-nav-container">
         <div class="top-nav__menu">
@@ -1208,8 +1208,10 @@ describe('Twitch ZenMode browser behavior', () => {
             </div>
             <div id="notif-slot">
               <div class="onsite-notifications">
-                <button data-a-target="notifications-button" id="notif-btn">Bell</button>
-                <span class="tw-number-badge" id="notif-badge">3</span>
+                <div data-a-target="tw-animation-target" id="notif-shared-anim">
+                  <button data-a-target="notifications-button" id="notif-btn">Bell</button>
+                  <span class="tw-number-badge" id="notif-badge">3</span>
+                </div>
                 <span class="onsite-notifications__badge" id="notif-badge2">!</span>
               </div>
             </div>
@@ -1318,6 +1320,14 @@ describe('Twitch ZenMode browser behavior', () => {
               <a class="side-nav-card__link" href="/streamerF">StreamerF</a>
             </div>
           </div>
+          <div class="tw-transition" id="mixed-wrap">
+            <div class="side-nav-card" id="mixed-offline-card">
+              <a class="side-nav-card__link side-nav-card__link--offline" href="/streamerG">StreamerG</a>
+            </div>
+            <div class="side-nav-card" id="mixed-online-card">
+              <a class="side-nav-card__link" href="/streamerH">StreamerH</a>
+            </div>
+          </div>
         </div>
       </div>
       <main class="twilight-main"><section id="front-page-main-content">Feed</section></main>
@@ -1346,8 +1356,8 @@ describe('Twitch ZenMode browser behavior', () => {
         ['#stories-sec'],
         ['#sec-followed', '#sec-live', '#sec-similar', '#sec-similar-local']);
       await check('tw_sidebar_hideOfflineChannels',
-        ['#offline-wrap', '#offline-wrap .side-nav-card'],
-        ['#online-wrap', '#sec-followed']);
+        ['#offline-wrap', '#offline-wrap .side-nav-card', '#mixed-offline-card'],
+        ['#online-wrap', '#mixed-wrap', '#mixed-online-card', '#sec-followed']);
       await check('tw_sidebar_hideSimilarChannels',
         ['#sec-similar', '#sec-similar-local'],
         ['#sec-followed', '#sec-live', '#stories-sec']);
