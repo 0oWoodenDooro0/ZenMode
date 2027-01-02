@@ -281,9 +281,8 @@ const siteConfig = [
       {
         name: "Chat",
         options: [
-          { id: "hideChat", label: "Hide Entire Chat", default: false, subgroup: "Panel & Header" },
-          { id: "hideChatHeader", label: "Hide Chat Header", default: false, subgroup: "Panel & Header" },
-          { id: "hideWhispersDrawer", label: "Hide Whispers Floating Drawer", default: false, subgroup: "Panel & Header" },
+          { id: "hideChatHeader", label: "Hide Chat Header", default: false, subgroup: "Header & Whispers" },
+          { id: "hideWhispersDrawer", label: "Hide Whispers Floating Drawer", default: false, subgroup: "Header & Whispers" },
           { id: "hideLeaderboard", label: "Hide Leaderboard & Hype Train", default: false, subgroup: "Highlights & Monetization" },
           { id: "hidePinnedAndHighlights", label: "Hide Pinned Messages, Polls & Predictions", default: false, subgroup: "Highlights & Monetization" },
           { id: "hideChannelPoints", label: "Hide Channel Points & Bits/Cheer Prompts", default: false, subgroup: "Highlights & Monetization" },
@@ -410,7 +409,6 @@ const sitePresets = {
       id: "cleanStream",
       label: "Clean Stream",
       settings: {
-        tw_chat_hideChat: true,
         tw_stream_hideExtensionsOverlay: true,
         tw_stream_hideBitsButton: true,
         tw_stream_hideGiftButton: true,
@@ -447,7 +445,6 @@ const sitePresets = {
         tw_home_hideSignupBanner: true,
         tw_sidebar_hideLiveChannels: true,
         tw_sidebar_hideRecommendedCategories: true,
-        tw_chat_hideChat: true,
         tw_stream_hideExtensionsOverlay: true,
         tw_stream_hideChannelPanels: true,
       },

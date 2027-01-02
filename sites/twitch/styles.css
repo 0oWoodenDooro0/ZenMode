@@ -377,28 +377,6 @@ html[data-zm-tw_stream_hideChannelTabs] .channel-root ul[role="tablist"]:has([da
 
 /* Chat */
 
-/* Hide Entire Chat */
-html[data-zm-tw_chat_hideChat] .right-column,
-html[data-zm-tw_chat_hideChat] .channel-root__right-column,
-html[data-zm-tw_chat_hideChat] .right-column__toggle-visibility {
-  display: none !important;
-}
-
-/* Layout reclaim helpers for Hide Entire Chat (no display: none so selector-parser skips them) */
-html[data-zm-tw_chat_hideChat] .channel-root__player--with-chat,
-html[data-zm-tw_chat_hideChat] .channel-root__info--with-chat,
-html[data-zm-tw_chat_hideChat] .channel-root--watch-chat .channel-root__player--with-chat,
-html[data-zm-tw_chat_hideChat] .channel-root--watch-chat .channel-root__info--with-chat {
-  width: 100% !important;
-  max-width: 100% !important;
-  margin-right: 0 !important;
-  padding-right: 0 !important;
-}
-
-html[data-zm-tw_chat_hideChat] .persistent-player:not(.persistent-player--mini) {
-  width: 100% !important;
-}
-
 /* Hide Chat Header */
 html[data-zm-tw_chat_hideChatHeader] .stream-chat-header,
 html[data-zm-tw_chat_hideChatHeader] [data-a-target="chat-room-header-label"],

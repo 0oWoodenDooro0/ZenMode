@@ -63,14 +63,15 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       s.includes('ytd-rich-item-renderer:has(a[href*="/shorts/"])')), 'hideShorts target chain intact');
   });
 
-  it('twitch: maps all 60 camelCase options and excludes layout helper rules', () => {
+  it('twitch: maps all 59 camelCase options', () => {
     const map = parseSelectorsByOption(TW_CSS);
     const keys = Object.keys(map);
-    assert.equal(keys.length, 60, `expected 60 twitch option keys, got ${keys.length}`);
+    assert.equal(keys.length, 59, `expected 59 twitch option keys, got ${keys.length}`);
     assert.ok(keys.includes('tw_home_hideAllStream'), 'tw_home_hideAllStream mapped with exact camelCase');
     assert.ok(keys.includes('tw_header_hideTwitchLogo'), 'tw_header_hideTwitchLogo mapped with exact camelCase');
     assert.ok(!keys.includes('tw_home_hideallstream'), 'lowercase key must not appear');
     assert.ok(!keys.includes('tw_header_hidetwitchlogo'), 'lowercase key must not appear');
+    assert.equal(map['tw_chat_hideChat'], undefined, 'removed tw_chat_hideChat must not appear');
 
     for (const key of keys) {
       const sels = map[key];
@@ -85,16 +86,6 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideAllStream must not target unscoped main.twilight-main');
     assert.ok(allSelectors.some((s) => s.includes('a[data-a-target="home-link"]')),
       'hideTwitchLogo target rule present');
-
-    // Layout reclaim helper rules for tw_chat_hideChat must NOT leak into parseSelectorsByOption.
-    const chatSels = map['tw_chat_hideChat'] || [];
-    assert.ok(chatSels.includes('.right-column'), 'tw_chat_hideChat keeps .right-column hide rule');
-    assert.ok(!chatSels.some((s) => s.includes('.persistent-player')),
-      'persistent-player layout helper must be excluded');
-    assert.ok(!chatSels.some((s) => s.includes('.channel-root__player--with-chat')),
-      'channel-root__player--with-chat layout helper must be excluded');
-    assert.ok(!chatSels.some((s) => s.includes('.channel-root__info--with-chat')),
-      'channel-root__info--with-chat layout helper must be excluded');
   });
 
   it('bilibili: produces a non-empty map covering all 36 hide rules', () => {
