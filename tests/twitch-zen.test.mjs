@@ -626,6 +626,8 @@ describe('Twitch ZenMode browser behavior', () => {
           channelVideo: z.sanitizePathname('/secretStreamer/video/555666'),
           videos: z.sanitizePathname('/videos/987654321'),
           popout: z.sanitizePathname('/popout/secretStreamer/chat'),
+          popoutUpper: z.sanitizePathname('/POPOUT/secretStreamer/chat'),
+          clips: z.sanitizePathname('/clips/SecretClipSlug'),
           moderator: z.sanitizePathname('/moderator/secretStreamer'),
           embed: z.sanitizePathname('/embed/secretStreamer/chat'),
           user: z.sanitizePathname('/u/secretUser/settings'),
@@ -650,6 +652,8 @@ describe('Twitch ZenMode browser behavior', () => {
       assert.equal(res.channelVideo, '/<channel>/video/<id>');
       assert.equal(res.videos, '/videos/<id>');
       assert.equal(res.popout, '/popout/<channel>/chat');
+      assert.equal(res.popoutUpper, '/popout/<channel>/chat');
+      assert.equal(res.clips, '/clips/<id>');
       assert.equal(res.moderator, '/moderator/<channel>');
       assert.equal(res.embed, '/embed/<channel>/chat');
       assert.equal(res.user, '/u/<user>/settings');

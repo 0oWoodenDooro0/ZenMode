@@ -31,21 +31,22 @@ window.ZenEngine = {
       .replace(/^\/c\/[^/]+/, '/c/<name>')
       .replace(/^\/user\/[^/]+/, '/user/<name>')
       .replace(/^\/shorts\/[^/]+/, '/shorts/<id>')
-      .replace(/^\/videos\/[^/]+/, '/videos/<id>');
+      .replace(/^\/videos\/[^/]+/i, '/videos/<id>');
 
     if (siteKey === 'twitch') {
       sanitized = sanitized
-        .replace(/^\/popout\/[^/]+/, '/popout/<channel>')
-        .replace(/^\/moderator\/[^/]+/, '/moderator/<channel>')
-        .replace(/^\/embed\/[^/]+/, '/embed/<channel>')
-        .replace(/^\/u\/[^/]+/, '/u/<user>')
-        .replace(/^\/team\/[^/]+/, '/team/<name>');
+        .replace(/^\/popout\/[^/]+/i, '/popout/<channel>')
+        .replace(/^\/moderator\/[^/]+/i, '/moderator/<channel>')
+        .replace(/^\/embed\/[^/]+/i, '/embed/<channel>')
+        .replace(/^\/u\/[^/]+/i, '/u/<user>')
+        .replace(/^\/team\/[^/]+/i, '/team/<name>')
+        .replace(/^\/clips\/[^/]+/i, '/clips/<id>');
 
       const m = sanitized.match(/^\/([^/]+)(\/.*)?$/);
       if (m && !this.TWITCH_STATIC_ROOTS.has(m[1].toLowerCase())) {
         const rest = (m[2] || '')
-          .replace(/^\/clip\/[^/]+/, '/clip/<id>')
-          .replace(/^\/video\/[^/]+/, '/video/<id>');
+          .replace(/^\/clip\/[^/]+/i, '/clip/<id>')
+          .replace(/^\/video\/[^/]+/i, '/video/<id>');
         sanitized = `/<channel>${rest}`;
       }
     }
