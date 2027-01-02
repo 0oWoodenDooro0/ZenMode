@@ -7,7 +7,7 @@
 }
 
 body {
-  width: 340px;
+  width: 360px;
   background-color: #020617; /* Slate-950 */
   font-family: 'Inter', 'Noto Sans TC', sans-serif;
   margin: 0;
@@ -309,21 +309,28 @@ main {
 }
 
 .option-meta {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
 }
 
+/* Out-of-flow right-edge pill so hovering never narrows .option-label or shifts row height.
+   bottom: 1px centers the 18px pill on 1-line (20px) rows and aligns it with the shorter
+   last line on 2-line labels. Opaque backgrounds + ::before scrim prevent text bleed-through. */
 .option-preview-hint {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
   padding: 2px 7px;
   border-radius: 999px;
   background: #1e293b; /* Slate-800 */
   border: 1px solid #334155; /* Slate-700 */
+  box-shadow: 0 0 0 2px #0f172a; /* Match card surface */
   color: #94a3b8; /* Slate-400 */
   font-size: 10px;
   font-weight: 600;
@@ -331,20 +338,32 @@ main {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
+  pointer-events: none;
 }
 
-/* Hover-preview hint states (Slice 2): visible = emerald, hidden = amber,
-   muted = the neutral slate base defined above. */
+.option-preview-hint::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  right: calc(100% + 2px);
+  width: 24px;
+  background: linear-gradient(to right, rgba(15, 23, 42, 0), #0f172a);
+  pointer-events: none;
+}
+
+/* Hover-preview hint states (Slice 2): opaque blended surfaces over #0f172a
+   so underlying text never bleeds through the floating pill. */
 .option-preview-hint.is-visible {
   border-color: rgba(16, 185, 129, 0.55);
   color: #34d399; /* Emerald-400 */
-  background: rgba(16, 185, 129, 0.12);
+  background: #0f2b2d;
 }
 
 .option-preview-hint.is-hidden {
   border-color: rgba(251, 191, 36, 0.55);
   color: #fbbf24; /* Amber-400 */
-  background: rgba(251, 191, 36, 0.12);
+  background: #2b261b;
 }
 
 .option-preview-hint.is-muted {
@@ -360,9 +379,7 @@ main {
   font-weight: 500;
   line-height: 20px;
   color: #cbd5e1; /* Slate-300 */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 .option-range-control {
