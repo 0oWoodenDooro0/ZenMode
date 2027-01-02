@@ -1,7 +1,127 @@
 (function () {
+  const DebugSnapshot = {
+    displayOf(el) {
+      return el ? getComputedStyle(el).display : null;
+    },
+
+    displayFirst(selector) {
+      return this.displayOf(document.querySelector(selector));
+    },
+
+    count(selector) {
+      return document.querySelectorAll(selector).length;
+    },
+
+    detectPageType(pathname) {
+      const p = pathname || '/';
+      if (p === '/' || p === '') return 'home';
+      if (/^\/directory(\/|$)/i.test(p)) return 'directory';
+      if (/^\/videos(\/|$)/i.test(p)) return 'videos';
+      if (/^\/clips(\/|$)/i.test(p) || /^\/[^/]+\/clip(\/|$)/i.test(p)) return 'clips';
+      const first = p.split('/').filter(Boolean)[0] || '';
+      const staticRoots = window.ZenEngine && window.ZenEngine.TWITCH_STATIC_ROOTS;
+      if (staticRoots && staticRoots.has(first.toLowerCase())) return 'other';
+      return 'channel';
+    },
+
+    collect() {
+      const nav = document.querySelector('nav.top-nav');
+      const sideNav = document.querySelector('#side-nav');
+
+      return {
+        pageType: this.detectPageType(location.pathname),
+        header: {
+          present: Boolean(nav),
+          display: this.displayOf(nav),
+          logoDisplay: this.displayFirst('nav.top-nav a[data-a-target="home-link"]'),
+          followingDisplay: this.displayFirst('nav.top-nav a[data-a-target="following-link"]'),
+          browseDisplay: this.displayFirst('nav.top-nav a[data-a-target="browse-link"]'),
+          moreOptionsDisplay: this.displayFirst('nav.top-nav button[data-a-target="ellipsis-button"]'),
+          searchDisplay: this.displayFirst('nav.top-nav [data-a-target="nav-search-box"]'),
+          lunaDisplay: this.displayFirst('nav.top-nav [data-a-target="prime-offers-icon"]'),
+          notificationsDisplay: this.displayFirst('nav.top-nav [data-a-target="notifications-button"]'),
+          whispersDisplay: this.displayFirst('nav.top-nav [data-a-target="whisper-box-button"]'),
+          bitsDisplay: this.displayFirst('nav.top-nav [data-a-target="top-nav-get-bits-button"]'),
+          turboDisplay: this.displayFirst('nav.top-nav a[href*="/turbo"]'),
+          accountDisplay: this.displayFirst('nav.top-nav [data-a-target="user-menu-toggle"]'),
+        },
+        sidebar: {
+          present: Boolean(sideNav),
+          display: this.displayOf(sideNav),
+          sectionCount: this.count('#side-nav .side-nav-section'),
+          followedSectionDisplay: this.displayFirst('#side-nav .side-nav-section[aria-label="Followed Channels"]'),
+          liveSectionDisplay: this.displayFirst('#side-nav .side-nav-section[aria-label="Live Channels"], #side-nav .side-nav-section[aria-label="Recommended Channels"]'),
+          categoriesSectionDisplay: this.displayFirst('#side-nav .side-nav-section[aria-label="Recommended Categories"]'),
+          followedCount: this.count('#side-nav [data-test-selector="followed-channel"]'),
+          recommendedCount: this.count('#side-nav [data-test-selector="recommended-channel"]'),
+          viewerCountEls: this.count('#side-nav .side-nav-card__live-status, #side-nav [data-a-target="side-nav-live-status"]'),
+        },
+        home: {
+          carouselDisplay: this.displayFirst('[data-a-target="front-page-carousel"], .front-page-carousel'),
+          mainContentDisplay: this.displayFirst('[data-a-target="front-page-main-content"], #front-page-main-content'),
+          shelfCount: this.count('#front-page-main-content .find-me, [data-a-target="front-page-main-content"] .find-me'),
+          tagCount: this.count('#front-page-main-content .tw-tag, [data-a-target="front-page-main-content"] .tw-tag'),
+          viewerStatCount: this.count('#front-page-main-content .tw-media-card-stat, [data-a-target="front-page-main-content"] .tw-media-card-stat'),
+          signupBannerDisplay: this.displayFirst('#twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat), .anon-front-page-banner, [data-a-target="anon-front-page-banner"]'),
+        },
+        browse: {
+          bannerAdDisplay: this.displayFirst('[data-a-target="browse-banner-ad-slot"]'),
+          tabsDisplay: this.displayFirst('[data-a-target="browse-type-tab-list"], [data-test-selector="browse-header-tab-list"]'),
+          filterBarDisplay: this.displayFirst('#browse-root-filter-sort-options, [data-a-target="tags-filter-dropdown"]'),
+          cardCount: this.count('#browse-root-main-content [data-target="directory-page__card-container"]'),
+          promotedCount: this.count('#browse-root-main-content [data-a-target="promoted-stream-card"], #browse-root-main-content [data-test-selector="promoted-stream-card"]'),
+          categoryTagCount: this.count('#browse-root-main-content .game-card .tw-tag'),
+        },
+        stream: {
+          playerDisplay: this.displayFirst('.video-player, #channel-player'),
+          infoDisplay: this.displayFirst('#live-channel-stream-information'),
+          titleDisplay: this.displayFirst('#live-channel-stream-information [data-a-target="stream-title"], [data-a-target="stream-title"]'),
+          viewerCountDisplay: this.displayFirst('#live-channel-stream-information [data-a-target="animated-channel-viewers-count"], [data-test-selector="viewer-count"]'),
+          uptimeDisplay: this.displayFirst('#live-channel-stream-information .live-time'),
+          categoryDisplay: this.displayFirst('#live-channel-stream-information [data-a-target="stream-game-link"]'),
+          tagCount: this.count('#live-channel-stream-information .tw-tag'),
+          extensionsDisplay: this.displayFirst('.extensions-video-overlay-size-container, .extensions-dock__layout'),
+          clipBtnDisplay: this.displayFirst('.video-player button[data-a-target="player-clip-button"], button[data-a-target="player-clip-button"]'),
+          theatreBtnDisplay: this.displayFirst('.video-player button[aria-label*="Theatre" i], .video-player button[aria-label*="Theater" i], button[data-a-target="player-theatre-mode-button"]'),
+          liveBadgeDisplay: this.displayFirst('.channel-root .tw-channel-status-text-indicator, #live-channel-stream-information .tw-channel-status-text-indicator'),
+          followBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="follow-button"]'),
+          unfollowBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="unfollow-button"]'),
+          notifBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="notifications-toggle-button"]'),
+          bitsBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="top-nav-get-bits-button"], #live-channel-stream-information [data-test-selector="bits-button"]'),
+          giftBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="gift-button"]'),
+          subBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="subscribe-button"]'),
+          shareBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="share-button"]'),
+          moreBtnDisplay: this.displayFirst('#live-channel-stream-information button[data-a-target="report-button-more-button"]'),
+          aboutPanelDisplay: this.displayFirst('#live-channel-about-panel'),
+          channelPanelsDisplay: this.displayFirst('.channel-panels-container'),
+          offlineBannerDisplay: this.displayFirst('.channel-root__player--offline, .home-offline-hero, [data-a-target="channel-offline-banner"]'),
+          channelTabsDisplay: this.displayFirst('.home-header-sticky ul[role="tablist"], .channel-info-content ul[role="tablist"]'),
+          goalsAndDropsCount: this.count('#live-channel-stream-information [data-a-target*="goal"], #live-channel-stream-information [data-test-selector*="goal"], .drops-campaign-callout, .goal-bar'),
+        },
+        chat: {
+          chatColumnDisplay: this.displayFirst('.right-column, .channel-root__right-column'),
+          headerDisplay: this.displayFirst('.stream-chat-header, [data-a-target="chat-room-header-label"]'),
+          whispersDrawerDisplay: this.displayFirst('.whispers-threads-box__container'),
+          leaderboardCount: this.count('.channel-leaderboard, .hype-train-banner'),
+          highlightCount: this.count('.community-highlight-stack__card, .pinned-chat-message-card'),
+          channelPointsDisplay: this.displayFirst('.community-points-summary, [data-test-selector="community-points-summary"]'),
+          messageCount: this.count('.chat-line__message'),
+          badgeCount: this.count('.chat-badge, [data-a-target="chat-badge"]'),
+          emoteCount: this.count('.chat-line__message--emote-button, [data-a-target="emote-name"]'),
+          timestampCount: this.count('.chat-line__timestamp'),
+          welcomeDisplay: this.displayFirst('[data-a-target="chat-welcome-message"], .chat-rules'),
+          inputDisplay: this.displayFirst('.chat-input'),
+        },
+      };
+    },
+  };
+
   function start() {
     if (window.ZenEngine) {
       window.ZenEngine.init('twitch');
+      if (typeof window.ZenEngine.registerDebugCollector === 'function') {
+        window.ZenEngine.registerDebugCollector(() => DebugSnapshot.collect());
+      }
     } else {
       console.error("ZenMode not found!");
     }

@@ -6195,7 +6195,7 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(st.text, 'Pick');
     });
 
-    // Twitch (supported, non-inspector): toolbar renders but Pick stays hidden
+    // Bilibili (supported, non-inspector): toolbar renders but Pick stays hidden
     await withPopupPage(async ({ evalPage }) => {
       await evalPage(`initPopup()`);
       const st = await evalPage(`(() => {
@@ -6207,11 +6207,11 @@ describe('YouTube ZenMode browser behavior', () => {
           display: getComputedStyle(btn).display,
         };
       })()`);
-      assert.equal(st.site, 'twitch');
+      assert.equal(st.site, 'bilibili');
       assert.equal(st.toolbarHidden, false);
       assert.equal(st.hidden, true, 'Pick must stay hidden on non-inspector sites');
       assert.equal(st.display, 'none');
-    }, { tabUrl: 'https://www.twitch.tv/' });
+    }, { tabUrl: 'https://www.bilibili.com/' });
 
     // Unsupported site: entire toolbar (incl. Pick) hidden
     await withPopupPage(async ({ evalPage }) => {
@@ -6513,12 +6513,12 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(await evalPage(`window.__closed`), 0);
     });
 
-    // Non-inspector site (Twitch): Pick stays hidden and never fires
+    // Non-inspector site (Bilibili): Pick stays hidden and never fires
     await withInspectorPopupPage(async ({ evalPage }) => {
       await evalPage(`initPopup()`);
       const hidden = await evalPage(`document.getElementById('pick-element-btn').hidden`);
-      assert.equal(hidden, true, 'Twitch fixture keeps Pick hidden');
-    }, { tabUrl: 'https://www.twitch.tv/' });
+      assert.equal(hidden, true, 'Bilibili fixture keeps Pick hidden');
+    }, { tabUrl: 'https://www.bilibili.com/' });
   });
 
   // -------------------------------------------------------------------------
