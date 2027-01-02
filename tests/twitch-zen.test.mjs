@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VIS_HELPER_JS, launchCdpBrowser } from './lib/cdp-harness.mjs';
+import { collectSiteRouteMetrics } from '../scripts/lib/browser-driver.mjs';
 import { createRequire } from 'node:module';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1726,6 +1727,74 @@ describe('Twitch ZenMode browser behavior', () => {
         assert.equal(navRes.goLiveVis, true, `${opt}: go-live-cta CTA must stay visible`);
         assert.equal(navRes.haspopupVis, true, `${opt}: aria-haspopup menu CTA must stay visible`);
       }
+    });
+  });
+
+  it('collectSiteRouteMetrics stays 1-to-1 aligned with tightened Twitch heuristic CSS selectors', async () => {
+    const channelFixture = `
+      <div class="video-player" style="width:640px;height:360px;">Player</div>
+      <div class="channel-info-content">
+        <div id="live-channel-about-panel" class="about-section">
+          <div class="about-section__actions" id="about-mixed">
+            <div id="about-social-wrap"><a class="social-media-link" href="https://example.com">Social</a></div>
+            <div id="about-nongoal-wrap">
+              <div role="region" id="about-nongoal-region">Creator Schedule Widget</div>
+            </div>
+            <div id="about-goal-wrap">
+              <div role="region"><div role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100">Goal</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="right-column">
+        <div class="chat-input">
+          <div id="callout-unmatched-attr" data-test-selector="chat-private-callout-queue__callout-container">
+            <span data-a-target="slow-promo-hint">Promo hint</span>
+          </div>
+        </div>
+      </div>
+      <footer id="twilight-sticky-footer-root">
+        <div class="banner--xyz">
+          <a href="https://www.twitch.tv/p/legal/privacy-notice">Privacy Notice</a>
+        </div>
+      </footer>
+    `;
+
+    await withFixturePage(channelFixture, async ({ evalPage }) => {
+      const cdpPage = {
+        evaluate: (fn, arg) => evalPage(`(${fn.toString()})(${JSON.stringify(arg)})`),
+      };
+
+      const baseMetrics = await collectSiteRouteMetrics(cdpPage, 'twitch', 'channel');
+      assert.equal(baseMetrics.visibleAboutGoalCards, 1, 'only the progressbar goal child counts as a goal card');
+      assert.equal(baseMetrics.visibleNonGoalAboutRegions, 1, 'non-goal role="region" inside .about-section__actions must be monitored');
+      assert.equal(baseMetrics.stickyFooterNonPromoVisible, true, 'privacy-link banner-- footer must be classified as non-promo');
+      assert.equal(baseMetrics.chatCalloutNonPromoVisible, false, 'chat callout without CSS-excluded markers must not be classified as non-promo');
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-tw_stream_hideGoalsAndDrops', 'true')`);
+      const goalsHiddenMetrics = await collectSiteRouteMetrics(cdpPage, 'twitch', 'channel');
+      assert.equal(goalsHiddenMetrics.visibleAboutGoalCards, 0, 'hiding goals drops visibleAboutGoalCards to 0 even when .about-section__actions stays visible for social links');
+      assert.equal(goalsHiddenMetrics.visibleNonGoalAboutRegions, 1, 'non-goal region inside .about-section__actions stays visible');
+      await evalPage(`document.documentElement.removeAttribute('data-zm-tw_stream_hideGoalsAndDrops')`);
+
+      await evalPage(`document.documentElement.setAttribute('data-zm-tw_global_hideAllPromos', 'true')`);
+      const promosHiddenMetrics = await collectSiteRouteMetrics(cdpPage, 'twitch', 'channel');
+      assert.equal(promosHiddenMetrics.stickyFooterNonPromoVisible, true, 'privacy-link sticky footer stays visible under tw_global_hideAllPromos');
+      await evalPage(`document.documentElement.removeAttribute('data-zm-tw_global_hideAllPromos')`);
+    });
+
+    // Also verify turbo/prime sticky footer promo is NOT misclassified as non-promo
+    const turboFooterFixture = `
+      <footer id="twilight-sticky-footer-root">
+        <div><a href="https://www.twitch.tv/turbo">Try Turbo</a></div>
+      </footer>
+    `;
+    await withFixturePage(turboFooterFixture, async ({ evalPage }) => {
+      const cdpPage = {
+        evaluate: (fn, arg) => evalPage(`(${fn.toString()})(${JSON.stringify(arg)})`),
+      };
+      const base = await collectSiteRouteMetrics(cdpPage, 'twitch', 'home');
+      assert.equal(base.stickyFooterNonPromoVisible, false, '/turbo sticky footer must be classified as promo');
     });
   });
 });

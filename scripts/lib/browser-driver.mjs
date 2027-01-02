@@ -836,15 +836,17 @@ export async function collectSiteRouteMetrics(page, site, routeId) {
         if (stickyFooter && isVisibleEl(stickyFooter)) {
           const hasNonPromoMarker = Boolean(
             stickyFooter.querySelector(
-              '[role="alert"], [role="dialog"], [data-a-target*="consent"], [data-a-target*="cookie"]'
+              '[role="alert"], [role="alertdialog"], [role="dialog"], [data-a-target*="consent" i], [data-test-selector*="consent" i], [class*="consent" i], [class*="cookie" i], a[href*="cookie"], a[href*="privacy"]'
             )
           );
-          const hasPromoMarker = Boolean(
+          const hasExplicitPromoMarker = Boolean(
             stickyFooter.querySelector(
-              '.upsell-bottom-banner__coolcat, a[href*="annual-recap"], button[data-a-target="signup-button"], [class*="banner--"]'
+              '.upsell-bottom-banner__coolcat, a[href*="annual-recap"], a[href*="/turbo"], a[href*="prime"], button[data-a-target="signup-button"]'
             )
           );
-          metrics.stickyFooterNonPromoVisible = hasNonPromoMarker || !hasPromoMarker;
+          const hasBannerClass = Boolean(stickyFooter.querySelector('[class*="banner--"]'));
+          metrics.stickyFooterNonPromoVisible =
+            !hasExplicitPromoMarker && (hasNonPromoMarker || !hasBannerClass);
         } else {
           metrics.stickyFooterNonPromoVisible = false;
         }
@@ -875,7 +877,7 @@ export async function collectSiteRouteMetrics(page, site, routeId) {
           metrics.playerVisible = isVisibleEl(player);
 
           const goalSelectors = [
-            '.about-section .about-section__actions:has([role="region"])',
+            '.about-section .about-section__actions > div:has([role="region"] [role="progressbar"])',
             '#live-channel-stream-information [data-a-target*="goal"]',
             '#live-channel-stream-information [data-test-selector*="goal"]',
             '.drops-campaign-callout',
@@ -893,9 +895,12 @@ export async function collectSiteRouteMetrics(page, site, routeId) {
               )
             )
           ).filter((el) => {
-            if (el.closest('.about-section__actions')) return false;
+            if (el.querySelector('[role="progressbar"]')) return false;
             if (
               el.matches(
+                '[data-a-target*="goal"], [data-test-selector*="goal"], [data-a-target*="drops"], [data-test-selector*="drops"]'
+              ) ||
+              el.querySelector(
                 '[data-a-target*="goal"], [data-test-selector*="goal"], [data-a-target*="drops"], [data-test-selector*="drops"]'
               )
             ) {
@@ -927,7 +932,7 @@ export async function collectSiteRouteMetrics(page, site, routeId) {
           ).some((el) => {
             if (!isVisibleEl(el)) return false;
             const nonPromoSelector =
-              '[role="alert"], [role="alertdialog"], [data-test-selector*="moderation" i], [data-test-selector*="timeout" i], [data-test-selector*="ban" i], [data-test-selector*="verify" i], [data-test-selector*="verification" i], [data-a-target*="verify" i], [data-a-target*="moderation" i], [data-a-target*="error" i], [data-a-target*="slow" i], a[href*="/settings/security"], a[href*="community-guidelines"]';
+              '[role="alert"], [role="alertdialog"], [data-test-selector*="moderation" i], [data-test-selector*="timeout" i], [data-test-selector*="ban" i], [data-test-selector*="verify" i], [data-test-selector*="verification" i], [data-a-target*="verify" i], [data-a-target*="moderation" i], a[href*="/settings/security"], a[href*="community-guidelines"]';
             return el.matches(nonPromoSelector) || Boolean(el.querySelector(nonPromoSelector));
           });
         }
