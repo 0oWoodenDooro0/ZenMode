@@ -139,6 +139,16 @@
     },
   };
 
+  const COMMENT_HOST_TAGS = [
+    'bili-comments',
+    'bili-comments-header-renderer',
+    'bili-comment-thread-renderer',
+    'bili-comment-renderer',
+    'bili-comment-replies-renderer',
+    'bili-comment-reply-renderer',
+    'bili-comment-box',
+  ];
+
   const CommentShadowSync = {
     STYLE_ATTR: 'data-zm-comments-style',
     WATCHED_ATTRS: new Set([
@@ -147,24 +157,8 @@
       'data-zm-bi_video_hidecommentavatars',
       'data-zm-paused',
     ]),
-    HOST_TAGS: new Set([
-      'bili-comments',
-      'bili-comments-header-renderer',
-      'bili-comment-thread-renderer',
-      'bili-comment-renderer',
-      'bili-comment-replies-renderer',
-      'bili-comment-reply-renderer',
-      'bili-comment-box',
-    ]),
-    HOST_SELECTOR: [
-      'bili-comments',
-      'bili-comments-header-renderer',
-      'bili-comment-thread-renderer',
-      'bili-comment-renderer',
-      'bili-comment-replies-renderer',
-      'bili-comment-reply-renderer',
-      'bili-comment-box',
-    ].join(','),
+    HOST_TAGS: new Set(COMMENT_HOST_TAGS),
+    HOST_SELECTOR: COMMENT_HOST_TAGS.join(','),
 
     shadowObservers: new Set(),
     observedHosts: new WeakSet(),
@@ -302,9 +296,13 @@
 
       new MutationObserver((mutations) => {
         for (const m of mutations) {
-          if (m.removedNodes && m.removedNodes.length > 0) {
-            this.scheduleSync();
-            return;
+          if (m.removedNodes && m.removedNodes.length > 0 && this.shadowObservers.size > 0) {
+            for (const entry of this.shadowObservers) {
+              if (!entry.host.isConnected) {
+                this.scheduleSync();
+                return;
+              }
+            }
           }
           for (const node of m.addedNodes) {
             if (this.nodeMayContainComments(node)) {
