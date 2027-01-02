@@ -4,6 +4,10 @@
 html[data-zm-bi_global_hideAllAds] .feed-card:has(.bili-video-card__info--ad),
 html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(.bili-video-card__info--ad),
 html[data-zm-bi_global_hideAllAds] .feed-card:has(.ad-report),
+html[data-zm-bi_global_hideAllAds] .feed-card:has(a[href*="cm.bilibili.com"]),
+html[data-zm-bi_global_hideAllAds] .bili-feed-card:has(a[href*="cm.bilibili.com"]),
+html[data-zm-bi_global_hideAllAds] .palette-button-wrap .fixed-card:has(.palette-button-adcard),
+html[data-zm-bi_global_hideAllAds] .palette-button-wrap .palette-button-adcard,
 html[data-zm-bi_global_hideAllAds] .bili-video-card__info--creative-ad,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .activity-banner,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .search-activity,
@@ -11,6 +15,7 @@ html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card:has(.bi
 html[data-zm-bi_global_hideAllAds] #activity_vote,
 html[data-zm-bi_global_hideAllAds] .video-ad-creative-card,
 html[data-zm-bi_global_hideAllAds] .left-container .ad-report,
+html[data-zm-bi_global_hideAllAds] .left-container .video-resource-list,
 html[data-zm-bi_global_hideAllAds] #slide_ad,
 html[data-zm-bi_global_hideAllAds] .right-container .ad-report,
 html[data-zm-bi_global_hideAllAds] .video-card-ad-small,
@@ -230,7 +235,9 @@ html[data-zm-bi_video_hideMiniPlayer] .bpx-state-mini {
 }
 
 /* Hide Video Stats */
-html[data-zm-bi_video_hideVideoStats] #viewbox_report .video-info-detail {
+html[data-zm-bi_video_hideVideoStats] #viewbox_report .video-info-detail,
+html[data-zm-bi_video_hideVideoStats] #viewbox_report .video-info-meta,
+html[data-zm-bi_video_hideVideoStats] #viewbox_report .video-info-detail-list {
   display: none !important;
 }
 
@@ -278,7 +285,8 @@ html[data-zm-bi_video_hidemorebutton] #arc_toolbar_report .video-toolbar-right .
 /* Hide Activity / Ad Banner */
 html[data-zm-bi_video_hideActivityBanner] #activity_vote,
 html[data-zm-bi_video_hideActivityBanner] .video-ad-creative-card,
-html[data-zm-bi_video_hideActivityBanner] .left-container .ad-report {
+html[data-zm-bi_video_hideActivityBanner] .left-container .ad-report,
+html[data-zm-bi_video_hideActivityBanner] .left-container .video-resource-list {
   display: none !important;
 }
 
@@ -334,7 +342,8 @@ html[data-zm-bi_video_hidechargebutton] .right-container .up-info-v1 .btn-panel 
 }
 
 /* Hide Follow Button */
-html[data-zm-bi_video_hidefollowbutton] .right-container .up-info-container .follow-btn.not-follow {
+html[data-zm-bi_video_hidefollowbutton] .right-container .up-info-container .follow-btn.not-follow,
+html[data-zm-bi_video_hidefollowbutton] .right-container .members-info-container .add-follow-btn {
   display: none !important;
 }
 
@@ -409,6 +418,8 @@ html[data-zm-bi_live_hideFloatingSidebar] #sidebar-vm {
 /* Hide Gift Control Bar */
 html[data-zm-bi_live_hideGiftBar] #gift-control-vm,
 html[data-zm-bi_live_hideGiftBar] .gift-control-panel,
+html[data-zm-bi_live_hideGiftBar] #gift-menu-vm,
+html[data-zm-bi_live_hideGiftBar] #gift-screen-animation-vm,
 html[data-zm-bi_live_hideGiftBar] #web-player__bottom-bar__container {
   display: none !important;
 }
@@ -417,9 +428,11 @@ html[data-zm-bi_live_hideGiftBar] #web-player__bottom-bar__container {
 html[data-zm-bi_live_hidePkAndActivities] #pk-vm,
 html[data-zm-bi_live_hidePkAndActivities] #universal-pk-vm,
 html[data-zm-bi_live_hidePkAndActivities] #awesome-pk-vm,
+html[data-zm-bi_live_hidePkAndActivities] #anchor-team-pk-vm,
 html[data-zm-bi_live_hidePkAndActivities] #interactive-sticker-vm,
 html[data-zm-bi_live_hidePkAndActivities] #__MF__liveroom-activity-pendant,
-html[data-zm-bi_live_hidePkAndActivities] .activity-gather-entry {
+html[data-zm-bi_live_hidePkAndActivities] .activity-gather-entry,
+html[data-zm-bi_live_hidePkAndActivities] .activity-pendant {
   display: none !important;
 }
 

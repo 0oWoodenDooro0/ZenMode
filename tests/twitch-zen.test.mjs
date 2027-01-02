@@ -1230,4 +1230,157 @@ describe('Twitch ZenMode browser behavior', () => {
       assert.equal(res.hostAfterStop, false, 'stopping picker must unmount Shadow DOM host');
     });
   });
+
+  it('Live logged-in & localized DOM regressions: Turbo button, localized Clip/Theatre/Bell, CSS-module leaderboard, sticky highlights & promos', async () => {
+    const liveFixture = `
+      <nav class="top-nav">
+        <div class="top-nav__menu">
+          <div><a data-a-target="home-link" href="/">Home</a></div>
+          <div><div data-a-target="nav-search-box"><input></div></div>
+          <div id="right-nav">
+            <div id="nav-prime" class="top-nav__prime"><button data-a-target="prime-offers-icon">Prime</button></div>
+            <div id="nav-notif" class="onsite-notifications"><button aria-label="開啟通知">Notif</button></div>
+            <div id="nav-whispers"><button data-a-target="whisper-box-button">Whispers</button></div>
+            <div id="nav-bits"><button data-a-target="top-nav-get-bits-button">Bits</button></div>
+            <div id="nav-turbo-btn-wrap">
+              <div><div><div>
+                <button id="nav-turbo-btn">
+                  <div><div data-a-target="tw-core-button-label-text">Turbo 享 40% 折扣 · 6 天 後結束</div></div>
+                </button>
+              </div></div></div>
+            </div>
+            <div id="nav-login-wrap"><button id="nav-login" data-a-target="login-button"><div data-a-target="tw-core-button-label-text">Log In</div></button></div>
+            <div id="nav-signup-wrap"><button id="nav-signup" data-a-target="signup-button"><div data-a-target="tw-core-button-label-text">Sign Up</div></button></div>
+            <div id="nav-account"><button id="nav-user" data-a-target="user-menu-toggle">Account</button></div>
+          </div>
+        </div>
+      </nav>
+      <div class="video-player">
+        <div class="player-controls__right-control-group">
+          <button id="ctrl-play" data-a-target="player-play-pause-button" aria-label="暫停 (空白鍵/k)">Pause</button>
+          <div><div><button id="ctrl-clip" aria-label="剪輯 (alt+x)">剪輯</button></div></div>
+          <button id="ctrl-settings" data-a-target="player-settings-button" aria-label="設定">Settings</button>
+          <div><button id="ctrl-theatre" aria-label="劇院模式 (alt+t)">Theatre</button></div>
+          <button id="ctrl-fs" data-a-target="player-fullscreen-button" aria-label="全螢幕 (f)">FS</button>
+        </div>
+      </div>
+      <div class="channel-info-content">
+        <div id="live-channel-stream-information">
+          <h2 data-a-target="stream-title" id="live-title">Stream Title</h2>
+          <div id="action-bar-group">
+            <div id="unfollow-wrap">
+              <div><button id="btn-unfollow" data-a-target="unfollow-button" aria-label="取消追蹤">Unfollow</button></div>
+            </div>
+            <div id="bell-wrap">
+              <div><button id="btn-bell" aria-expanded="false" aria-label="修改頻道通知喜好設定">Bell</button></div>
+            </div>
+            <div id="sub-wrap">
+              <button id="btn-gift" data-a-target="gift-button">Gift</button>
+              <button id="btn-sub" data-a-target="subscribe-button">Sub</button>
+              <button id="btn-share" data-a-target="share-button">Share</button>
+            </div>
+          </div>
+        </div>
+        <div id="turbo-inline-banner" role="banner" aria-label="Turbo 折扣促銷">
+          <img src="https://static-cdn.jtvnw.net/twilight-static-assets/Turbo_Target_Promo_Gradient.avif" alt="">
+          <button>Turbo 可現省 40%</button>
+        </div>
+        <div id="live-channel-about-panel" class="about-section">
+          <div id="about-bio-keep">About streamer bio</div>
+          <div id="about-goals-section" class="about-section__actions about-section__actions--wide">
+            <div>
+              <h3>粒鷗滴 的目標</h3>
+              <div role="region"><div aria-label="訂閱目標">還差 4,526 份訂閱！</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="right-column">
+        <div id="lb-marquee" class="marqueeAnimation--RVNWa">
+          <div><div class="marqueeAnimation__original--RVNWa">
+            <div><div id="lb-entry" class="bitsLeaderboardExpandedTopThreeEntry--cmhnc" data-testid="leaderboard-top-three-entry">1st 50</div></div>
+          </div></div>
+        </div>
+        <div id="sticky-hl-drops" class="sticky-community-highlight">
+          <div class="dropsHighlight--aEhSV">Drops Campaign</div>
+        </div>
+        <div id="sticky-hl-generic" class="sticky-community-highlight">
+          <div>Treasure Train Incoming</div>
+        </div>
+        <div id="chat-msg" class="chat-line__message">Hello chat</div>
+        <div class="chat-input" id="chat-input-box">
+          <div id="chat-callout" data-test-selector="chat-private-callout-queue__callout-container">Animated Emotes can be disabled in Settings</div>
+          <textarea id="chat-textarea"></textarea>
+        </div>
+      </div>
+      <footer id="twilight-sticky-footer-root">
+        <div id="recap-banner" class="banner--dFhRQ">
+          <a href="https://www.twitch.tv/annual-recap?tt_medium=annual_recap_banner">Twitch 年度回顧</a>
+        </div>
+      </footer>
+    `;
+
+    await withFixturePage(liveFixture, async ({ evalPage }) => {
+      const cases = [
+        ['tw_header_hideTurboIcon', ['#nav-turbo-btn-wrap', '#nav-turbo-btn'], ['#nav-login', '#nav-signup', '#nav-user', '#nav-bits', '#nav-prime', '#nav-notif', '#nav-whispers']],
+        ['tw_stream_hideClipButton', ['#ctrl-clip'], ['#ctrl-play', '#ctrl-settings', '#ctrl-theatre', '#ctrl-fs']],
+        ['tw_stream_hideTheatreButton', ['#ctrl-theatre'], ['#ctrl-play', '#ctrl-clip', '#ctrl-settings', '#ctrl-fs']],
+        ['tw_stream_hideNotificationButton', ['#bell-wrap', '#btn-bell'], ['#btn-unfollow', '#btn-gift', '#btn-sub', '#btn-share']],
+        ['tw_chat_hideLeaderboard', ['#lb-marquee', '#lb-entry'], ['#sticky-hl-generic', '#chat-msg']],
+        ['tw_stream_hideGoalsAndDrops', ['#sticky-hl-drops', '#about-goals-section'], ['#about-bio-keep', '#sticky-hl-generic', '#lb-marquee', '#chat-msg']],
+        ['tw_chat_hidePinnedAndHighlights', ['#sticky-hl-drops', '#sticky-hl-generic'], ['#lb-marquee', '#chat-msg']],
+        ['tw_global_hideAllPromos', ['#nav-turbo-btn-wrap', '#turbo-inline-banner', '#twilight-sticky-footer-root', '#chat-callout'], ['#nav-login', '#nav-signup', '#nav-user', '#nav-notif', '#nav-whispers', '#btn-unfollow', '#btn-sub', '#chat-msg', '#chat-textarea']],
+      ];
+
+      for (const [opt, hiddenSels, visibleSels] of cases) {
+        const res = await evalPage(`(() => {
+          const attr = 'data-zm-' + ${JSON.stringify(opt)};
+          document.documentElement.setAttribute(attr, 'true');
+          const out = {
+            hidden: ${JSON.stringify(hiddenSels)}.map((s) => vis(s)),
+            visible: ${JSON.stringify(visibleSels)}.map((s) => vis(s)),
+          };
+          document.documentElement.removeAttribute(attr);
+          return out;
+        })()`);
+        assert.deepEqual(res.hidden, hiddenSels.map(() => false), `${opt}: expected hidden ${hiddenSels}`);
+        assert.deepEqual(res.visible, visibleSels.map(() => true), `${opt}: expected visible ${visibleSels}`);
+      }
+
+      // Also verify DebugSnapshot detects modern selectors cleanly
+      const snap = await evalPage(`(() => {
+        let collector = null;
+        window.ZenEngine = {
+          TWITCH_STATIC_ROOTS: new Set(['directory']),
+          init() {},
+          registerDebugCollector(fn) { collector = fn; },
+        };
+        ${TW_MAIN_JS}
+        return collector();
+      })()`);
+      assert.notEqual(snap.header.turboDisplay, null, 'DebugSnapshot must detect button-based Turbo header promo');
+      assert.notEqual(snap.home.signupBannerDisplay, null, 'DebugSnapshot must detect modern sticky footer promo banner');
+      assert.notEqual(snap.stream.clipBtnDisplay, null, 'DebugSnapshot must detect localized (alt+x) clip button');
+      assert.notEqual(snap.stream.theatreBtnDisplay, null, 'DebugSnapshot must detect localized (alt+t) theatre button');
+      assert.notEqual(snap.stream.notifBtnDisplay, null, 'DebugSnapshot must detect localized bell notification sibling');
+      assert.ok(snap.stream.goalsAndDropsCount >= 1, 'DebugSnapshot must count About Creator Goals and dropsHighlight');
+      assert.ok(snap.chat.leaderboardCount >= 1, 'DebugSnapshot must count CSS-module leaderboard entries');
+      assert.ok(snap.chat.highlightCount >= 1, 'DebugSnapshot must count .sticky-community-highlight entries');
+
+      // Non-bleed guard: when no bell exists, an adjacent subscribe/gift wrapper with aria-expanded must NOT be hidden
+      const nonBellRes = await evalPage(`(() => {
+        document.getElementById('bell-wrap').remove();
+        document.getElementById('btn-sub').setAttribute('aria-expanded', 'false');
+        document.documentElement.setAttribute('data-zm-tw_stream_hideNotificationButton', 'true');
+        const out = {
+          subWrapVis: vis('#sub-wrap'),
+          subBtnVis: vis('#btn-sub'),
+          giftBtnVis: vis('#btn-gift'),
+        };
+        document.documentElement.removeAttribute('data-zm-tw_stream_hideNotificationButton');
+        return out;
+      })()`);
+      assert.deepEqual(nonBellRes, { subWrapVis: true, subBtnVis: true, giftBtnVis: true }, 'tw_stream_hideNotificationButton must never bleed into adjacent subscribe/gift wrapper with aria-expanded');
+    });
+  });
 });
