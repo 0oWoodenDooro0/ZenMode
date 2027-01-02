@@ -2,6 +2,14 @@ window.ZenEngine = {
   siteKey: null,
   debugCollector: null,
 
+  TWITCH_STATIC_ROOTS: new Set([
+    'directory', 'downloads', 'drops', 'following', 'inventory', 'jobs', 'p',
+    'prime', 'products', 'search', 'settings', 'subscriptions', 'team', 'turbo',
+    'u', 'videos', 'wallet', 'popout', 'moderator', 'embed', 'clips', 'browse',
+    'activity', 'messages', 'friends', 'payments', 'bits', 'login', 'signup',
+    'logout', 'annual-recap'
+  ]),
+
   init: async function (siteKey) {
     this.siteKey = siteKey;
     document.documentElement.setAttribute('data-zm-site', siteKey);
@@ -15,14 +23,34 @@ window.ZenEngine = {
     this.debugCollector = fn;
   },
 
-  sanitizePathname: function (pathname) {
+  sanitizePathname: function (pathname, siteKey = this.siteKey) {
     if (!pathname) return '/';
-    return pathname
+    let sanitized = pathname
       .replace(/^\/@[^/]+/, '/@<handle>')
       .replace(/^\/channel\/[^/]+/, '/channel/<id>')
       .replace(/^\/c\/[^/]+/, '/c/<name>')
       .replace(/^\/user\/[^/]+/, '/user/<name>')
-      .replace(/^\/shorts\/[^/]+/, '/shorts/<id>');
+      .replace(/^\/shorts\/[^/]+/, '/shorts/<id>')
+      .replace(/^\/videos\/[^/]+/, '/videos/<id>');
+
+    if (siteKey === 'twitch') {
+      sanitized = sanitized
+        .replace(/^\/popout\/[^/]+/, '/popout/<channel>')
+        .replace(/^\/moderator\/[^/]+/, '/moderator/<channel>')
+        .replace(/^\/embed\/[^/]+/, '/embed/<channel>')
+        .replace(/^\/u\/[^/]+/, '/u/<user>')
+        .replace(/^\/team\/[^/]+/, '/team/<name>');
+
+      const m = sanitized.match(/^\/([^/]+)(\/.*)?$/);
+      if (m && !this.TWITCH_STATIC_ROOTS.has(m[1].toLowerCase())) {
+        const rest = (m[2] || '')
+          .replace(/^\/clip\/[^/]+/, '/clip/<id>')
+          .replace(/^\/video\/[^/]+/, '/video/<id>');
+        sanitized = `/<channel>${rest}`;
+      }
+    }
+
+    return sanitized;
   },
 
   collectDebugSnapshot: async function () {

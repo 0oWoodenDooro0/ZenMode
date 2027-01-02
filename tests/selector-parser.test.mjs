@@ -63,12 +63,21 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       s.includes('ytd-rich-item-renderer:has(a[href*="/shorts/"])')), 'hideShorts target chain intact');
   });
 
-  it('twitch: produces a non-empty map covering the hide rules', () => {
+  it('twitch: maps all 60 camelCase options and excludes layout helper rules', () => {
     const map = parseSelectorsByOption(TW_CSS);
     const keys = Object.keys(map);
-    assert.ok(keys.length > 0, 'twitch stylesheet must yield parsed options');
-    assert.ok(keys.includes('tw_home_hideallstream'), 'tw_home_hideallstream mapped');
-    assert.ok(keys.includes('tw_header_hidetwitchlogo'), 'tw_header_hidetwitchlogo mapped');
+    assert.equal(keys.length, 60, `expected 60 twitch option keys, got ${keys.length}`);
+    assert.ok(keys.includes('tw_home_hideAllStream'), 'tw_home_hideAllStream mapped with exact camelCase');
+    assert.ok(keys.includes('tw_header_hideTwitchLogo'), 'tw_header_hideTwitchLogo mapped with exact camelCase');
+    assert.ok(!keys.includes('tw_home_hideallstream'), 'lowercase key must not appear');
+    assert.ok(!keys.includes('tw_header_hidetwitchlogo'), 'lowercase key must not appear');
+
+    for (const key of keys) {
+      const sels = map[key];
+      assert.ok(Array.isArray(sels) && sels.length >= 1, `${key} must map to >=1 selector`);
+      assert.ok(sels.every((s) => typeof s === 'string' && s.trim().length > 0), `${key} has empty selector`);
+    }
+
     const allSelectors = Object.values(map).flat();
     assert.ok(allSelectors.some((s) => s.includes('[data-a-target="front-page-main-content"]')),
       'hideAllStream front-page target rule present');
@@ -76,6 +85,16 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideAllStream must not target unscoped main.twilight-main');
     assert.ok(allSelectors.some((s) => s.includes('a[data-a-target="home-link"]')),
       'hideTwitchLogo target rule present');
+
+    // Layout reclaim helper rules for tw_chat_hideChat must NOT leak into parseSelectorsByOption.
+    const chatSels = map['tw_chat_hideChat'] || [];
+    assert.ok(chatSels.includes('.right-column'), 'tw_chat_hideChat keeps .right-column hide rule');
+    assert.ok(!chatSels.some((s) => s.includes('.persistent-player')),
+      'persistent-player layout helper must be excluded');
+    assert.ok(!chatSels.some((s) => s.includes('.channel-root__player--with-chat')),
+      'channel-root__player--with-chat layout helper must be excluded');
+    assert.ok(!chatSels.some((s) => s.includes('.channel-root__info--with-chat')),
+      'channel-root__info--with-chat layout helper must be excluded');
   });
 
   it('bilibili: produces a non-empty map covering all 36 hide rules', () => {
