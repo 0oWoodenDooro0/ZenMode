@@ -92,10 +92,10 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'hideTwitchLogo target rule present');
   });
 
-  it('bilibili: produces an exact-case map covering all 87 hide rules', () => {
+  it('bilibili: produces an exact-case map covering all 96 options', () => {
     const map = parseSelectorsByOption(BI_CSS);
     const keys = Object.keys(map);
-    assert.equal(keys.length, 87, `expected 87 bilibili option keys, got ${keys.length}`);
+    assert.equal(keys.length, 96, `expected 96 bilibili option keys, got ${keys.length}`);
     // Every parsed key must carry at least one non-empty target selector.
     for (const key of keys) {
       const sels = map[key];
@@ -108,8 +108,14 @@ describe('parseSelectorsByOption against real site stylesheets', () => {
       'placeholder-hiding rule must map to .nav-search-input');
     assert.ok(map['bi_header_hideAccountAvatar']?.some((s) => s.includes('.header-avatar-unlogin-wrap')),
       'overseas unlogin avatar selector present with exact case');
+    assert.ok(map['bi_home_hideCarousel']?.some((s) => s.includes('.recommended-swipe')),
+      'home carousel selector present with exact case');
     assert.ok(map['bi_home_hideCustomerService']?.some((s) => s.includes('.fixed-sidenav-storage')),
       'fixed-sidenav-storage customer service selector present with exact case');
+    assert.ok(map['bi_home_videosPerRow']?.includes('.feed2 .container'),
+      'home videosPerRow grid selector present with exact case');
+    assert.ok(map['bi_home_videosPerRow']?.includes('.recommended-container_overseas'),
+      'home overseas videosPerRow grid selector present with exact case');
     assert.ok(map['bi_video_hidechargebutton']?.some((s) => s.includes('.charge-btn')),
       'modern charge-btn selector present');
     assert.ok(map['bi_search_hideTabs']?.includes('.search-page-wrapper .search-tabs'),
@@ -191,6 +197,21 @@ describe('parseSelectorsByOption synthetic edge cases', () => {
     assert.equal(map.ph_bg_transparent, undefined, 'background-color: transparent must not match color: transparent');
     assert.equal(map.ph_fill_opacity, undefined, 'fill-opacity: 0 must not match opacity: 0');
     assert.equal(map.ph_not_placeholder, undefined, 'opacity: 0 on non-placeholder rules must remain excluded');
+  });
+
+  it('includes CSS grid-template-columns override rules and ignores unrelated grid/custom properties', () => {
+    const css = [
+      'html[data-zm-grid_direct] .feed2 .container { grid-template-columns: repeat(var(--zm-grid_direct, 5), minmax(0, 1fr)) !important; }',
+      'html[data-zm-grid_multiline] .overseas {\n  gap: 16px;\n  grid-template-columns: repeat(4, 1fr);\n}',
+      'html[data-zm-grid_auto_cols] .other { grid-auto-columns: minmax(0, 1fr); }',
+      'html[data-zm-grid_custom_prop] .other { --my-grid-template-columns: repeat(3, 1fr); }',
+    ].join('\n');
+
+    const map = parseSelectorsByOption(css);
+    assert.deepEqual(map.grid_direct, ['.feed2 .container']);
+    assert.deepEqual(map.grid_multiline, ['.overseas']);
+    assert.equal(map.grid_auto_cols, undefined, 'grid-auto-columns must not be treated as a grid-template-columns override');
+    assert.equal(map.grid_custom_prop, undefined, 'custom property ending with grid-template-columns must not match');
   });
 
   it('returns an empty map for empty, nullish or invalid input', () => {

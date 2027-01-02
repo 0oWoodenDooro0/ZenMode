@@ -324,7 +324,16 @@ const siteConfig = [
         name: "Home",
         options: [
           { id: "hideHeaderChannels", label: "Hide Header Channels", default: false, subgroup: "Top & Feed" },
-          { id: "hideCustomerService", label: "Hide Customer Service", default: false, subgroup: "Chrome" },
+          { id: "hideCarousel", label: "Hide Featured Carousel", default: false, subgroup: "Top & Feed" },
+          { id: "hideAllVideos", label: "Hide All Home Videos", default: false, subgroup: "Top & Feed" },
+          { id: "hideAds", label: "Hide Feed Ads & Promoted Cards", default: false, subgroup: "Top & Feed" },
+          { id: "hideLiveCards", label: "Hide Live Stream Cards", default: false, subgroup: "Top & Feed" },
+          { id: "hideFloorCards", label: "Hide Category / Bangumi Floor Cards", default: false, subgroup: "Top & Feed" },
+          { id: "hideHoverPreview", label: "Hide Thumbnail Hover Preview", default: false, subgroup: "Video Cards & Chrome" },
+          { id: "hideFloatingToolbar", label: "Hide Floating Side Toolbar", default: false, subgroup: "Video Cards & Chrome" },
+          { id: "hideCustomerService", label: "Hide Customer Service", default: false, subgroup: "Video Cards & Chrome", indent: true },
+          { id: "hideFooter", label: "Hide Page Footer", default: false, subgroup: "Video Cards & Chrome" },
+          { id: "videosPerRow", label: "Videos Per Row", type: "range", min: 3, max: 6, default: 5, clearOnReset: true, subgroup: "Layout" },
         ]
       },
       {

@@ -121,10 +121,10 @@ describe('Bilibili stylesheet & storage static guardrails', () => {
     assert.deepEqual(nested, [], `nested :has() found: ${nested.join(', ')}`);
   });
 
-  it('matches all 87 Bilibili options in popup/popup.js 1-to-1 with exact casing', () => {
+  it('matches all 96 Bilibili options in popup/popup.js 1-to-1 with exact casing', () => {
     const popupKeys = extractBilibiliPopupOptionIds().sort();
     const cssKeys = Object.keys(parseSelectorsByOption(BI_CSS)).sort();
-    assert.equal(popupKeys.length, 87, `expected 87 Bilibili popup options, got ${popupKeys.length}`);
+    assert.equal(popupKeys.length, 96, `expected 96 Bilibili popup options, got ${popupKeys.length}`);
     assert.deepEqual(cssKeys, popupKeys, 'CSS option keys must match popup Bilibili options 1-to-1 (case-sensitive)');
   });
 
@@ -223,9 +223,10 @@ describe('Bilibili ZenMode browser behavior', () => {
   }
 
   it('Chromium accepts every CSS rule block in sites/bilibili/styles.css without dropping any', async () => {
-    // 87 hide/placeholder rule blocks + 1 margin-top helper (bi_home_hideHeaderChannels)
-    // + 2 compact bar layout/contrast helpers (bi_header_hideHeaderBanner) = 90
-    const expectedBlocks = Object.keys(parseSelectorsByOption(BI_CSS)).length + 3;
+    // 96 hide/placeholder/grid rule blocks + 1 margin-top helper (bi_home_hideHeaderChannels)
+    // + 1 row-alignment margin-top helper (bi_home_hideCarousel / bi_home_videosPerRow)
+    // + 2 compact bar layout/contrast helpers (bi_header_hideHeaderBanner) = 100
+    const expectedBlocks = Object.keys(parseSelectorsByOption(BI_CSS)).length + 4;
     await withFixturePage('<div id="stub"></div>', async ({ evalPage }) => {
       const ruleCount = await evalPage(`document.styleSheets[0].cssRules.length`);
       assert.equal(ruleCount, expectedBlocks, `expected ${expectedBlocks} valid CSSStyleRules, got ${ruleCount}`);
@@ -1378,6 +1379,17 @@ describe('Bilibili ZenMode browser behavior', () => {
           </div>
         </div>
       </div>
+      <main class="bili-feed4-layout">
+        <div class="container" style="display: grid; grid-template-columns: repeat(5, 1fr);">
+          <div class="recommended-swipe">SECRET_CAROUSEL_TITLE</div>
+          <div class="feed-card"><div class="bili-feed-card"><div class="bili-video-card"><a href="//www.bilibili.com/video/BV1HOME/">SECRET_HOME_TITLE</a></div></div></div>
+          <div class="feed-card"><div class="bili-feed-card"><div class="bili-video-card__info--ad">SECRET_HOME_AD</div></div></div>
+          <div class="bili-feed-card"><div class="bili-live-card">SECRET_HOME_LIVE</div></div>
+          <div class="floor-single-card">SECRET_HOME_FLOOR</div>
+        </div>
+      </main>
+      <div class="palette-button-wrap"></div>
+      <div class="bili-footer">SECRET_FOOTER_TEXT</div>
     `;
 
     await withFixturePage(richDom, async ({ evalPage }) => {
@@ -1417,6 +1429,17 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.equal(res.dom.header.searchSuggestionsDisplay, 'block');
       assert.equal(res.dom.header.loginPopoverDisplay, 'block');
       assert.equal(res.dom.header.unreadBadgeCount, 2);
+      assert.ok(res.dom.home, 'DebugSnapshot must include home section');
+      assert.equal(res.dom.home.carouselDisplay, 'block');
+      assert.equal(res.dom.home.feedContainerDisplay, 'grid');
+      assert.equal(typeof res.dom.home.gridTemplateColumns, 'string');
+      assert.equal(res.dom.home.gridTemplateColumns.split(/\s+/).length, 5);
+      assert.equal(res.dom.home.floatingToolbarDisplay, 'block');
+      assert.equal(res.dom.home.footerDisplay, 'block');
+      assert.equal(res.dom.home.feedCardCount, 3);
+      assert.equal(res.dom.home.adCount, 1);
+      assert.equal(res.dom.home.liveCardCount, 1);
+      assert.equal(res.dom.home.floorCardCount, 1);
       assert.equal(res.dom.video.endingScreenDisplay, 'none');
       assert.equal(res.dom.video.recommendedCount, 1);
       assert.equal(res.dom.search.tabsDisplay, 'block');
@@ -1439,6 +1462,13 @@ describe('Bilibili ZenMode browser behavior', () => {
         'SECRET_LOGIN_PROMPT',
         'SECRET_SEARCH_TAB',
         'SECRET_CARD_TITLE',
+        'SECRET_CAROUSEL_TITLE',
+        'SECRET_HOME_TITLE',
+        'SECRET_HOME_AD',
+        'SECRET_HOME_LIVE',
+        'SECRET_HOME_FLOOR',
+        'SECRET_FOOTER_TEXT',
+        'BV1HOME',
         'SECRET_USERNAME',
         'SECRET_DANMU',
         'SECRET_EMAIL@example.com',
@@ -1506,12 +1536,37 @@ describe('Bilibili ZenMode browser behavior', () => {
             label: el.textContent,
           }));
           const subgroupHeaders = Array.from(document.querySelectorAll('.subgroup-header')).map((el) => el.textContent);
+          const homeSection = Array.from(document.querySelectorAll('.category-section')).find(
+            (s) => s.querySelector('.category-title')?.textContent === 'Home'
+          );
+          const homeSubgroups = Array.from(homeSection.querySelectorAll('.subgroup-header')).map((el) => el.textContent);
+          const vprInput = document.getElementById('bi_home_videosPerRow');
+          const vprMeta = vprInput ? {
+            type: vprInput.type,
+            min: vprInput.min,
+            max: vprInput.max,
+            value: vprInput.value,
+          } : null;
           const indentedIds = Array.from(document.querySelectorAll('.option-item.is-indented')).map((el) => el.dataset.fullId);
 
           // Apply "Clean Live" preset and inspect stored settings
           document.querySelector('[data-preset-id="cleanLive"]').click();
           await new Promise((r) => setTimeout(r, 20));
           const cleanLiveStored = { ...storageData.zm_settings_bilibili };
+
+          // Set bi_home_videosPerRow to 3, then Reset and verify clearOnReset clears it
+          let resetMsg = null;
+          if (vprInput) {
+            vprInput.value = '3';
+            vprInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise((r) => setTimeout(r, 20));
+          }
+          const vprStoredBeforeReset = storageData.zm_settings_bilibili.bi_home_videosPerRow;
+          sentMessages.length = 0;
+          document.getElementById('reset-btn').click();
+          await new Promise((r) => setTimeout(r, 30));
+          resetMsg = sentMessages.find((m) => m.msg.type === 'UPDATE_SETTINGS' && m.msg.replace === true)?.msg || null;
+          const vprStoredAfterReset = Object.prototype.hasOwnProperty.call(storageData.zm_settings_bilibili, 'bi_home_videosPerRow');
 
           // Trigger hover preview on mixed-case options including placeholder & search tabs
           const item = document.querySelector('.option-item[data-full-id="bi_video_hideEndingScreen"]');
@@ -1530,12 +1585,24 @@ describe('Bilibili ZenMode browser behavior', () => {
           await new Promise((r) => setTimeout(r, 20));
           const stHighlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_search_hideTabs');
 
+          const vprItem = document.querySelector('.option-item[data-full-id="bi_home_videosPerRow"]');
+          if (vprItem) {
+            vprItem.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            await new Promise((r) => setTimeout(r, 20));
+          }
+          const vprHighlightMsg = sentMessages.find((m) => m.msg.type === 'HIGHLIGHT_OPTION' && m.msg.fullId === 'bi_home_videosPerRow');
+
           return {
             siteName: document.getElementById('site-name').textContent,
             categoryTitles,
             pickHidden,
             presetButtons,
             subgroupCount: subgroupHeaders.length,
+            homeSubgroups,
+            vprMeta,
+            vprStoredBeforeReset,
+            vprStoredAfterReset,
+            vprResetMsgValue: resetMsg?.settings?.bi_home_videosPerRow,
             indentedIds,
             cleanLiveGiftBar: cleanLiveStored.bi_live_hideGiftBar,
             cleanLivePk: cleanLiveStored.bi_live_hidePkAndActivities,
@@ -1546,6 +1613,7 @@ describe('Bilibili ZenMode browser behavior', () => {
             previewHint,
             phHighlightSelectors: phHighlightMsg ? phHighlightMsg.msg.selectors : null,
             stHighlightSelectors: stHighlightMsg ? stHighlightMsg.msg.selectors : null,
+            vprHighlightSelectors: vprHighlightMsg ? vprHighlightMsg.msg.selectors : null,
           };
         })()`,
         awaitPromise: true,
@@ -1566,7 +1634,13 @@ describe('Bilibili ZenMode browser behavior', () => {
         { id: 'minimalFocus', label: 'Minimal Focus' },
       ]);
       assert.ok(out.subgroupCount >= 15, `expected >= 15 subgroup headers, got ${out.subgroupCount}`);
+      assert.deepEqual(out.homeSubgroups, ['Top & Feed', 'Video Cards & Chrome', 'Layout']);
+      assert.deepEqual(out.vprMeta, { type: 'range', min: '3', max: '6', value: '5' });
+      assert.equal(out.vprStoredBeforeReset, '3');
+      assert.equal(out.vprStoredAfterReset, false, 'clearOnReset must omit bi_home_videosPerRow from stored settings');
+      assert.equal(out.vprResetMsgValue, false, 'reset UPDATE_SETTINGS must clear bi_home_videosPerRow');
       assert.deepEqual(out.indentedIds, [
+        'bi_home_hideCustomerService',
         'bi_header_hideSearchPlaceholder',
         'bi_header_hideSearchSuggestions',
         'bi_video_hidedanmuinput',
@@ -1594,9 +1668,230 @@ describe('Bilibili ZenMode browser behavior', () => {
         '.search-layout .search-tabs',
         '.search-page-wrapper .search-tabs',
       ]);
+      assert.ok(out.vprHighlightSelectors?.includes('.feed2 .container'), 'videosPerRow hover preview must include .feed2 .container');
+      assert.ok(out.vprHighlightSelectors?.includes('.recommended-container_overseas'), 'videosPerRow hover preview must include .recommended-container_overseas');
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
     }
+  });
+
+  it('Home (#67 BHO1-BHO9): scopes feed rules to mainland/overseas containers, overrides videosPerRow with clean revert, aligns rows, and avoids bleed', async () => {
+    const home67Fixture = `
+      <style>
+        .feed2 .container,
+        .bili-feed4-layout .container,
+        .recommended-container_floor-aside .container,
+        .recommended-container_overseas .container,
+        .recommended-container_overseas {
+          display: grid;
+          grid-template-columns: repeat(5, 100px);
+        }
+        .bili-feed4-layout .container > .feed-card:nth-of-type(n+8) {
+          margin-top: 40px;
+        }
+      </style>
+      <main id="ml-layout" class="bili-feed4-layout">
+        <div id="ml-container" class="container">
+          <div id="ml-carousel-swipe" class="recommended-swipe">Carousel Swipe</div>
+          <div id="ml-carousel-area" class="carousel-area">
+            Carousel Area
+            <div id="ml-carousel-footer" class="carousel-footer">Carousel Footer</div>
+          </div>
+          <div id="ml-ad-feed-1" class="feed-card"><div id="ml-ad-inner-1" class="bili-video-card__info--ad">Ad 1</div></div>
+          <div id="ml-ad-feed-2" class="bili-feed-card"><div id="ml-ad-inner-2" class="bili-video-card__info--ad">Ad 2</div></div>
+          <div id="ml-ad-feed-3" class="feed-card"><div id="ml-ad-inner-3" class="bili-video-card__info--creative-ad">Creative 1</div></div>
+          <div id="ml-ad-feed-4" class="bili-feed-card"><div id="ml-ad-inner-4" class="bili-video-card__info--creative-ad">Creative 2</div></div>
+          <div id="ml-ad-feed-5" class="feed-card"><div class="ad-report">Report 1</div></div>
+          <div id="ml-ad-feed-6" class="bili-feed-card"><div class="ad-report">Report 2</div></div>
+          <div id="ml-ad-feed-7" class="feed-card"><a href="//cm.bilibili.com/cm/api/1">CM 1</a></div>
+          <div id="ml-ad-feed-8" class="bili-feed-card"><a href="//cm.bilibili.com/cm/api/2">CM 2</a></div>
+          <div id="ml-live-wrap-1" class="feed-card"><div id="ml-live-card-1" class="bili-live-card">Live 1</div></div>
+          <div id="ml-live-wrap-2" class="bili-feed-card"><div id="ml-live-card-2" class="bili-live-card">Live 2</div></div>
+          <div id="ml-floor-card" class="floor-single-card">Bangumi Floor</div>
+          <div id="ml-normal-card" class="feed-card">
+            <div class="bili-feed-card">
+              <div class="bili-video-card">
+                <div class="bili-video-card__image">
+                  <div id="ml-cover" class="bili-video-card__cover">Cover</div>
+                  <div id="ml-watch-later" class="bili-watch-later--wrap">WL</div>
+                  <div id="ml-prev-inline" class="v-inline-player">Inline</div>
+                  <div id="ml-prev-live" class="v-inline-live-player">Live Inline</div>
+                  <div id="ml-prev-bpx" class="bpx-player-container">BPX</div>
+                  <video id="ml-prev-video"></video>
+                  <div id="ml-prev-preview" class="bili-video-card__preview">Preview</div>
+                  <div id="ml-prev-frame" class="van-framepreview">Frame</div>
+                  <div id="ml-prev-danmu" class="bili-video-card__danmu">Danmu</div>
+                </div>
+                <div id="ml-stats" class="bili-video-card__stats">1.2万</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <div id="ml-feed2" class="feed2">
+        <div id="ml-feed2-container" class="container">
+          <div id="ml-feed2-carousel" class="recommended-swipe">Feed2 Carousel</div>
+          <div id="ml-feed2-floor" class="floor-single-card">Feed2 Floor</div>
+          <div id="ml-feed2-card" class="bili-feed-card">Feed2 Normal</div>
+        </div>
+      </div>
+      <div id="ml-floor-aside" class="recommended-container_floor-aside">
+        <div id="ml-floor-aside-container" class="container"><div>Aside Item</div></div>
+      </div>
+      <div id="ov-container-wrap" class="recommended-container_overseas">
+        <div id="ov-inner-container" class="container">
+          <div id="ov-carousel" class="carousel-area">Overseas Carousel</div>
+          <div id="ov-ad" class="bili-feed-card"><div class="bili-video-card__info--ad">OV Ad</div></div>
+          <div id="ov-live" class="bili-feed-card"><div class="bili-live-card">OV Live</div></div>
+          <div id="ov-floor" class="floor-single-card">OV Floor</div>
+          <div id="ov-normal" class="bili-feed-card">
+            <div class="bili-video-card__image">
+              <div id="ov-cover" class="bili-video-card__cover">OV Cover</div>
+              <div id="ov-prev-inline" class="v-inline-player">OV Preview</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="toolbar-palette" class="palette-button-wrap">Palette</div>
+      <div id="toolbar-fixed" class="fixed-sidenav-storage">Fixed</div>
+      <footer id="footer-main" class="bili-footer">Main Footer</footer>
+      <footer id="footer-intl" class="international-footer">Intl Footer</footer>
+      <div class="search-page-wrapper">
+        <div id="guard-search-live" class="bili-live-card">Search Live</div>
+        <div id="guard-search-ad" class="feed-card"><div class="bili-video-card__info--ad">Search Ad</div></div>
+        <div id="guard-search-floor" class="floor-single-card">Search Floor</div>
+        <div id="guard-search-carousel" class="carousel-area">Search Carousel</div>
+        <div class="bili-video-card__image"><div id="guard-search-preview" class="v-inline-player">Search Preview</div></div>
+      </div>
+      <div class="space-home">
+        <div id="guard-space-live" class="bili-live-card">Space Live</div>
+        <div id="guard-space-floor" class="floor-single-card">Space Floor</div>
+        <div id="guard-space-ad" class="bili-feed-card"><div class="ad-report">Space Ad</div></div>
+      </div>
+    `;
+
+    await withFixturePage(home67Fixture, async ({ evalPage }) => {
+      const checks = [
+        ['bi_home_hideCarousel', ['#ml-carousel-swipe', '#ml-carousel-area', '#ml-carousel-footer', '#ml-feed2-carousel', '#ov-carousel']],
+        ['bi_home_hideAds', [
+          '#ml-ad-feed-1', '#ml-ad-inner-1', '#ml-ad-feed-2', '#ml-ad-inner-2',
+          '#ml-ad-feed-3', '#ml-ad-inner-3', '#ml-ad-feed-4', '#ml-ad-inner-4',
+          '#ml-ad-feed-5', '#ml-ad-feed-6', '#ml-ad-feed-7', '#ml-ad-feed-8',
+          '#ov-ad',
+        ]],
+        ['bi_global_hideAllAds', [
+          '#ml-ad-feed-1', '#ml-ad-inner-1', '#ml-ad-feed-2', '#ml-ad-inner-2',
+          '#ml-ad-feed-3', '#ml-ad-inner-3', '#ml-ad-feed-4', '#ml-ad-inner-4',
+          '#ml-ad-feed-5', '#ml-ad-feed-6', '#ml-ad-feed-7', '#ml-ad-feed-8',
+          '#ov-ad', '#guard-search-ad', '#guard-space-ad',
+        ]],
+        ['bi_home_hideLiveCards', ['#ml-live-wrap-1', '#ml-live-card-1', '#ml-live-wrap-2', '#ml-live-card-2', '#ov-live']],
+        ['bi_home_hideFloorCards', ['#ml-floor-card', '#ml-feed2-floor', '#ov-floor']],
+        ['bi_home_hideHoverPreview', [
+          '#ml-prev-inline', '#ml-prev-live', '#ml-prev-bpx', '#ml-prev-video',
+          '#ml-prev-preview', '#ml-prev-frame', '#ml-prev-danmu', '#ov-prev-inline',
+        ]],
+        ['bi_home_hideFloatingToolbar', ['#toolbar-palette', '#toolbar-fixed']],
+        ['bi_home_hideFooter', ['#footer-main', '#footer-intl']],
+      ];
+      const allTargets = [
+        ...new Set([
+          ...checks.flatMap(([, sels]) => sels),
+          '#ml-normal-card', '#ml-feed2-card', '#ov-normal',
+          '#ml-cover', '#ml-watch-later', '#ml-stats', '#ov-cover',
+          '#guard-search-live', '#guard-search-ad', '#guard-search-floor',
+          '#guard-search-carousel', '#guard-search-preview',
+          '#guard-space-live', '#guard-space-floor', '#guard-space-ad',
+        ]),
+      ];
+
+      for (const [opt, expectedHidden] of checks) {
+        const state = await evalPage(`(() => {
+          document.documentElement.setAttribute('data-zm-${opt}', 'true');
+          const out = {};
+          for (const sel of ${JSON.stringify(allTargets)}) out[sel] = vis(sel);
+          document.documentElement.removeAttribute('data-zm-${opt}');
+          return out;
+        })()`);
+        for (const sel of allTargets) {
+          const shouldBeVisible = !expectedHidden.includes(sel);
+          assert.equal(state[sel], shouldBeVisible, `${opt}: expected ${sel} visible=${shouldBeVisible}`);
+        }
+      }
+
+      // Separate check for bi_home_hideAllVideos: hides Home feed containers without bleeding into Search/Space/chrome
+      const allVideosRes = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-bi_home_hideAllVideos', 'true');
+        const hidden = ['#ml-feed2', '#ml-feed2-container', '#ml-container', '#ov-container-wrap', '#ov-inner-container'].map((s) => vis(s));
+        const visible = [
+          '#toolbar-palette', '#toolbar-fixed', '#footer-main', '#footer-intl',
+          '#guard-search-live', '#guard-search-ad', '#guard-search-floor',
+          '#guard-search-carousel', '#guard-search-preview',
+          '#guard-space-live', '#guard-space-floor', '#guard-space-ad',
+        ].map((s) => vis(s));
+        document.documentElement.removeAttribute('data-zm-bi_home_hideAllVideos');
+        return { hidden, visible };
+      })()`);
+      assert.deepEqual(allVideosRes.hidden, [false, false, false, false, false], 'bi_home_hideAllVideos must hide all Home containers');
+      assert.ok(allVideosRes.visible.every(Boolean), 'bi_home_hideAllVideos must not bleed into Search, Space, toolbar, or footer');
+
+      // Separate guard: bi_home_hideFooter must NOT hide .carousel-footer
+      const footerGuard = await evalPage(`(() => {
+        document.documentElement.setAttribute('data-zm-bi_home_hideFooter', 'true');
+        const out = {
+          mainFooter: vis('#footer-main'),
+          intlFooter: vis('#footer-intl'),
+          carouselFooter: vis('#ml-carousel-footer'),
+        };
+        document.documentElement.removeAttribute('data-zm-bi_home_hideFooter');
+        return out;
+      })()`);
+      assert.deepEqual(footerGuard, { mainFooter: false, intlFooter: false, carouselFooter: true });
+
+      // Row alignment helper + videosPerRow grid overrides (3, 4, 5, 6) + clean revert
+      const gridRes = await evalPage(`(() => {
+        const grids = ['#ml-container', '#ml-feed2-container', '#ml-floor-aside-container', '#ov-inner-container', '#ov-container-wrap'];
+        const countCols = (sel) => getComputedStyle(document.querySelector(sel)).gridTemplateColumns.trim().split(/\\s+/).length;
+        const marginOf = (sel) => getComputedStyle(document.querySelector(sel)).marginTop;
+
+        const before = {
+          cols: Object.fromEntries(grids.map((s) => [s, countCols(s)])),
+          eighthMargin: marginOf('#ml-ad-feed-7'),
+        };
+
+        document.documentElement.setAttribute('data-zm-bi_home_hideCarousel', 'true');
+        const carouselAlignedMargin = marginOf('#ml-ad-feed-7');
+        document.documentElement.removeAttribute('data-zm-bi_home_hideCarousel');
+
+        const perRow = {};
+        for (const n of [3, 4, 5, 6]) {
+          document.documentElement.setAttribute('data-zm-bi_home_videosPerRow', String(n));
+          document.documentElement.style.setProperty('--zm-bi_home_videosPerRow', String(n));
+          perRow[n] = {
+            cols: Object.fromEntries(grids.map((s) => [s, countCols(s)])),
+            eighthMargin: marginOf('#ml-ad-feed-7'),
+          };
+        }
+
+        document.documentElement.removeAttribute('data-zm-bi_home_videosPerRow');
+        document.documentElement.style.removeProperty('--zm-bi_home_videosPerRow');
+        const after = {
+          cols: Object.fromEntries(grids.map((s) => [s, countCols(s)])),
+          eighthMargin: marginOf('#ml-ad-feed-7'),
+        };
+        return { before, carouselAlignedMargin, perRow, after };
+      })()`);
+
+      assert.equal(gridRes.before.eighthMargin, '40px');
+      assert.equal(gridRes.carouselAlignedMargin, '0px', 'hideCarousel must zero out is-version8 nth-of-type(n+8) margin-top');
+      for (const n of [3, 4, 5, 6]) {
+        for (const [sel, count] of Object.entries(gridRes.perRow[n].cols)) {
+          assert.equal(count, n, `videosPerRow=${n}: expected ${n} cols on ${sel}, got ${count}`);
+        }
+        assert.equal(gridRes.perRow[n].eighthMargin, '0px', `videosPerRow=${n}: must zero out margin-top`);
+      }
+      assert.deepEqual(gridRes.after, gridRes.before, 'removing videosPerRow must cleanly revert grid columns and margin-top');
+    });
   });
 
   it('ZenInspector highlights Bilibili elements using exact-case parsed selectors', async () => {

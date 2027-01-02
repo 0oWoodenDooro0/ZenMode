@@ -4,8 +4,8 @@
 // Parses a site's styles.css into a map of option fullId -> target selectors.
 // Only rules that actually hide something (`display: none`), hide placeholder
 // text (`::placeholder` with `color: transparent` / `opacity: 0`), or drive the
-// rich grid (`--ytd-rich-grid-items-per-row`) are kept; helper rules (height,
-// custom properties, visibility) are ignored.
+// video grid (`--ytd-rich-grid-items-per-row` / `grid-template-columns`) are
+// kept; helper rules (height, custom properties, visibility) are ignored.
 //
 // Classic IIFE script: loaded via <script src="../core/selector-parser.js">
 // in popup.html and attachable in Node tests through CommonJS export.
@@ -163,7 +163,7 @@
 
     for (const rule of rules) {
       const isHide = /display\s*:\s*none/i.test(rule.body);
-      const isGrid = /--ytd-rich-grid-items-per-row/i.test(rule.body);
+      const isGrid = /(?:--ytd-rich-grid-items-per-row|(?:^|[;\s])grid-template-columns\s*:)/i.test(rule.body);
       const isPlaceholderHide = /::(?:-webkit-input-)?placeholder\b/i.test(rule.selector)
         && /(?:^|[;\s])(?:color\s*:\s*transparent|opacity\s*:\s*0(?:\s|;|!|$))/i.test(rule.body);
       if (!isHide && !isGrid && !isPlaceholderHide) continue;
