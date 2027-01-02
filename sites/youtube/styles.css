@@ -838,6 +838,44 @@ html[data-zm-yt_video_hideSuggestedLive] ytd-watch-next-secondary-results-render
   display: none !important;
 }
 
+/* Video: Hide Watch and Play (Playables/game cards in the right sidebar; never chapters/gaming metadata cards) */
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-horizontal-card-list-renderer[has-portrait-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-horizontal-card-list-renderer[has-square-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-horizontal-card-list-renderer[has-skinny-width-portrait-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-horizontal-card-list-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary grid-shelf-view-model:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary horizontal-shelf-view-model:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-rich-section-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-rich-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-reel-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-rich-item-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-item-section-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]):not(:has(yt-lockup-view-model, ytd-compact-video-renderer, ytd-compact-radio-renderer, ytd-compact-playlist-renderer, ytd-reel-shelf-renderer)),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary yt-lockup-view-model:has(a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-compact-video-renderer:has(a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary ytd-mini-game-card-view-model,
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary mini-game-card-view-model,
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-flexy #secondary dismissed-mini-game-card-view-model,
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-horizontal-card-list-renderer[has-portrait-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-horizontal-card-list-renderer[has-square-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-horizontal-card-list-renderer[has-skinny-width-portrait-mini-app],
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-horizontal-card-list-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer grid-shelf-view-model:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer horizontal-shelf-view-model:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-rich-section-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-rich-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-reel-shelf-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-rich-item-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-item-section-renderer:has(ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, a[href^="/playables"], a[href*="youtube.com/playables"]):not(:has(yt-lockup-view-model, ytd-compact-video-renderer, ytd-compact-radio-renderer, ytd-compact-playlist-renderer, ytd-reel-shelf-renderer)),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer yt-lockup-view-model:has(a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer:has(a[href^="/playables"], a[href*="youtube.com/playables"]),
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer ytd-mini-game-card-view-model,
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer mini-game-card-view-model,
+html[data-zm-yt_video_hideWatchAndPlay] ytd-watch-next-secondary-results-renderer dismissed-mini-game-card-view-model {
+  display: none !important;
+}
+
 /* Video: Hide Channel Info (avatar, name, badge only; keep subscribers, sponsor, subscribe) */
 html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer > a:has(#avatar),
 html[data-zm-yt_video_hideChannelInfo] ytd-watch-flexy ytd-video-owner-renderer #avatar,

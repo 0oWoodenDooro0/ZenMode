@@ -103,7 +103,7 @@ const EXPECTED_YT_ORDERED_IDS = {
     'hideDescription', 'hideChapters', 'hideGameAndCategory', 'hideStore',
     'hideComments', 'hideCommentInput', 'hideCommentsAvatars', 'hideCommentBadges', 'hideCommentsReplies',
     'hideLivePremiumChat', 'hideAdPanel', 'hideSuggestedVideos', 'hideSuggestedVideosTabs',
-    'hideSuggestedShorts', 'hideSuggestedMixes', 'hideSuggestedLive', 'hideWatchedProgress',
+    'hideSuggestedShorts', 'hideSuggestedMixes', 'hideSuggestedLive', 'hideWatchAndPlay', 'hideWatchedProgress',
   ],
   Search: [
     'hideSearchChips', 'hideAds', 'hideShorts', 'hideAiSummaries', 'hideOfficialCards',
@@ -2808,6 +2808,198 @@ describe('YouTube ZenMode browser behavior', () => {
     );
   });
 
+  it('video hideWatchAndPlay hides Watch & Play cards in both right-sidebar scopes and preserves regular suggestions and off-watch pages', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-watch-flexy id="watch">
+          <div id="secondary">
+            <ytd-watch-next-secondary-results-renderer id="sec"></ytd-watch-next-secondary-results-renderer>
+          </div>
+        </ytd-watch-flexy>
+        <ytd-watch-flexy id="watch-narrow">
+          <div id="below-narrow">
+            <ytd-watch-next-secondary-results-renderer id="sec-narrow"></ytd-watch-next-secondary-results-renderer>
+          </div>
+        </ytd-watch-flexy>
+        <ytd-browse page-subtype="home" id="home"></ytd-browse>
+        <ytd-browse page-subtype="playables" id="playables-page"></ytd-browse>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const res = await evalPage(`(() => {
+          const targets = [
+            ['hcp-portrait', '<ytd-horizontal-card-list-renderer has-portrait-mini-app></ytd-horizontal-card-list-renderer>'],
+            ['hcp-square', '<ytd-horizontal-card-list-renderer has-square-mini-app></ytd-horizontal-card-list-renderer>'],
+            ['hcp-skinny', '<ytd-horizontal-card-list-renderer has-skinny-width-portrait-mini-app></ytd-horizontal-card-list-renderer>'],
+            ['hcp-minigame', '<ytd-horizontal-card-list-renderer><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-horizontal-card-list-renderer>'],
+            ['hcp-minigame-plain', '<ytd-horizontal-card-list-renderer><mini-game-card-view-model></mini-game-card-view-model></ytd-horizontal-card-list-renderer>'],
+            ['hcp-minigame-dismissed', '<ytd-horizontal-card-list-renderer><dismissed-mini-game-card-view-model></dismissed-mini-game-card-view-model></ytd-horizontal-card-list-renderer>'],
+            ['hcp-playables-rel', '<ytd-horizontal-card-list-renderer><a href="/playables/Ugkx1">play</a></ytd-horizontal-card-list-renderer>'],
+            ['hcp-playables-abs', '<ytd-horizontal-card-list-renderer><a href="https://www.youtube.com/playables/Ugkx2">play</a></ytd-horizontal-card-list-renderer>'],
+            ['grid-minigame', '<grid-shelf-view-model><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></grid-shelf-view-model>'],
+            ['grid-playables', '<grid-shelf-view-model><a href="/playables/Ugkx3">play</a></grid-shelf-view-model>'],
+            ['hshelf-minigame', '<horizontal-shelf-view-model><dismissed-mini-game-card-view-model></dismissed-mini-game-card-view-model></horizontal-shelf-view-model>'],
+            ['hshelf-playables', '<horizontal-shelf-view-model><a href="https://www.youtube.com/playables/Ugkx4">play</a></horizontal-shelf-view-model>'],
+            ['rich-section-minigame', '<ytd-rich-section-renderer><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-rich-section-renderer>'],
+            ['rich-section-playables', '<ytd-rich-section-renderer><a href="/playables/Ugkx5">play</a></ytd-rich-section-renderer>'],
+            ['rich-shelf-minigame', '<ytd-rich-shelf-renderer><mini-game-card-view-model></mini-game-card-view-model></ytd-rich-shelf-renderer>'],
+            ['rich-shelf-playables', '<ytd-rich-shelf-renderer><a href="/playables/Ugkx6">play</a></ytd-rich-shelf-renderer>'],
+            ['shelf-minigame', '<ytd-shelf-renderer><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-shelf-renderer>'],
+            ['shelf-playables', '<ytd-shelf-renderer><a href="https://www.youtube.com/playables/Ugkx7">play</a></ytd-shelf-renderer>'],
+            ['reel-minigame', '<ytd-reel-shelf-renderer><dismissed-mini-game-card-view-model></dismissed-mini-game-card-view-model></ytd-reel-shelf-renderer>'],
+            ['reel-playables', '<ytd-reel-shelf-renderer><a href="/playables/Ugkx8">play</a></ytd-reel-shelf-renderer>'],
+            ['rich-item-minigame', '<ytd-rich-item-renderer><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-rich-item-renderer>'],
+            ['rich-item-playables', '<ytd-rich-item-renderer><a href="https://www.youtube.com/playables/Ugkx9">play</a></ytd-rich-item-renderer>'],
+            ['item-section-dedicated', '<ytd-item-section-renderer><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-item-section-renderer>'],
+            ['item-section-playables', '<ytd-item-section-renderer><a href="/playables/Ugkx10">play</a></ytd-item-section-renderer>'],
+            ['lockup-playables', '<yt-lockup-view-model><a href="/playables/Ugkx11">play</a></yt-lockup-view-model>'],
+            ['lockup-playables-abs', '<yt-lockup-view-model><a href="https://www.youtube.com/playables/Ugkx12">play</a></yt-lockup-view-model>'],
+            ['compact-playables', '<ytd-compact-video-renderer><a href="/playables/Ugkx13">play</a></ytd-compact-video-renderer>'],
+            ['compact-playables-abs', '<ytd-compact-video-renderer><a href="https://www.youtube.com/playables/Ugkx14">play</a></ytd-compact-video-renderer>'],
+            ['mini-game-standalone', '<ytd-mini-game-card-view-model></ytd-mini-game-card-view-model>'],
+            ['mini-game-plain-standalone', '<mini-game-card-view-model></mini-game-card-view-model>'],
+            ['mini-game-dismissed-standalone', '<dismissed-mini-game-card-view-model></dismissed-mini-game-card-view-model>'],
+          ];
+          const preserved = [
+            ['regular-lockup', '<yt-lockup-view-model><a href="/watch?v=abc">regular</a></yt-lockup-view-model>'],
+            ['regular-compact', '<ytd-compact-video-renderer><a href="/watch?v=def">regular</a></ytd-compact-video-renderer>'],
+            ['regular-radio', '<ytd-compact-radio-renderer><a href="/watch?v=ghi">radio</a></ytd-compact-radio-renderer>'],
+            ['shorts-reel-shelf', '<ytd-reel-shelf-renderer><a href="/shorts/xyz">shorts</a></ytd-reel-shelf-renderer>'],
+            ['hcp-chapters', '<ytd-horizontal-card-list-renderer><ytd-macro-markers-list-item-renderer></ytd-macro-markers-list-item-renderer></ytd-horizontal-card-list-renderer>'],
+            ['hcp-gaming', '<ytd-horizontal-card-list-renderer><ytd-game-card-renderer></ytd-game-card-renderer></ytd-horizontal-card-list-renderer>'],
+            ['grid-regular', '<grid-shelf-view-model><yt-lockup-view-model><a href="/watch?v=jkl">v</a></yt-lockup-view-model></grid-shelf-view-model>'],
+          ];
+          const mount = (containerSel, prefix) => {
+            const container = document.querySelector(containerSel);
+            for (const [name, html] of [...targets, ...preserved]) {
+              const wrap = document.createElement('template');
+              wrap.innerHTML = html.trim();
+              const el = wrap.content.firstElementChild;
+              el.id = prefix + '-' + name;
+              container.appendChild(el);
+            }
+            // Mixed section: Watch & Play card list AND a regular lockup in the SAME item-section.
+            const mixed = document.createElement('ytd-item-section-renderer');
+            mixed.id = prefix + '-mixed-section';
+            mixed.innerHTML = '<ytd-horizontal-card-list-renderer has-portrait-mini-app id="' + prefix + '-mixed-hcp"></ytd-horizontal-card-list-renderer>' +
+              '<yt-lockup-view-model><a href="/watch?v=mno">regular</a></yt-lockup-view-model>';
+            container.appendChild(mixed);
+          };
+          mount('#sec', 'wide');
+          mount('#sec-narrow', 'narrow');
+
+          // Off-watch Playables content must never be affected.
+          document.querySelector('#home').innerHTML =
+            '<ytd-rich-section-renderer id="home-wp"><ytd-mini-game-card-view-model></ytd-mini-game-card-view-model></ytd-rich-section-renderer>' +
+            '<yt-lockup-view-model id="home-lockup"><a href="/playables/Ugkx20">play</a></yt-lockup-view-model>';
+          document.querySelector('#playables-page').innerHTML =
+            '<ytd-rich-item-renderer id="playables-item"><a href="/playables/Ugkx21">play</a></ytd-rich-item-renderer>';
+
+          const targetsReport = (prefix) => {
+            const out = {};
+            for (const [name] of targets) out[name] = vis('#' + prefix + '-' + name);
+            return out;
+          };
+          const preservedReport = (prefix) => {
+            const out = {};
+            for (const [name] of preserved) out[name] = vis('#' + prefix + '-' + name);
+            return out;
+          };
+          const offReport = () => ({
+            homeWp: vis('#home-wp'),
+            homeLockup: vis('#home-lockup'),
+            playablesItem: vis('#playables-item'),
+          });
+
+          const baselineWide = targetsReport('wide');
+          const baselineNarrow = targetsReport('narrow');
+          const baselinePreserved = { ...preservedReport('wide'), ...preservedReport('narrow') };
+          const baselineOff = offReport();
+
+          document.documentElement.setAttribute('data-zm-yt_video_hideWatchAndPlay', 'true');
+          const toggledWide = targetsReport('wide');
+          const toggledNarrow = targetsReport('narrow');
+          const toggledPreserved = { ...preservedReport('wide'), ...preservedReport('narrow') };
+          const toggledOff = offReport();
+          const toggledMixed = {
+            wideSection: vis('#wide-mixed-section'),
+            wideInnerHcp: vis('#wide-mixed-hcp'),
+            narrowSection: vis('#narrow-mixed-section'),
+            narrowInnerHcp: vis('#narrow-mixed-hcp'),
+          };
+          document.documentElement.removeAttribute('data-zm-yt_video_hideWatchAndPlay');
+
+          return { baselineWide, baselineNarrow, baselinePreserved, baselineOff, toggledWide, toggledNarrow, toggledPreserved, toggledOff, toggledMixed };
+        })()`);
+
+        const allTrue = (obj) => Object.values(obj).every(Boolean);
+        const allFalse = (obj) => Object.values(obj).every((v) => v === false);
+
+        assert.equal(allTrue(res.baselineWide), true, 'baseline wide targets must start visible: ' + JSON.stringify(res.baselineWide));
+        assert.equal(allTrue(res.baselineNarrow), true, 'baseline narrow targets must start visible: ' + JSON.stringify(res.baselineNarrow));
+        assert.equal(allTrue(res.baselinePreserved), true, 'baseline preserved must start visible: ' + JSON.stringify(res.baselinePreserved));
+        assert.equal(allTrue(res.baselineOff), true, 'baseline off-watch content must start visible');
+
+        assert.equal(allFalse(res.toggledWide), true, 'wide sidebar targets not hidden: ' + JSON.stringify(res.toggledWide));
+        assert.equal(allFalse(res.toggledNarrow), true, 'narrow sidebar targets not hidden: ' + JSON.stringify(res.toggledNarrow));
+        assert.equal(allTrue(res.toggledPreserved), true, 'preserved suggestions broken: ' + JSON.stringify(res.toggledPreserved));
+        assert.equal(res.toggledMixed.wideSection, true, 'mixed section containing a regular lockup must stay visible');
+        assert.equal(res.toggledMixed.wideInnerHcp, false, 'Watch & Play card list inside the mixed section must hide');
+        assert.equal(res.toggledMixed.narrowSection, true, 'narrow mixed section must stay visible');
+        assert.equal(res.toggledMixed.narrowInnerHcp, false, 'narrow mixed inner card list must hide');
+        assert.equal(allTrue(res.toggledOff), true, 'off-watch Playables content bled into: ' + JSON.stringify(res.toggledOff));
+      }
+    );
+  });
+
+  it('DebugSnapshot watch.watchAndPlayVisible tracks Watch & Play visibility in both sidebar scopes', async () => {
+    await withFixturePage(
+      `<ytd-app>
+        <ytd-watch-flexy id="watch">
+          <div id="secondary">
+            <ytd-watch-next-secondary-results-renderer id="sec">
+              <ytd-horizontal-card-list-renderer has-portrait-mini-app id="hcp">
+                <ytd-mini-game-card-view-model></ytd-mini-game-card-view-model>
+              </ytd-horizontal-card-list-renderer>
+              <yt-lockup-view-model id="regular"><a href="/watch?v=abc">regular</a></yt-lockup-view-model>
+            </ytd-watch-next-secondary-results-renderer>
+          </div>
+        </ytd-watch-flexy>
+      </ytd-app>`,
+      async ({ evalPage }) => {
+        const before = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(before.watch.watchAndPlayVisible, true, 'Watch & Play must report visible before toggling');
+        assert.equal(typeof before.watch.watchAndPlayVisible, 'boolean', 'watchAndPlayVisible must be a boolean');
+
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_video_hideWatchAndPlay', 'true')`);
+        const after = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(after.watch.watchAndPlayVisible, false, 'Watch & Play must report hidden once the toggle hides it');
+
+        // Narrow layout: renderer relocated under #below must still be tracked.
+        await evalPage(`(() => {
+          document.documentElement.removeAttribute('data-zm-yt_video_hideWatchAndPlay');
+          const below = document.createElement('div');
+          below.id = 'below';
+          below.innerHTML = '<ytd-watch-next-secondary-results-renderer><ytd-mini-game-card-view-model id="below-game"></ytd-mini-game-card-view-model></ytd-watch-next-secondary-results-renderer>';
+          document.querySelector('#watch').appendChild(below);
+        })()`);
+        const narrow = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(narrow.watch.watchAndPlayVisible, true, '#below narrow-layout renderer must count as visible');
+        await evalPage(`document.documentElement.setAttribute('data-zm-yt_video_hideWatchAndPlay', 'true')`);
+        const narrowHidden = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(narrowHidden.watch.watchAndPlayVisible, false, '#below narrow-layout renderer must hide with the toggle');
+
+        // No Watch & Play content at all -> false (privacy-safe boolean, never throws).
+        await evalPage(`(() => {
+          document.documentElement.removeAttribute('data-zm-yt_video_hideWatchAndPlay');
+          document.querySelector('#watch').innerHTML = '<div id="secondary"><ytd-watch-next-secondary-results-renderer><yt-lockup-view-model><a href="/watch?v=abc">regular</a></yt-lockup-view-model></ytd-watch-next-secondary-results-renderer></div>';
+        })()`);
+        const none = await evalPage(`window.ZenEngine.debugCollector()`);
+        assert.equal(none.watch.watchAndPlayVisible, false, 'no Watch & Play content must report false');
+      },
+      { injectMainJs: true }
+    );
+  });
+
   it('video channel info, comment badges, Shop, and Hype toggles hide only their targets and preserve siblings and decoys', async () => {
     await withFixturePage(
       `<ytd-app>
@@ -3014,7 +3206,7 @@ describe('YouTube ZenMode browser behavior', () => {
 
   it('every YouTube option in popup.js parses into at least one valid CSS rule in Chromium (no dropped selectors)', async () => {
     const popupKeys = extractYouTubePopupOptionIds();
-    assert.ok(popupKeys.length >= 141, `expected >= 141 YouTube options, got ${popupKeys.length}`);
+    assert.ok(popupKeys.length >= 142, `expected >= 142 YouTube options, got ${popupKeys.length}`);
     assert.ok(popupKeys.includes('yt_global_hideAllShorts'), 'missing yt_global_hideAllShorts in popup option ids');
     assert.ok(popupKeys.includes('yt_global_hideAllAds'), 'missing yt_global_hideAllAds in popup option ids');
 
@@ -5962,10 +6154,10 @@ describe('YouTube ZenMode browser behavior', () => {
     }, { settings: {} });
   });
 
-  it('popup Slice 1: YouTube category order matches spec and all 141 option ids are preserved verbatim', async () => {
+  it('popup Slice 1: YouTube category order matches spec and all 142 option ids are preserved verbatim', async () => {
     const expectedFlat = expectedYouTubeFullIds();
-    assert.equal(expectedFlat.length, 141, 'spec contract must enumerate exactly 141 options');
-    assert.equal(new Set(expectedFlat).size, 141, 'spec contract ids must be unique');
+    assert.equal(expectedFlat.length, 142, 'spec contract must enumerate exactly 142 options');
+    assert.equal(new Set(expectedFlat).size, 142, 'spec contract ids must be unique');
 
     await withPopupPage(async ({ evalPage }) => {
       await evalPage(`initPopup()`);
@@ -6062,9 +6254,9 @@ describe('YouTube ZenMode browser behavior', () => {
           }).length,
         };
       })()`);
-      assert.equal(metaInfo.total, 141);
-      assert.equal(metaInfo.withMetaLabel, 141, 'every option label must sit inside .option-meta');
-      assert.equal(metaInfo.withHiddenHint, 141, 'every option row reserves a hidden preview-hint slot');
+      assert.equal(metaInfo.total, 142);
+      assert.equal(metaInfo.withMetaLabel, 142, 'every option label must sit inside .option-meta');
+      assert.equal(metaInfo.withHiddenHint, 142, 'every option row reserves a hidden preview-hint slot');
 
       // Indentation is visually distinct: left rail + extra indent vs plain rows
       const indentStyles = await evalPage(`(() => {
@@ -6133,7 +6325,7 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.deepEqual(sections[0].visibleHeaders, ['Right Sidebar']);
       assert.equal(sections[0].hiddenHeaderCount, 4, 'other Video subgroup headers must hide during search');
       assert.deepEqual(sections[0].itemSubgroups, ['Right Sidebar']);
-      assert.equal(sections[0].visibleItems.length, 8);
+      assert.equal(sections[0].visibleItems.length, 9);
       assert.deepEqual(sections[0].lastVisible, ['yt_video_hideWatchedProgress'],
         'last visible item of the section loses its bottom border');
 
@@ -6247,7 +6439,7 @@ describe('YouTube ZenMode browser behavior', () => {
   // Slice 2: CSS selector parser + hover highlight + pick-on-page inspector
   // ---------------------------------------------------------------------------
 
-  it('parseSelectorsByOption: real styles.css maps 140/141 visual options, excludes helpers and redirect, keeps grid rules', async () => {
+  it('parseSelectorsByOption: real styles.css maps 141/142 visual options, excludes helpers and redirect, keeps grid rules', async () => {
     await withPopupPage(async ({ evalPage }) => {
       const result = await evalPage(`(async () => {
         window.__zmStylesCss = ${JSON.stringify(YT_CSS)};
@@ -6256,14 +6448,14 @@ describe('YouTube ZenMode browser behavior', () => {
       })()`);
 
       const allKeys = expectedYouTubeFullIds();
-      assert.equal(allKeys.length, 141);
+      assert.equal(allKeys.length, 142);
       const expectedVisual = allKeys.filter((k) => k !== 'yt_shorts_redirectToWatch');
-      assert.equal(expectedVisual.length, 140);
+      assert.equal(expectedVisual.length, 141);
 
       assert.deepEqual(
         [...result.keys].sort(),
         [...expectedVisual].sort(),
-        'parsed selector map must cover exactly the 140 visual options'
+        'parsed selector map must cover exactly the 141 visual options'
       );
       assert.equal(result.map['yt_shorts_redirectToWatch'], undefined,
         'pure-JS redirect option must not appear (its rule uses visibility, not display:none)');

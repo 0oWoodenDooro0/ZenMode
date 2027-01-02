@@ -137,6 +137,16 @@
       return el ? getComputedStyle(el).display : null;
     },
 
+    isElementVisible(el) {
+      if (!el) return false;
+      let node = el;
+      while (node && node.nodeType === 1) {
+        if (getComputedStyle(node).display === 'none') return false;
+        node = node.parentElement;
+      }
+      return true;
+    },
+
     svgPrefix(el) {
       const d = el?.querySelector('svg path')?.getAttribute('d');
       return d ? d.slice(0, 24) : null;
@@ -311,6 +321,11 @@
           '#flexible-item-buttons yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"]), #top-level-buttons-computed yt-button-view-model:has(button[aria-label~="Shop" i], button[aria-label="購物"], button[aria-label="商店"])'
         )),
         watchedProgressVisible: Array.from(watchPage.querySelectorAll('yt-thumbnail-overlay-progress-bar-view-model, ytd-thumbnail-overlay-resume-playback-renderer')).some((el) => getComputedStyle(el).display !== 'none'),
+        watchAndPlayVisible: [watchPage.querySelector('#secondary'), watchPage.querySelector('ytd-watch-next-secondary-results-renderer')]
+          .filter(Boolean)
+          .some((scope) => Array.from(scope.querySelectorAll(
+            'ytd-mini-game-card-view-model, mini-game-card-view-model, dismissed-mini-game-card-view-model, ytd-horizontal-card-list-renderer[has-portrait-mini-app], ytd-horizontal-card-list-renderer[has-square-mini-app], ytd-horizontal-card-list-renderer[has-skinny-width-portrait-mini-app], a[href^="/playables"], a[href*="youtube.com/playables"]'
+          )).some((el) => this.isElementVisible(el))),
         actionButtons: Array.from(watchPage.querySelectorAll('ytd-watch-metadata #top-level-buttons-computed > *, ytd-watch-metadata #flexible-item-buttons > *, ytd-watch-metadata #actions ytd-menu-renderer > yt-button-shape')).map(el => ({
           parent: el.parentElement?.id || el.parentElement?.tagName.toLowerCase(),
           tag: el.tagName.toLowerCase(),
