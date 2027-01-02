@@ -124,6 +124,45 @@ html[data-zm-tw_header_hideAccountIcon] nav.top-nav [data-test-selector="user-me
   display: none !important;
 }
 
+/* Hide Search Suggestions */
+html[data-zm-tw_header_hideSearchSuggestions] nav.top-nav [data-a-target="nav-search-box"] form > div > div:has(.search-tray, [data-a-target="nav-search-tray"], [data-a-target="search-tray"], #search-tray__container):not(:has([data-a-target="tray-search-input"])),
+html[data-zm-tw_header_hideSearchSuggestions] nav.top-nav .search-tray,
+html[data-zm-tw_header_hideSearchSuggestions] nav.top-nav [data-a-target="nav-search-tray"],
+html[data-zm-tw_header_hideSearchSuggestions] nav.top-nav [data-a-target="search-tray"],
+html[data-zm-tw_header_hideSearchSuggestions] nav.top-nav #search-tray__container {
+  display: none !important;
+}
+
+/* Hide Prime / Drops Badge */
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav .top-nav__prime .prime-offers__pill,
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav .prime-offers .prime-offers__pill,
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav .top-nav__prime .tw-number-badge,
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav .prime-offers .tw-number-badge,
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav [data-test-selector="test_selector_prime_tracking_button_wrapper"] .tw-number-badge,
+html[data-zm-tw_header_hidePrimeBadge] nav.top-nav [data-a-target="prime-offers-icon"] .tw-number-badge {
+  display: none !important;
+}
+
+/* Hide Notification Badge Only */
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications .tw-number-badge,
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications .tw-number-badge__badge,
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications .onsite-notifications__badge,
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-a-target="onsite-notifications-badge"],
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-test-selector="onsite-notifications-badge"],
+html[data-zm-tw_header_hideNotificationsBadge] nav.top-nav .onsite-notifications [data-a-target="tw-animation-target"]:has(.tw-number-badge, .tw-number-badge__badge) {
+  display: none !important;
+}
+
+/* Hide Log In / Sign Up Buttons */
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav .anon-user,
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav .top-nav__menu > div > div:has([data-a-target="login-button"], [data-a-target="signup-button"]):not(:has([data-a-target="user-menu-toggle"], [data-test-selector="user-menu__toggle"])),
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav [data-a-target="login-button"],
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav [data-a-target="signup-button"],
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav [data-test-selector="anon-user-menu__login-button"],
+html[data-zm-tw_header_hideLoginButtons] nav.top-nav [data-test-selector="anon-user-menu__sign-up-button"] {
+  display: none !important;
+}
+
 /* Sidebar */
 
 /* Hide Followed Channels */
@@ -143,6 +182,50 @@ html[data-zm-tw_sidebar_hideLiveChannels] #side-nav .side-nav-section[aria-label
 html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section:has([data-test-selector="recommended-category"], a[data-a-id^="recommended-category-"]),
 html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section:has(a[href^="/directory/category/"]):not(:has([data-test-selector="followed-channel"], [data-test-selector="recommended-channel"], [data-test-selector="similarity-channel"])),
 html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section[aria-label="Recommended Categories"] {
+  display: none !important;
+}
+
+/* Hide Entire Sidebar */
+html[data-zm-tw_sidebar_hideSidebar] .side-nav,
+html[data-zm-tw_sidebar_hideSidebar] [data-test-selector="side-nav"],
+html[data-zm-tw_sidebar_hideSidebar] [data-a-target="side-nav-bar"],
+html[data-zm-tw_sidebar_hideSidebar] #side-nav {
+  display: none !important;
+}
+
+/* Hide Stories */
+html[data-zm-tw_sidebar_hideStories] #side-nav .storiesLeftNavSection,
+html[data-zm-tw_sidebar_hideStories] #side-nav [class*="storiesLeftNav"],
+html[data-zm-tw_sidebar_hideStories] #side-nav [data-a-target="stories-left-nav-section"],
+html[data-zm-tw_sidebar_hideStories] #side-nav [data-test-selector="stories-left-nav-section"],
+html[data-zm-tw_sidebar_hideStories] #side-nav [data-a-target="side-nav-stories"],
+html[data-zm-tw_sidebar_hideStories] #side-nav .side-nav-section:has([data-a-target*="stories"], [data-test-selector*="stories"], a[href*="/stories"]):not(:has([data-test-selector="followed-channel"], [data-test-selector="recommended-channel"], [data-test-selector="similarity-channel"])) {
+  display: none !important;
+}
+
+/* Hide Offline Channels */
+html[data-zm-tw_sidebar_hideOfflineChannels] #side-nav .side-nav-card:has(.side-nav-card__link--offline, .side-nav-card__avatar--offline),
+html[data-zm-tw_sidebar_hideOfflineChannels] #side-nav .tw-transition:has(.side-nav-card__link--offline, .side-nav-card__avatar--offline) {
+  display: none !important;
+}
+
+/* Hide Viewers Also Watch / Similar Channels */
+html[data-zm-tw_sidebar_hideSimilarChannels] #side-nav .side-nav-section:has([data-test-selector="similarity-channel"], a[data-a-id^="similarity-channel-"]),
+html[data-zm-tw_sidebar_hideSimilarChannels] #side-nav .side-nav-section[aria-label*="Viewers Also Watch" i],
+html[data-zm-tw_sidebar_hideSimilarChannels] #side-nav .side-nav-section[aria-label*="Similar Channels" i] {
+  display: none !important;
+}
+
+/* Hide Live Viewer Counts */
+html[data-zm-tw_sidebar_hideViewerCounts] #side-nav .side-nav-card__live-status,
+html[data-zm-tw_sidebar_hideViewerCounts] #side-nav [data-a-target="side-nav-live-status"] {
+  display: none !important;
+}
+
+/* Hide Game / Category Subtitle */
+html[data-zm-tw_sidebar_hideGameName] #side-nav [data-a-target="side-nav-game-title"],
+html[data-zm-tw_sidebar_hideGameName] #side-nav [data-a-target="side-nav-card-metadata"] .side-nav-card__metadata,
+html[data-zm-tw_sidebar_hideGameName] #side-nav .side-nav-card__metadata {
   display: none !important;
 }
 
