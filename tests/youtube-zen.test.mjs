@@ -6195,9 +6195,12 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(st.text, 'Pick');
     });
 
-    // Twitch (supported, non-inspector): toolbar renders but Pick stays hidden
+    // Supported non-inspector site: toolbar renders but Pick stays hidden
     await withPopupPage(async ({ evalPage }) => {
-      await evalPage(`initPopup()`);
+      await evalPage(`(() => {
+        siteConfig.push({ regex: /example\\.test$/, siteKey: 'example', prefix: 'ex', categories: [] });
+        return initPopup();
+      })()`);
       const st = await evalPage(`(() => {
         const btn = document.getElementById('pick-element-btn');
         return {
@@ -6207,11 +6210,11 @@ describe('YouTube ZenMode browser behavior', () => {
           display: getComputedStyle(btn).display,
         };
       })()`);
-      assert.equal(st.site, 'twitch');
+      assert.equal(st.site, 'example');
       assert.equal(st.toolbarHidden, false);
       assert.equal(st.hidden, true, 'Pick must stay hidden on non-inspector sites');
       assert.equal(st.display, 'none');
-    }, { tabUrl: 'https://www.twitch.tv/' });
+    }, { tabUrl: 'https://www.example.test/' });
 
     // Unsupported site: entire toolbar (incl. Pick) hidden
     await withPopupPage(async ({ evalPage }) => {
@@ -6513,12 +6516,15 @@ describe('YouTube ZenMode browser behavior', () => {
       assert.equal(await evalPage(`window.__closed`), 0);
     });
 
-    // Non-inspector site (Twitch): Pick stays hidden and never fires
+    // Non-inspector site: Pick stays hidden and never fires
     await withInspectorPopupPage(async ({ evalPage }) => {
-      await evalPage(`initPopup()`);
+      await evalPage(`(() => {
+        siteConfig.push({ regex: /example\\.test$/, siteKey: 'example', prefix: 'ex', categories: [] });
+        return initPopup();
+      })()`);
       const hidden = await evalPage(`document.getElementById('pick-element-btn').hidden`);
-      assert.equal(hidden, true, 'Twitch fixture keeps Pick hidden');
-    }, { tabUrl: 'https://www.twitch.tv/' });
+      assert.equal(hidden, true, 'non-inspector site fixture keeps Pick hidden');
+    }, { tabUrl: 'https://www.example.test/' });
   });
 
   // -------------------------------------------------------------------------

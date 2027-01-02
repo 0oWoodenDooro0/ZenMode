@@ -197,12 +197,13 @@ const siteConfig = [
     regex: /twitch\.tv$/,
     siteKey: "twitch",
     prefix: "tw",
+    inspector: true,
     categories: [
       {
-        name: "Home",
+        name: "Global",
         options: [
-          { id: "hideAllStream", label: "Hide All Stream", default: false },
-          { id: "hideCarousel", label: "Hide Carousel", default: false },
+          { id: "hideAllPromos", label: "Hide All Promos", default: false },
+          { id: "hideAllViewerCounts", label: "Hide All Viewer Counts", default: false },
         ]
       },
       {
@@ -230,18 +231,66 @@ const siteConfig = [
         ]
       },
       {
+        name: "Home",
+        options: [
+          { id: "hideAllStream", label: "Hide All Stream", default: false, subgroup: "Feed & Banners" },
+          { id: "hideCarousel", label: "Hide Carousel", default: false, subgroup: "Feed & Banners" },
+          { id: "hideShelves", label: "Hide Recommended Shelves", default: false, subgroup: "Feed & Banners" },
+          { id: "hideSignupBanner", label: "Hide Logged-Out Signup Banner", default: false, subgroup: "Feed & Banners" },
+          { id: "hideClipsAndStories", label: "Hide Clips & Stories Shelves", default: false, subgroup: "Feed & Banners" },
+          { id: "hideCardTags", label: "Hide Card Tags", default: false, subgroup: "Stream Cards" },
+          { id: "hideCardViewerCounts", label: "Hide Card Viewer Counts & LIVE Badges", default: false, subgroup: "Stream Cards" },
+        ]
+      },
+      {
+        name: "Browse",
+        options: [
+          { id: "hideBannerAd", label: "Hide Browse Banner Ad Slot", default: false },
+          { id: "hideTabs", label: "Hide Browse Tabs", default: false },
+          { id: "hideTagFilter", label: "Hide Tag Filter & Sort Bar", default: false },
+          { id: "hidePromotedStreams", label: "Hide Promoted / Sponsored Streams", default: false },
+          { id: "hideCategoryTags", label: "Hide Category Tags", default: false },
+        ]
+      },
+      {
         name: "Stream",
         options: [
-          { id: "hideFollowButton", label: "Hide Follow Button", default: false },
-          { id: "hideFollowedButton", label: "Hide Followed Button", default: false },
-          { id: "hideNotificationButton", label: "Hide Notification Button", default: false },
-          { id: "hideBitsButton", label: "Hide Bits Button", default: false },
-          { id: "hideGiftButton", label: "Hide Gift Button", default: false },
-          { id: "hideSubscribeButton", label: "Hide Subscribe Button", default: false },
-          { id: "hideShareButton", label: "Hide Share Button", default: false },
-          { id: "hideMoreOptionsButton", label: "Hide More Options Button", default: false },
-          { id: "hideAboutPanel", label: "Hide About Panel", default: false },
-          { id: "hideChannelPanels", label: "Hide Channel Panels", default: false },
+          { id: "hideExtensionsOverlay", label: "Hide Player Extensions Overlay & Dock", default: false, subgroup: "Player & Overlays" },
+          { id: "hideClipButton", label: "Hide Clip Button in Player", default: false, subgroup: "Player & Overlays" },
+          { id: "hideTheatreButton", label: "Hide Theatre Mode Button", default: false, subgroup: "Player & Overlays" },
+          { id: "hideLiveBadge", label: "Hide Live Badge Overlay", default: false, subgroup: "Player & Overlays" },
+          { id: "hideStreamTitle", label: "Hide Stream Title", default: false, subgroup: "Stream Metadata & Info" },
+          { id: "hideViewerCount", label: "Hide Viewer Count", default: false, subgroup: "Stream Metadata & Info" },
+          { id: "hideUptime", label: "Hide Stream Uptime", default: false, subgroup: "Stream Metadata & Info" },
+          { id: "hideCategoryAndTags", label: "Hide Game Category & Stream Tags", default: false, subgroup: "Stream Metadata & Info" },
+          { id: "hideGoalsAndDrops", label: "Hide Creator Goals & Drops Callouts", default: false, subgroup: "Stream Metadata & Info" },
+          { id: "hideFollowButton", label: "Hide Follow Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideFollowedButton", label: "Hide Followed Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideNotificationButton", label: "Hide Notification Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideBitsButton", label: "Hide Bits Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideGiftButton", label: "Hide Gift Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideSubscribeButton", label: "Hide Subscribe Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideShareButton", label: "Hide Share Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideMoreOptionsButton", label: "Hide More Options Button", default: false, subgroup: "Action Buttons" },
+          { id: "hideAboutPanel", label: "Hide About Panel", default: false, subgroup: "Offline Channel & Panels" },
+          { id: "hideChannelPanels", label: "Hide Channel Panels", default: false, subgroup: "Offline Channel & Panels" },
+          { id: "hideOfflineBanner", label: "Hide Offline Channel Banner / Trailer", default: false, subgroup: "Offline Channel & Panels" },
+          { id: "hideChannelTabs", label: "Hide Channel Navigation Tabs", default: false, subgroup: "Offline Channel & Panels" },
+        ]
+      },
+      {
+        name: "Chat",
+        options: [
+          { id: "hideChatHeader", label: "Hide Chat Header", default: false, subgroup: "Header & Whispers" },
+          { id: "hideWhispersDrawer", label: "Hide Whispers Floating Drawer", default: false, subgroup: "Header & Whispers" },
+          { id: "hideLeaderboard", label: "Hide Leaderboard & Hype Train", default: false, subgroup: "Highlights & Monetization" },
+          { id: "hidePinnedAndHighlights", label: "Hide Pinned Messages, Polls & Predictions", default: false, subgroup: "Highlights & Monetization" },
+          { id: "hideChannelPoints", label: "Hide Channel Points & Bits/Cheer Prompts", default: false, subgroup: "Highlights & Monetization" },
+          { id: "hideChatBadges", label: "Hide Chat Badges", default: false, subgroup: "Messages" },
+          { id: "hideEmotes", label: "Hide Emotes", default: false, subgroup: "Messages" },
+          { id: "hideTimestamps", label: "Hide Timestamps", default: false, subgroup: "Messages" },
+          { id: "hideWelcomeMessage", label: "Hide Welcome Message & Chat Rules", default: false, subgroup: "Messages" },
+          { id: "hideChatInput", label: "Hide Chat Input Box", default: false, subgroup: "Input" },
         ]
       },
     ]
@@ -414,6 +463,52 @@ const sitePresets = {
         yt_video_hideEndscreenCards: true,
         yt_video_hideInfoCards: true,
         yt_video_hideFullscreenGrid: true,
+      },
+    },
+  ],
+  twitch: [
+    {
+      id: "cleanStream",
+      label: "Clean Stream",
+      settings: {
+        tw_stream_hideExtensionsOverlay: true,
+        tw_stream_hideBitsButton: true,
+        tw_stream_hideGiftButton: true,
+        tw_stream_hideSubscribeButton: true,
+        tw_stream_hideGoalsAndDrops: true,
+        tw_stream_hideAboutPanel: true,
+        tw_stream_hideChannelPanels: true,
+        tw_global_hideAllPromos: true,
+      },
+    },
+    {
+      id: "noMonetization",
+      label: "No Monetization",
+      settings: {
+        tw_global_hideAllPromos: true,
+        tw_header_hideLunaIcon: true,
+        tw_header_hideBitsIcon: true,
+        tw_header_hideTurboIcon: true,
+        tw_stream_hideBitsButton: true,
+        tw_stream_hideGiftButton: true,
+        tw_stream_hideSubscribeButton: true,
+        tw_stream_hideGoalsAndDrops: true,
+        tw_chat_hideLeaderboard: true,
+        tw_chat_hideChannelPoints: true,
+      },
+    },
+    {
+      id: "minimalFocus",
+      label: "Minimal Focus",
+      settings: {
+        tw_global_hideAllPromos: true,
+        tw_home_hideCarousel: true,
+        tw_home_hideShelves: true,
+        tw_home_hideSignupBanner: true,
+        tw_sidebar_hideLiveChannels: true,
+        tw_sidebar_hideRecommendedCategories: true,
+        tw_stream_hideExtensionsOverlay: true,
+        tw_stream_hideChannelPanels: true,
       },
     },
   ],

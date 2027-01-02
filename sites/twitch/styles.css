@@ -1,45 +1,68 @@
-/* Home */
+/* Global */
 
-/* Hide All Stream */
-html[data-zm-tw_home_hideallstream] [data-a-target="front-page-carousel"],
-html[data-zm-tw_home_hideallstream] .front-page-carousel,
-html[data-zm-tw_home_hideallstream] [data-a-target="front-page-main-content"],
-html[data-zm-tw_home_hideallstream] #front-page-main-content {
+/* Hide All Promos */
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__prime,
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .prime-offers,
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has([data-a-target="prime-offers-icon"], [data-test-selector="test_selector_prime_tracking_button_wrapper"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_global_hideAllPromos] [data-a-target="prime-offers-icon"],
+html[data-zm-tw_global_hideAllPromos] [data-test-selector="test_selector_prime_tracking_button_wrapper"],
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has(a[href*="/turbo"], [data-a-target*="turbo"], [data-test-selector*="turbo"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_global_hideAllPromos] nav.top-nav a[href*="/turbo"],
+html[data-zm-tw_global_hideAllPromos] nav.top-nav [data-a-target*="turbo"],
+html[data-zm-tw_global_hideAllPromos] nav.top-nav .top-nav__menu > div > div:has([data-a-target="top-nav-get-bits-button"], [data-test-selector="bits-button"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_global_hideAllPromos] nav.top-nav [data-a-target="top-nav-get-bits-button"],
+html[data-zm-tw_global_hideAllPromos] nav.top-nav [data-test-selector="bits-button"],
+html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information button[data-a-target="top-nav-get-bits-button"],
+html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information [data-test-selector="bits-button"],
+html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information button[data-a-target*="bits"],
+html[data-zm-tw_global_hideAllPromos] .chat-input [data-a-target="bits-button"],
+html[data-zm-tw_global_hideAllPromos] .right-column [data-a-target="bits-button"],
+html[data-zm-tw_global_hideAllPromos] #live-channel-stream-information div:has(> div > div > button[data-a-target="gift-button"]):not(:has(button[data-a-target="subscribe-button"])):not(:has(button[data-a-target="follow-button"])):not(:has(a)),
+html[data-zm-tw_global_hideAllPromos] button[data-a-target="gift-button"],
+html[data-zm-tw_global_hideAllPromos] #twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat),
+html[data-zm-tw_global_hideAllPromos] .anon-front-page-banner,
+html[data-zm-tw_global_hideAllPromos] [data-a-target="anon-front-page-banner"],
+html[data-zm-tw_global_hideAllPromos] [data-a-target="browse-banner-ad-slot"] {
   display: none !important;
 }
 
-/* Hide Carousel */
-html[data-zm-tw_home_hidecarousel] [data-a-target="front-page-carousel"],
-html[data-zm-tw_home_hidecarousel] .front-page-carousel {
+/* Hide All Viewer Counts */
+html[data-zm-tw_global_hideAllViewerCounts] #side-nav .side-nav-card__live-status,
+html[data-zm-tw_global_hideAllViewerCounts] #side-nav [data-a-target="side-nav-live-status"],
+html[data-zm-tw_global_hideAllViewerCounts] .tw-media-card-stat,
+html[data-zm-tw_global_hideAllViewerCounts] .game-card .tw-card-body > p,
+html[data-zm-tw_global_hideAllViewerCounts] #live-channel-stream-information div:has(> [data-a-target="animated-channel-viewers-count"]):not(:has([data-a-target="stream-title"])):not(:has(.live-time)),
+html[data-zm-tw_global_hideAllViewerCounts] [data-a-target="animated-channel-viewers-count"],
+html[data-zm-tw_global_hideAllViewerCounts] [data-test-selector="viewer-count"] {
   display: none !important;
 }
 
 /* Header */
 
 /* Hide Twitch Logo */
-html[data-zm-tw_header_hidetwitchlogo] nav.top-nav a[data-a-target="home-link"] {
+html[data-zm-tw_header_hideTwitchLogo] nav.top-nav a[data-a-target="home-link"] {
   display: none !important;
 }
 
 /* Hide Following */
-html[data-zm-tw_header_hidefollowing] nav.top-nav .top-nav__menu > div > div:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"]):not(:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"])),
-html[data-zm-tw_header_hidefollowing] nav.top-nav .top-nav__menu > div > div > div:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"]):not(:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"])),
-html[data-zm-tw_header_hidefollowing] nav.top-nav a[data-a-target="following-link"],
-html[data-zm-tw_header_hidefollowing] nav.top-nav [data-test-selector="top-nav__following-link"] {
+html[data-zm-tw_header_hideFollowing] nav.top-nav .top-nav__menu > div > div:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"]):not(:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"])),
+html[data-zm-tw_header_hideFollowing] nav.top-nav .top-nav__menu > div > div > div:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"]):not(:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"])),
+html[data-zm-tw_header_hideFollowing] nav.top-nav a[data-a-target="following-link"],
+html[data-zm-tw_header_hideFollowing] nav.top-nav [data-test-selector="top-nav__following-link"] {
   display: none !important;
 }
 
 /* Hide Browse */
-html[data-zm-tw_header_hidebrowse] nav.top-nav .top-nav__menu > div > div:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"]):not(:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"])),
-html[data-zm-tw_header_hidebrowse] nav.top-nav .top-nav__menu > div > div > div:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"]):not(:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"])),
-html[data-zm-tw_header_hidebrowse] nav.top-nav a[data-a-target="browse-link"],
-html[data-zm-tw_header_hidebrowse] nav.top-nav [data-test-selector="top-nav__browse-link"] {
+html[data-zm-tw_header_hideBrowse] nav.top-nav .top-nav__menu > div > div:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"]):not(:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"])),
+html[data-zm-tw_header_hideBrowse] nav.top-nav .top-nav__menu > div > div > div:has(a[data-a-target="browse-link"], [data-test-selector="top-nav__browse-link"]):not(:has(a[data-a-target="following-link"], [data-test-selector="top-nav__following-link"])),
+html[data-zm-tw_header_hideBrowse] nav.top-nav a[data-a-target="browse-link"],
+html[data-zm-tw_header_hideBrowse] nav.top-nav [data-test-selector="top-nav__browse-link"] {
   display: none !important;
 }
 
 /* Hide More Options */
-html[data-zm-tw_header_hidemoreoptions] nav.top-nav .top-nav__menu > div > div:has(button[data-a-target="ellipsis-button"]):not(:has(a[data-a-target="home-link"], a[data-a-target="following-link"], a[data-a-target="browse-link"])),
-html[data-zm-tw_header_hidemoreoptions] nav.top-nav button[data-a-target="ellipsis-button"] {
+html[data-zm-tw_header_hideMoreOptions] nav.top-nav .top-nav__menu > div > div:has(button[data-a-target="ellipsis-button"]):not(:has(a[data-a-target="home-link"], a[data-a-target="following-link"], a[data-a-target="browse-link"])),
+html[data-zm-tw_header_hideMoreOptions] nav.top-nav button[data-a-target="ellipsis-button"] {
   display: none !important;
 }
 
@@ -51,129 +74,378 @@ html[data-zm-tw_header_hideSearchBar] nav.top-nav .search-box {
 }
 
 /* Hide Luna Icon */
-html[data-zm-tw_header_hidelunaicon] nav.top-nav .top-nav__prime,
-html[data-zm-tw_header_hidelunaicon] nav.top-nav .prime-offers,
-html[data-zm-tw_header_hidelunaicon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="prime-offers-icon"], [data-test-selector="test_selector_prime_tracking_button_wrapper"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hidelunaicon] nav.top-nav [data-a-target="prime-offers-icon"],
-html[data-zm-tw_header_hidelunaicon] nav.top-nav [data-test-selector="test_selector_prime_tracking_button_wrapper"] {
+html[data-zm-tw_header_hideLunaIcon] nav.top-nav .top-nav__prime,
+html[data-zm-tw_header_hideLunaIcon] nav.top-nav .prime-offers,
+html[data-zm-tw_header_hideLunaIcon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="prime-offers-icon"], [data-test-selector="test_selector_prime_tracking_button_wrapper"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hideLunaIcon] nav.top-nav [data-a-target="prime-offers-icon"],
+html[data-zm-tw_header_hideLunaIcon] nav.top-nav [data-test-selector="test_selector_prime_tracking_button_wrapper"] {
   display: none !important;
 }
 
 /* Hide Notifications Icon */
-html[data-zm-tw_header_hidenotificationsicon] nav.top-nav .top-nav__menu > div > div:has(.onsite-notifications, [data-a-target="notifications-button"], [data-test-selector="onsite-notifications-button"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hidenotificationsicon] nav.top-nav .onsite-notifications,
-html[data-zm-tw_header_hidenotificationsicon] nav.top-nav [data-a-target="notifications-button"],
-html[data-zm-tw_header_hidenotificationsicon] nav.top-nav [data-test-selector="onsite-notifications-button"] {
+html[data-zm-tw_header_hideNotificationsIcon] nav.top-nav .top-nav__menu > div > div:has(.onsite-notifications, [data-a-target="notifications-button"], [data-test-selector="onsite-notifications-button"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hideNotificationsIcon] nav.top-nav .onsite-notifications,
+html[data-zm-tw_header_hideNotificationsIcon] nav.top-nav [data-a-target="notifications-button"],
+html[data-zm-tw_header_hideNotificationsIcon] nav.top-nav [data-test-selector="onsite-notifications-button"] {
   display: none !important;
 }
 
 /* Hide Whispers Icon */
-html[data-zm-tw_header_hidewhispersicon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="whisper-box-button"], [data-test-selector="whisper-box-button"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hidewhispersicon] nav.top-nav [data-a-target="whisper-box-button"],
-html[data-zm-tw_header_hidewhispersicon] nav.top-nav [data-test-selector="whisper-box-button"] {
+html[data-zm-tw_header_hideWhispersIcon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="whisper-box-button"], [data-test-selector="whisper-box-button"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hideWhispersIcon] nav.top-nav [data-a-target="whisper-box-button"],
+html[data-zm-tw_header_hideWhispersIcon] nav.top-nav [data-test-selector="whisper-box-button"] {
   display: none !important;
 }
 
 /* Hide Bits Icon */
-html[data-zm-tw_header_hidebitsicon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="top-nav-get-bits-button"], [data-test-selector="bits-button"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hidebitsicon] nav.top-nav [data-a-target="top-nav-get-bits-button"],
-html[data-zm-tw_header_hidebitsicon] nav.top-nav [data-test-selector="bits-button"] {
+html[data-zm-tw_header_hideBitsIcon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="top-nav-get-bits-button"], [data-test-selector="bits-button"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hideBitsIcon] nav.top-nav [data-a-target="top-nav-get-bits-button"],
+html[data-zm-tw_header_hideBitsIcon] nav.top-nav [data-test-selector="bits-button"] {
   display: none !important;
 }
 
 /* Hide Turbo Icon */
-html[data-zm-tw_header_hideturboicon] nav.top-nav .top-nav__menu > div > div:has(a[href*="/turbo"], [data-a-target*="turbo"], [data-test-selector*="turbo"]):not(:has([data-a-target="user-menu-toggle"])),
-html[data-zm-tw_header_hideturboicon] nav.top-nav a[href*="/turbo"],
-html[data-zm-tw_header_hideturboicon] nav.top-nav [data-a-target*="turbo"] {
+html[data-zm-tw_header_hideTurboIcon] nav.top-nav .top-nav__menu > div > div:has(a[href*="/turbo"], [data-a-target*="turbo"], [data-test-selector*="turbo"]):not(:has([data-a-target="user-menu-toggle"])),
+html[data-zm-tw_header_hideTurboIcon] nav.top-nav a[href*="/turbo"],
+html[data-zm-tw_header_hideTurboIcon] nav.top-nav [data-a-target*="turbo"] {
   display: none !important;
 }
 
 /* Hide Account Icon */
-html[data-zm-tw_header_hideaccounticon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="user-menu-toggle"], [data-test-selector="user-menu__toggle"]):not(:has([data-a-target="login-button"])),
-html[data-zm-tw_header_hideaccounticon] nav.top-nav [data-a-target="dropdown-up"]:has([data-a-target="user-menu-toggle"], [data-test-selector="user-menu__toggle"]),
-html[data-zm-tw_header_hideaccounticon] nav.top-nav [data-a-target="user-menu-toggle"],
-html[data-zm-tw_header_hideaccounticon] nav.top-nav [data-test-selector="user-menu__toggle"] {
+html[data-zm-tw_header_hideAccountIcon] nav.top-nav .top-nav__menu > div > div:has([data-a-target="user-menu-toggle"], [data-test-selector="user-menu__toggle"]):not(:has([data-a-target="login-button"])),
+html[data-zm-tw_header_hideAccountIcon] nav.top-nav [data-a-target="dropdown-up"]:has([data-a-target="user-menu-toggle"], [data-test-selector="user-menu__toggle"]),
+html[data-zm-tw_header_hideAccountIcon] nav.top-nav [data-a-target="user-menu-toggle"],
+html[data-zm-tw_header_hideAccountIcon] nav.top-nav [data-test-selector="user-menu__toggle"] {
   display: none !important;
 }
 
 /* Sidebar */
 
 /* Hide Followed Channels */
-html[data-zm-tw_sidebar_hidefollowedchannels] #side-nav .side-nav-section:has(.followed-side-nav-header--expanded, [data-test-selector="followed-channel"], a[data-a-id^="followed-channel-"]),
-html[data-zm-tw_sidebar_hidefollowedchannels] #side-nav .side-nav-section[aria-label="Followed Channels"] {
+html[data-zm-tw_sidebar_hideFollowedChannels] #side-nav .side-nav-section:has(.followed-side-nav-header--expanded, [data-test-selector="followed-channel"], a[data-a-id^="followed-channel-"]),
+html[data-zm-tw_sidebar_hideFollowedChannels] #side-nav .side-nav-section[aria-label="Followed Channels"] {
   display: none !important;
 }
 
 /* Hide Live Channels */
-html[data-zm-tw_sidebar_hidelivechannels] #side-nav .side-nav-section:has([data-test-selector="recommended-channel"], a[data-a-id^="recommended-channel-"]),
-html[data-zm-tw_sidebar_hidelivechannels] #side-nav .side-nav-section[aria-label="Live Channels"],
-html[data-zm-tw_sidebar_hidelivechannels] #side-nav .side-nav-section[aria-label="Recommended Channels"] {
+html[data-zm-tw_sidebar_hideLiveChannels] #side-nav .side-nav-section:has([data-test-selector="recommended-channel"], a[data-a-id^="recommended-channel-"]),
+html[data-zm-tw_sidebar_hideLiveChannels] #side-nav .side-nav-section[aria-label="Live Channels"],
+html[data-zm-tw_sidebar_hideLiveChannels] #side-nav .side-nav-section[aria-label="Recommended Channels"] {
   display: none !important;
 }
 
 /* Hide Recommended Categories */
-html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section:has([data-test-selector="recommended-category"], a[data-a-id^="recommended-category-"]),
-html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section:has(a[href^="/directory/category/"]):not(:has([data-test-selector="followed-channel"], [data-test-selector="recommended-channel"], [data-test-selector="similarity-channel"])),
-html[data-zm-tw_sidebar_hiderecommendedcategories] #side-nav .side-nav-section[aria-label="Recommended Categories"] {
+html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section:has([data-test-selector="recommended-category"], a[data-a-id^="recommended-category-"]),
+html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section:has(a[href^="/directory/category/"]):not(:has([data-test-selector="followed-channel"], [data-test-selector="recommended-channel"], [data-test-selector="similarity-channel"])),
+html[data-zm-tw_sidebar_hideRecommendedCategories] #side-nav .side-nav-section[aria-label="Recommended Categories"] {
+  display: none !important;
+}
+
+/* Home */
+
+/* Hide All Stream */
+html[data-zm-tw_home_hideAllStream] [data-a-target="front-page-carousel"],
+html[data-zm-tw_home_hideAllStream] .front-page-carousel,
+html[data-zm-tw_home_hideAllStream] [data-a-target="front-page-main-content"],
+html[data-zm-tw_home_hideAllStream] #front-page-main-content {
+  display: none !important;
+}
+
+/* Hide Carousel */
+html[data-zm-tw_home_hideCarousel] [data-a-target="front-page-carousel"],
+html[data-zm-tw_home_hideCarousel] .front-page-carousel {
+  display: none !important;
+}
+
+/* Hide Recommended Shelves */
+html[data-zm-tw_home_hideShelves] [data-a-target="front-page-main-content"],
+html[data-zm-tw_home_hideShelves] #front-page-main-content {
+  display: none !important;
+}
+
+/* Hide Logged-Out Signup Banner */
+html[data-zm-tw_home_hideSignupBanner]:has([data-a-target="front-page-main-content"], #front-page-main-content, [data-a-target="front-page-carousel"], .front-page-carousel) #twilight-sticky-footer-root:has(.upsell-bottom-banner__coolcat),
+html[data-zm-tw_home_hideSignupBanner] .anon-front-page-banner,
+html[data-zm-tw_home_hideSignupBanner] [data-a-target="anon-front-page-banner"] {
+  display: none !important;
+}
+
+/* Hide Clips & Stories Shelves */
+html[data-zm-tw_home_hideClipsAndStories] #front-page-main-content .find-me:has(a[href*="/clip/"], [data-a-target*="clip"], [data-a-target*="stories"], [data-a-target*="story"]),
+html[data-zm-tw_home_hideClipsAndStories] [data-a-target="front-page-main-content"] .find-me:has(a[href*="/clip/"], [data-a-target*="clip"], [data-a-target*="stories"], [data-a-target*="story"]),
+html[data-zm-tw_home_hideClipsAndStories] #front-page-main-content [data-a-target="front-page-stories-shelf"],
+html[data-zm-tw_home_hideClipsAndStories] [data-a-target="front-page-main-content"] [data-a-target="front-page-stories-shelf"],
+html[data-zm-tw_home_hideClipsAndStories] #front-page-main-content section:has(a[href*="/clip/"], [data-a-target*="stories"]),
+html[data-zm-tw_home_hideClipsAndStories] [data-a-target="front-page-main-content"] section:has(a[href*="/clip/"], [data-a-target*="stories"]) {
+  display: none !important;
+}
+
+/* Hide Card Tags */
+html[data-zm-tw_home_hideCardTags] #front-page-main-content .tw-tag,
+html[data-zm-tw_home_hideCardTags] [data-a-target="front-page-main-content"] .tw-tag,
+html[data-zm-tw_home_hideCardTags] [data-a-target="front-page-carousel"] .tw-tag,
+html[data-zm-tw_home_hideCardTags] .front-page-carousel .tw-tag {
+  display: none !important;
+}
+
+/* Hide Card Viewer Counts & LIVE Badges */
+html[data-zm-tw_home_hideCardViewerCounts] #front-page-main-content .tw-media-card-stat,
+html[data-zm-tw_home_hideCardViewerCounts] [data-a-target="front-page-main-content"] .tw-media-card-stat,
+html[data-zm-tw_home_hideCardViewerCounts] #front-page-main-content .tw-channel-status-text-indicator,
+html[data-zm-tw_home_hideCardViewerCounts] [data-a-target="front-page-main-content"] .tw-channel-status-text-indicator,
+html[data-zm-tw_home_hideCardViewerCounts] [data-a-target="front-page-carousel"] .tw-channel-status-text-indicator,
+html[data-zm-tw_home_hideCardViewerCounts] .front-page-carousel .tw-channel-status-text-indicator,
+html[data-zm-tw_home_hideCardViewerCounts] #front-page-main-content .game-card .tw-card-body > p,
+html[data-zm-tw_home_hideCardViewerCounts] [data-a-target="front-page-main-content"] .game-card .tw-card-body > p {
+  display: none !important;
+}
+
+/* Browse */
+
+/* Hide Browse Banner Ad Slot */
+html[data-zm-tw_browse_hideBannerAd] [data-a-target="browse-banner-ad-slot"] {
+  display: none !important;
+}
+
+/* Hide Browse Tabs */
+html[data-zm-tw_browse_hideTabs] [data-a-target="browse-type-tab-list"],
+html[data-zm-tw_browse_hideTabs] [data-test-selector="browse-header-tab-list"] {
+  display: none !important;
+}
+
+/* Hide Tag Filter & Sort Bar */
+html[data-zm-tw_browse_hideTagFilter] #browse-root-filter-sort-options,
+html[data-zm-tw_browse_hideTagFilter] [data-a-target="tags-filter-dropdown"],
+html[data-zm-tw_browse_hideTagFilter] [data-a-target="browse-sort-menu"] {
+  display: none !important;
+}
+
+/* Hide Promoted / Sponsored Streams */
+html[data-zm-tw_browse_hidePromotedStreams] #browse-root-main-content [data-target="directory-page__card-container"]:has([data-a-target*="promoted"], [data-a-target*="sponsored"], [data-test-selector*="promoted"], [data-test-selector*="sponsored"], .promoted-badge),
+html[data-zm-tw_browse_hidePromotedStreams] #browse-root-main-content article:has([data-a-target*="promoted"], [data-a-target*="sponsored"], [data-test-selector*="promoted"], [data-test-selector*="sponsored"], .promoted-badge),
+html[data-zm-tw_browse_hidePromotedStreams] main.twilight-main:has([data-a-target="browse-type-tab-list"]) [data-target="directory-page__card-container"]:has([data-a-target*="promoted"], [data-a-target*="sponsored"]),
+html[data-zm-tw_browse_hidePromotedStreams] [data-a-target="promoted-stream-card"],
+html[data-zm-tw_browse_hidePromotedStreams] [data-test-selector="promoted-stream-card"] {
+  display: none !important;
+}
+
+/* Hide Category Tags */
+html[data-zm-tw_browse_hideCategoryTags] #browse-root-main-content .game-card .tw-tag,
+html[data-zm-tw_browse_hideCategoryTags] #browse-root-main-content [data-target="directory-page__card-container"]:has([data-a-target="tw-box-art-card-link"]) .tw-tag,
+html[data-zm-tw_browse_hideCategoryTags] main.twilight-main:has([data-a-target="browse-type-tab-list"]) .game-card .tw-tag {
   display: none !important;
 }
 
 /* Stream */
 
+/* Hide Player Extensions Overlay & Dock */
+html[data-zm-tw_stream_hideExtensionsOverlay] .extensions-video-overlay-size-container,
+html[data-zm-tw_stream_hideExtensionsOverlay] .extensions-dock__layout,
+html[data-zm-tw_stream_hideExtensionsOverlay] .extension-taskbar {
+  display: none !important;
+}
+
+/* Hide Clip Button in Player */
+html[data-zm-tw_stream_hideClipButton] .video-player button[data-a-target="player-clip-button"],
+html[data-zm-tw_stream_hideClipButton] button[data-a-target="player-clip-button"] {
+  display: none !important;
+}
+
+/* Hide Theatre Mode Button */
+html[data-zm-tw_stream_hideTheatreButton] .video-player button[aria-label*="Theatre" i],
+html[data-zm-tw_stream_hideTheatreButton] .video-player button[aria-label*="Theater" i],
+html[data-zm-tw_stream_hideTheatreButton] button[data-a-target="player-theatre-mode-button"] {
+  display: none !important;
+}
+
+/* Hide Live Badge Overlay */
+html[data-zm-tw_stream_hideLiveBadge] .channel-root .tw-channel-status-text-indicator,
+html[data-zm-tw_stream_hideLiveBadge] #live-channel-stream-information .tw-channel-status-text-indicator,
+html[data-zm-tw_stream_hideLiveBadge] .video-player .tw-channel-status-text-indicator {
+  display: none !important;
+}
+
+/* Hide Stream Title */
+html[data-zm-tw_stream_hideStreamTitle] #live-channel-stream-information [data-a-target="stream-title"],
+html[data-zm-tw_stream_hideStreamTitle] [data-a-target="stream-title"] {
+  display: none !important;
+}
+
+/* Hide Viewer Count */
+html[data-zm-tw_stream_hideViewerCount] #live-channel-stream-information div:has(> [data-a-target="animated-channel-viewers-count"]):not(:has([data-a-target="stream-title"])):not(:has(.live-time)),
+html[data-zm-tw_stream_hideViewerCount] #live-channel-stream-information [data-a-target="animated-channel-viewers-count"],
+html[data-zm-tw_stream_hideViewerCount] #live-channel-stream-information [data-test-selector="viewer-count"] {
+  display: none !important;
+}
+
+/* Hide Stream Uptime */
+html[data-zm-tw_stream_hideUptime] #live-channel-stream-information .live-time,
+html[data-zm-tw_stream_hideUptime] .channel-info-content .live-time {
+  display: none !important;
+}
+
+/* Hide Game Category & Stream Tags */
+html[data-zm-tw_stream_hideCategoryAndTags] #live-channel-stream-information [data-a-target="stream-game-link"],
+html[data-zm-tw_stream_hideCategoryAndTags] #live-channel-stream-information .tw-tag {
+  display: none !important;
+}
+
+/* Hide Creator Goals & Drops Callouts */
+html[data-zm-tw_stream_hideGoalsAndDrops] #live-channel-stream-information [data-a-target*="goal"],
+html[data-zm-tw_stream_hideGoalsAndDrops] #live-channel-stream-information [data-test-selector*="goal"],
+html[data-zm-tw_stream_hideGoalsAndDrops] .channel-info-content [data-a-target*="drops"],
+html[data-zm-tw_stream_hideGoalsAndDrops] .channel-info-content [data-test-selector*="drops"],
+html[data-zm-tw_stream_hideGoalsAndDrops] .drops-campaign-callout,
+html[data-zm-tw_stream_hideGoalsAndDrops] .goal-bar,
+html[data-zm-tw_stream_hideGoalsAndDrops] .community-highlight-stack__card:has([data-a-target*="goal"], [data-test-selector*="goal"], [data-a-target*="drops"], [data-test-selector*="drops"]) {
+  display: none !important;
+}
+
 /* Hide Follow Button */
-html[data-zm-tw_stream_hidefollowbutton] #live-channel-stream-information button[data-a-target="follow-button"],
-html[data-zm-tw_stream_hidefollowbutton] #live-channel-stream-information [data-test-selector="follow-button"] {
+html[data-zm-tw_stream_hideFollowButton] #live-channel-stream-information button[data-a-target="follow-button"],
+html[data-zm-tw_stream_hideFollowButton] #live-channel-stream-information [data-test-selector="follow-button"] {
   display: none !important;
 }
 
 /* Hide Followed Button */
-html[data-zm-tw_stream_hidefollowedbutton] #live-channel-stream-information button[data-a-target="unfollow-button"],
-html[data-zm-tw_stream_hidefollowedbutton] #live-channel-stream-information [data-test-selector="unfollow-button"] {
+html[data-zm-tw_stream_hideFollowedButton] #live-channel-stream-information button[data-a-target="unfollow-button"],
+html[data-zm-tw_stream_hideFollowedButton] #live-channel-stream-information [data-test-selector="unfollow-button"] {
   display: none !important;
 }
 
 /* Hide Notification Button */
-html[data-zm-tw_stream_hidenotificationbutton] #live-channel-stream-information button[data-a-target="notifications-toggle-button"],
-html[data-zm-tw_stream_hidenotificationbutton] #live-channel-stream-information [data-test-selector="notifications-toggle"],
-html[data-zm-tw_stream_hidenotificationbutton] #live-channel-stream-information button[data-a-target*="notification"],
-html[data-zm-tw_stream_hidenotificationbutton] #live-channel-stream-information button[aria-label*="notification" i] {
+html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information button[data-a-target="notifications-toggle-button"],
+html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information [data-test-selector="notifications-toggle"],
+html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information button[data-a-target*="notification"],
+html[data-zm-tw_stream_hideNotificationButton] #live-channel-stream-information button[aria-label*="notification" i] {
   display: none !important;
 }
 
 /* Hide Bits Button */
-html[data-zm-tw_stream_hidebitsbutton] #live-channel-stream-information button[data-a-target="top-nav-get-bits-button"],
-html[data-zm-tw_stream_hidebitsbutton] #live-channel-stream-information [data-test-selector="bits-button"],
-html[data-zm-tw_stream_hidebitsbutton] #live-channel-stream-information button[data-a-target*="bits"] {
+html[data-zm-tw_stream_hideBitsButton] #live-channel-stream-information button[data-a-target="top-nav-get-bits-button"],
+html[data-zm-tw_stream_hideBitsButton] #live-channel-stream-information [data-test-selector="bits-button"],
+html[data-zm-tw_stream_hideBitsButton] #live-channel-stream-information button[data-a-target*="bits"] {
   display: none !important;
 }
 
 /* Hide Gift Button */
-html[data-zm-tw_stream_hidegiftbutton] #live-channel-stream-information div:has(> div > div > button[data-a-target="gift-button"]):not(:has(button[data-a-target="subscribe-button"])):not(:has(button[data-a-target="follow-button"])):not(:has(a)),
-html[data-zm-tw_stream_hidegiftbutton] #live-channel-stream-information button[data-a-target="gift-button"] {
+html[data-zm-tw_stream_hideGiftButton] #live-channel-stream-information div:has(> div > div > button[data-a-target="gift-button"]):not(:has(button[data-a-target="subscribe-button"])):not(:has(button[data-a-target="follow-button"])):not(:has(a)),
+html[data-zm-tw_stream_hideGiftButton] #live-channel-stream-information button[data-a-target="gift-button"] {
   display: none !important;
 }
 
 /* Hide Subscribe Button */
-html[data-zm-tw_stream_hidesubscribebutton] #live-channel-stream-information button[data-a-target="subscribe-button"] {
+html[data-zm-tw_stream_hideSubscribeButton] #live-channel-stream-information button[data-a-target="subscribe-button"] {
   display: none !important;
 }
 
 /* Hide Share Button */
-html[data-zm-tw_stream_hidesharebutton] #live-channel-stream-information button[data-a-target="share-button"] {
+html[data-zm-tw_stream_hideShareButton] #live-channel-stream-information button[data-a-target="share-button"] {
   display: none !important;
 }
 
 /* Hide More Options Button */
-html[data-zm-tw_stream_hidemoreoptionsbutton] #live-channel-stream-information button[data-a-target="report-button-more-button"] {
+html[data-zm-tw_stream_hideMoreOptionsButton] #live-channel-stream-information button[data-a-target="report-button-more-button"] {
   display: none !important;
 }
 
 /* Hide About Panel */
-html[data-zm-tw_stream_hideaboutpanel] #live-channel-about-panel {
+html[data-zm-tw_stream_hideAboutPanel] #live-channel-about-panel {
   display: none !important;
 }
 
 /* Hide Channel Panels */
-html[data-zm-tw_stream_hidechannelpanels] .channel-panels-container {
+html[data-zm-tw_stream_hideChannelPanels] .channel-panels-container {
+  display: none !important;
+}
+
+/* Hide Offline Channel Banner / Trailer */
+html[data-zm-tw_stream_hideOfflineBanner] .channel-root__player--offline,
+html[data-zm-tw_stream_hideOfflineBanner] .home-offline-hero,
+html[data-zm-tw_stream_hideOfflineBanner] .offline-embeds,
+html[data-zm-tw_stream_hideOfflineBanner] [data-a-target="channel-offline-banner"],
+html[data-zm-tw_stream_hideOfflineBanner] .channel-status-info--offline {
+  display: none !important;
+}
+
+/* Hide Channel Navigation Tabs */
+html[data-zm-tw_stream_hideChannelTabs] .home-header-sticky ul[role="tablist"],
+html[data-zm-tw_stream_hideChannelTabs] .channel-info-content ul[role="tablist"],
+html[data-zm-tw_stream_hideChannelTabs] .channel-root ul[role="tablist"]:has([data-a-target="channel-home-tab"], [data-a-target="channel-about-tab"], a[href$="/about"], a[href$="/videos"], a[href$="/clips"]) {
+  display: none !important;
+}
+
+/* Chat */
+
+/* Hide Chat Header */
+html[data-zm-tw_chat_hideChatHeader] .stream-chat-header,
+html[data-zm-tw_chat_hideChatHeader] [data-a-target="chat-room-header-label"],
+html[data-zm-tw_chat_hideChatHeader] [data-test-selector="chat-room-header-label"],
+html[data-zm-tw_chat_hideChatHeader] [data-test-selector="chat-viewer-list"] {
+  display: none !important;
+}
+
+/* Hide Whispers Floating Drawer */
+html[data-zm-tw_chat_hideWhispersDrawer] .whispers-threads-box__container {
+  display: none !important;
+}
+
+/* Hide Leaderboard & Hype Train */
+html[data-zm-tw_chat_hideLeaderboard] .channel-leaderboard,
+html[data-zm-tw_chat_hideLeaderboard] .channel-leaderboard-header-rotating,
+html[data-zm-tw_chat_hideLeaderboard] .hype-train-banner,
+html[data-zm-tw_chat_hideLeaderboard] [data-test-selector*="hype-train"],
+html[data-zm-tw_chat_hideLeaderboard] [data-a-target*="hype-train"] {
+  display: none !important;
+}
+
+/* Hide Pinned Messages, Polls & Predictions */
+html[data-zm-tw_chat_hidePinnedAndHighlights] .community-highlight-stack__card,
+html[data-zm-tw_chat_hidePinnedAndHighlights] .community-highlight-stack__backlog-card,
+html[data-zm-tw_chat_hidePinnedAndHighlights] .pinned-chat-message-card,
+html[data-zm-tw_chat_hidePinnedAndHighlights] [data-test-selector="pinned-chat-message-card"],
+html[data-zm-tw_chat_hidePinnedAndHighlights] [data-test-selector*="poll-banner"],
+html[data-zm-tw_chat_hidePinnedAndHighlights] [data-test-selector*="prediction-banner"] {
+  display: none !important;
+}
+
+/* Hide Channel Points & Bits/Cheer Prompts */
+html[data-zm-tw_chat_hideChannelPoints] .community-points-summary,
+html[data-zm-tw_chat_hideChannelPoints] [data-test-selector="community-points-summary"],
+html[data-zm-tw_chat_hideChannelPoints] .chat-input [data-a-target="bits-button"],
+html[data-zm-tw_chat_hideChannelPoints] .right-column [data-a-target="bits-button"],
+html[data-zm-tw_chat_hideChannelPoints] .reward-icon__cost,
+html[data-zm-tw_chat_hideChannelPoints] .chat-line__status:has(.community-points-summary),
+html[data-zm-tw_chat_hideChannelPoints] [data-test-selector="reward-redemption-highlight"] {
+  display: none !important;
+}
+
+/* Hide Chat Badges */
+html[data-zm-tw_chat_hideChatBadges] .chat-badge,
+html[data-zm-tw_chat_hideChatBadges] [data-a-target="chat-badge"] {
+  display: none !important;
+}
+
+/* Hide Emotes */
+html[data-zm-tw_chat_hideEmotes] .chat-line__message--emote-button,
+html[data-zm-tw_chat_hideEmotes] [data-a-target="emote-name"] {
+  display: none !important;
+}
+
+/* Hide Timestamps */
+html[data-zm-tw_chat_hideTimestamps] .chat-line__timestamp {
+  display: none !important;
+}
+
+/* Hide Welcome Message & Chat Rules */
+html[data-zm-tw_chat_hideWelcomeMessage] [data-a-target="chat-welcome-message"],
+html[data-zm-tw_chat_hideWelcomeMessage] .chat-rules,
+html[data-zm-tw_chat_hideWelcomeMessage] [data-test-selector="chat-rules-ok-button"] {
+  display: none !important;
+}
+
+/* Hide Chat Input Box */
+html[data-zm-tw_chat_hideChatInput] .chat-input,
+html[data-zm-tw_chat_hideChatInput] [data-test-selector="chat-input-buttons-container"] {
   display: none !important;
 }

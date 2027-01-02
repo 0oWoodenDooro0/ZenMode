@@ -2,6 +2,14 @@ window.ZenEngine = {
   siteKey: null,
   debugCollector: null,
 
+  TWITCH_STATIC_ROOTS: new Set([
+    'directory', 'downloads', 'drops', 'following', 'inventory', 'jobs', 'p',
+    'prime', 'products', 'search', 'settings', 'subscriptions', 'team', 'turbo',
+    'u', 'videos', 'wallet', 'popout', 'moderator', 'embed', 'clips', 'browse',
+    'activity', 'messages', 'friends', 'payments', 'bits', 'login', 'signup',
+    'logout', 'annual-recap'
+  ]),
+
   init: async function (siteKey) {
     this.siteKey = siteKey;
     document.documentElement.setAttribute('data-zm-site', siteKey);
@@ -15,18 +23,41 @@ window.ZenEngine = {
     this.debugCollector = fn;
   },
 
-  sanitizePathname: function (pathname) {
+  sanitizePathname: function (pathname, siteKey = this.siteKey) {
     if (!pathname) return '/';
-    return pathname
+    let sanitized = pathname
       .replace(/^\/@[^/]+/, '/@<handle>')
       .replace(/^\/channel\/[^/]+/, '/channel/<id>')
       .replace(/^\/c\/[^/]+/, '/c/<name>')
       .replace(/^\/user\/[^/]+/, '/user/<name>')
       .replace(/^\/shorts\/[^/]+/, '/shorts/<id>')
-      .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/video\/[^/]+/, '$1/video/<id>')
-      .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/space\/[^/]+/, '$1/space/<id>')
-      .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/opus\/[^/]+/, '$1/opus/<id>')
-      .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/\d+(?=\/|$)/, '$1/<id>');
+      .replace(/^\/videos\/[^/]+/i, '/videos/<id>');
+
+    if (siteKey === 'twitch') {
+      sanitized = sanitized
+        .replace(/^\/popout\/[^/]+/i, '/popout/<channel>')
+        .replace(/^\/moderator\/[^/]+/i, '/moderator/<channel>')
+        .replace(/^\/embed\/[^/]+/i, '/embed/<channel>')
+        .replace(/^\/u\/[^/]+/i, '/u/<user>')
+        .replace(/^\/team\/[^/]+/i, '/team/<name>')
+        .replace(/^\/clips\/[^/]+/i, '/clips/<id>');
+
+      const m = sanitized.match(/^\/([^/]+)(\/.*)?$/);
+      if (m && !this.TWITCH_STATIC_ROOTS.has(m[1].toLowerCase())) {
+        const rest = (m[2] || '')
+          .replace(/^\/clip\/[^/]+/i, '/clip/<id>')
+          .replace(/^\/video\/[^/]+/i, '/video/<id>');
+        sanitized = `/<channel>${rest}`;
+      }
+    } else {
+      sanitized = sanitized
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/video\/[^/]+/, '$1/video/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/space\/[^/]+/, '$1/space/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/opus\/[^/]+/, '$1/opus/<id>')
+        .replace(/^((?:\/(?:en|zh-Hans|zh-Hant))?)\/\d+(?=\/|$)/, '$1/<id>');
+    }
+
+    return sanitized;
   },
 
   collectDebugSnapshot: async function () {
