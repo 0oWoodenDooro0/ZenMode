@@ -1577,4 +1577,103 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.equal(res.hostRemovedAfterClear, true);
     });
   });
+
+  it('Live logged-in & modern DOM regressions: video-info-meta stats, cm.bilibili.com & fixed-card ads, video-resource-list, collab follow, and live PK/gift overlays', async () => {
+    const liveFixture = `
+      <main class="bili-feed4-layout">
+        <div class="feed-card" id="home-cm-ad">
+          <div class="bili-feed-card">
+            <div class="bili-video-card is-rcmd">
+              <a class="bili-video-card__image--link" href="//cm.bilibili.com/cm/api/fees/pc/sync/v2?msg=test">Ad</a>
+            </div>
+          </div>
+        </div>
+        <div class="feed-card" id="home-normal-card">
+          <div class="bili-feed-card">
+            <div class="bili-video-card is-rcmd">
+              <a class="bili-video-card__image--link" href="//www.bilibili.com/video/BV1test/">Normal</a>
+            </div>
+          </div>
+        </div>
+      </main>
+      <div class="palette-button-wrap">
+        <div class="fixed-card" id="palette-ad-card">
+          <div class="palette-button-adcard pop-ad">Ad</div>
+          <span>查看详情</span>
+        </div>
+        <div class="watchlater-pip-button" id="palette-pip">0</div>
+        <div class="to-top-btn" id="palette-top">顶部</div>
+      </div>
+      <div class="left-container">
+        <div id="viewbox_report" class="video-info-container">
+          <div class="video-info-title"><h1 id="v-title" class="video-title">Title</h1></div>
+          <div class="video-info-meta" id="v-stats-meta">
+            <div class="video-info-detail-list video-info-detail-content" id="v-stats-list">21.9万 1683</div>
+          </div>
+        </div>
+        <div class="video-tag-container" id="v-tags">Tags</div>
+        <div class="video-resource-list" id="v-resource-banner">一起来看LIVE跨年季 立即查看</div>
+      </div>
+      <div class="right-container">
+        <div class="up-panel-container">
+          <div class="members-info-container">
+            <div class="membersinfo-upcard">
+              <a id="collab-avatar" class="avatar" href="//space.bilibili.com/1">Avatar</a>
+              <span id="collab-follow-btn" class="add-follow-btn">+</span>
+              <a id="collab-name" class="staff-name" href="//space.bilibili.com/1">Creator</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="head-info-vm">
+        <div id="live-title-keep">Live Room Title</div>
+        <div class="activity-gather-entry activity-pendant" id="live-pendant">巅峰之夜</div>
+      </div>
+      <div id="anchor-team-pk-vm" class="anchor-team-pk-player">Team PK</div>
+      <div id="gift-menu-vm" class="gift-menu-root">Gift Menu</div>
+      <div id="gift-screen-animation-vm" class="gift-anim-setting">Gift Anim</div>
+      <div id="aside-area-vm">Chat Sidebar</div>
+    `;
+
+    await withFixturePage(liveFixture, async ({ evalPage }) => {
+      const cases = [
+        ['bi_video_hideVideoStats', ['#v-stats-meta', '#v-stats-list'], ['#v-title', '#v-tags']],
+        ['bi_global_hideAllAds', ['#home-cm-ad', '#palette-ad-card', '#v-resource-banner'], ['#home-normal-card', '#palette-pip', '#palette-top', '#v-title', '#v-tags']],
+        ['bi_video_hideActivityBanner', ['#v-resource-banner'], ['#v-title', '#v-tags']],
+        ['bi_video_hidefollowbutton', ['#collab-follow-btn'], ['#collab-avatar', '#collab-name']],
+        ['bi_live_hidePkAndActivities', ['#anchor-team-pk-vm', '#live-pendant'], ['#live-title-keep', '#aside-area-vm']],
+        ['bi_live_hideGiftBar', ['#gift-menu-vm', '#gift-screen-animation-vm'], ['#live-title-keep', '#aside-area-vm']],
+      ];
+
+      for (const [opt, hiddenSels, visibleSels] of cases) {
+        const res = await evalPage(`(() => {
+          const attr = 'data-zm-' + ${JSON.stringify(opt)};
+          document.documentElement.setAttribute(attr, 'true');
+          const out = {
+            hidden: ${JSON.stringify(hiddenSels)}.map((s) => vis(s)),
+            visible: ${JSON.stringify(visibleSels)}.map((s) => vis(s)),
+          };
+          document.documentElement.removeAttribute(attr);
+          return out;
+        })()`);
+        assert.deepEqual(res.hidden, hiddenSels.map(() => false), `${opt}: expected hidden ${hiddenSels}`);
+        assert.deepEqual(res.visible, visibleSels.map(() => true), `${opt}: expected visible ${visibleSels}`);
+      }
+
+      // Verify DebugSnapshot detects modern .video-info-meta stats, .video-resource-list, #anchor-team-pk-vm, #gift-menu-vm
+      const snap = await evalPage(`(() => {
+        let collector = null;
+        window.ZenEngine = {
+          init() {},
+          registerDebugCollector(fn) { collector = fn; },
+        };
+        ${BI_MAIN_JS}
+        return collector();
+      })()`);
+      assert.notEqual(snap.video?.statsDisplay, null, 'DebugSnapshot must detect .video-info-meta video stats');
+      assert.notEqual(snap.video?.activityBannerDisplay, null, 'DebugSnapshot must detect .video-resource-list');
+      assert.notEqual(snap.live?.pkDisplay, null, 'DebugSnapshot must detect #anchor-team-pk-vm');
+      assert.notEqual(snap.live?.giftBarDisplay, null, 'DebugSnapshot must detect #gift-menu-vm');
+    });
+  });
 });
