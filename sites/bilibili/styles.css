@@ -13,7 +13,13 @@ html[data-zm-bi_global_hideAllAds] .search-page-wrapper .activity-banner,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .search-activity,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .brand-ad-list,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .activity-game-list,
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card__stats--ad,
 html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__stats--ad),
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .bili-video-card:has(a[href*="cm.bilibili.com"]),
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .video-list > div:has(.bili-video-card__info--ad),
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .video-list > div:has(.bili-video-card__stats--ad),
+html[data-zm-bi_global_hideAllAds] .search-page-wrapper .video-list > div:has(a[href*="cm.bilibili.com"]),
 html[data-zm-bi_global_hideAllAds] #activity_vote,
 html[data-zm-bi_global_hideAllAds] .video-ad-creative-card,
 html[data-zm-bi_global_hideAllAds] .left-container .ad-report,
@@ -92,8 +98,8 @@ html[data-zm-bi_header_hideHeaderBanner] .bili-header:has(.bili-header__banner) 
 }
 html[data-zm-bi_header_hideHeaderBanner] .bili-header.bili-header--large .bili-header__bar:not(.slide-down) .left-entry :is(a, span, .entry-title, .left-entry__item-trigger, .mini-header__title, .loc-mc-box__text),
 html[data-zm-bi_header_hideHeaderBanner] .bili-header:has(.bili-header__banner) .bili-header__bar:not(.slide-down) .left-entry :is(a, span, .entry-title, .left-entry__item-trigger, .mini-header__title, .loc-mc-box__text),
-html[data-zm-bi_header_hideHeaderBanner] .bili-header.bili-header--large .bili-header__bar:not(.slide-down) .right-entry > :not(.upload-entry):not(.right-upload-entry):not(.header-upload-entry) :is(a, span, .right-entry-text, .right-entry__item-trigger),
-html[data-zm-bi_header_hideHeaderBanner] .bili-header:has(.bili-header__banner) .bili-header__bar:not(.slide-down) .right-entry > :not(.upload-entry):not(.right-upload-entry):not(.header-upload-entry) :is(a, span, .right-entry-text, .right-entry__item-trigger) {
+html[data-zm-bi_header_hideHeaderBanner] .bili-header.bili-header--large .bili-header__bar:not(.slide-down) .right-entry > :not(.upload-entry):not(.right-upload-entry):not(.header-upload-entry):not(.header-avatar-unlogin-wrap) :is(a, span, .right-entry-text, .right-entry__item-trigger):not(.red-num):not(.red-num--message):not(.red-num--dynamic):not(.header-login-entry),
+html[data-zm-bi_header_hideHeaderBanner] .bili-header:has(.bili-header__banner) .bili-header__bar:not(.slide-down) .right-entry > :not(.upload-entry):not(.right-upload-entry):not(.header-upload-entry):not(.header-avatar-unlogin-wrap) :is(a, span, .right-entry-text, .right-entry__item-trigger):not(.red-num):not(.red-num--message):not(.red-num--dynamic):not(.header-login-entry) {
   color: var(--text1, #18191c) !important;
 }
 
@@ -466,10 +472,17 @@ html[data-zm-bi_search_hideAds] .search-page-wrapper .brand-ad-list,
 html[data-zm-bi_search_hideAds] .search-page-wrapper .activity-game-list,
 html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card__info--ad,
 html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card__info--creative-ad,
+html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card__stats--ad,
 html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__info--ad),
 html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card:has(.bili-video-card__stats--ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .bili-video-card:has(a[href*="cm.bilibili.com"]),
 html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list-item:has(.bili-video-card__info--ad),
-html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list-item:has(.bili-video-card__info--creative-ad) {
+html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list-item:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list > div:has(.bili-video-card__info--ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list > div:has(.bili-video-card__info--creative-ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list > div:has(.bili-video-card__stats--ad),
+html[data-zm-bi_search_hideAds] .search-page-wrapper .video-list > div:has(a[href*="cm.bilibili.com"]) {
   display: none !important;
 }
 
@@ -478,6 +491,10 @@ html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all 
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .bili-live-card,
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .live-list,
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .live-room-list,
+html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .video-list > div:has(a[href*="//live.bilibili.com/"]),
+html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .video-list > div:has(.v-inline-live-player),
+html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .bili-video-card:has(a[href*="//live.bilibili.com/"]),
+html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .bili-video-card:has(.v-inline-live-player),
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .media-card,
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .media-list,
 html[data-zm-bi_search_hideNonVideoCards] .search-page-wrapper .search-page-all .bangumi-pgc-list,

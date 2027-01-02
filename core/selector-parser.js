@@ -165,7 +165,7 @@
       const isHide = /display\s*:\s*none/i.test(rule.body);
       const isGrid = /--ytd-rich-grid-items-per-row/i.test(rule.body);
       const isPlaceholderHide = /::(?:-webkit-input-)?placeholder\b/i.test(rule.selector)
-        && /(?:color\s*:\s*transparent|opacity\s*:\s*0(?:\s|;|!|$))/i.test(rule.body);
+        && /(?:^|[;\s])(?:color\s*:\s*transparent|opacity\s*:\s*0(?:\s|;|!|$))/i.test(rule.body);
       if (!isHide && !isGrid && !isPlaceholderHide) continue;
 
       // Grid rules may reference option values via var(--zm-<key>, fallback).

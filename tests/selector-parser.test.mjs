@@ -176,6 +176,8 @@ describe('parseSelectorsByOption synthetic edge cases', () => {
       'html[data-zm-ph_opacity_plain] .plain-input::placeholder { opacity: 0; }',
       'html[data-zm-ph_italic] .styled-input::placeholder { font-style: italic; color: #999; }',
       'html[data-zm-ph_partial_opacity] .dim-input::placeholder { opacity: 0.5; }',
+      'html[data-zm-ph_bg_transparent] .bg-input::placeholder { background-color: transparent; }',
+      'html[data-zm-ph_fill_opacity] .svg-input::placeholder { fill-opacity: 0; }',
       'html[data-zm-ph_not_placeholder] .other-el { opacity: 0 !important; color: transparent !important; }',
     ].join('\n');
 
@@ -186,6 +188,8 @@ describe('parseSelectorsByOption synthetic edge cases', () => {
     assert.deepEqual(map.ph_opacity_plain, ['.plain-input']);
     assert.equal(map.ph_italic, undefined, 'non-hide placeholder styling must be ignored');
     assert.equal(map.ph_partial_opacity, undefined, 'opacity: 0.5 must not be treated as hidden');
+    assert.equal(map.ph_bg_transparent, undefined, 'background-color: transparent must not match color: transparent');
+    assert.equal(map.ph_fill_opacity, undefined, 'fill-opacity: 0 must not match opacity: 0');
     assert.equal(map.ph_not_placeholder, undefined, 'opacity: 0 on non-placeholder rules must remain excluded');
   });
 

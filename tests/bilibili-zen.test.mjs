@@ -1745,6 +1745,8 @@ describe('Bilibili ZenMode browser behavior', () => {
         .bili-header.bili-header--large .bili-header__bar { position: absolute; background: transparent; color: rgb(255, 255, 255); }
         .bili-header .left-entry a, .bili-header .right-entry a { color: rgb(255, 255, 255); }
         .bili-header .right-entry .header-upload-entry a { color: rgb(255, 255, 255); background: rgb(251, 114, 153); }
+        .bili-header .right-entry .red-num { color: rgb(255, 255, 255); background: rgb(250, 90, 87); }
+        .bili-header .right-entry .header-avatar-unlogin-wrap a { color: rgb(255, 255, 255); background: rgb(0, 174, 236); }
         .nav-search-input::placeholder { color: rgb(148, 153, 160); opacity: 1; }
       </style>
       <div class="bili-header bili-header--large">
@@ -1820,6 +1822,8 @@ describe('Bilibili ZenMode browser behavior', () => {
           leftSpanColor: getComputedStyle(document.querySelector('#bh-left-span')).color,
           rightColor: getComputedStyle(document.querySelector('#bh-msg-link')).color,
           uploadColor: getComputedStyle(document.querySelector('#bh-upload-link')).color,
+          badgeColor: getComputedStyle(document.querySelector('#bh-badge-num')).color,
+          loginColor: getComputedStyle(document.querySelector('#bh-login-trigger')).color,
         };
         document.documentElement.removeAttribute('data-zm-bi_header_hideHeaderBanner');
         return { before, after };
@@ -1839,6 +1843,8 @@ describe('Bilibili ZenMode browser behavior', () => {
       assert.equal(bannerRes.after.leftSpanColor, 'rgb(24, 25, 28)');
       assert.equal(bannerRes.after.rightColor, 'rgb(24, 25, 28)');
       assert.equal(bannerRes.after.uploadColor, 'rgb(255, 255, 255)');
+      assert.equal(bannerRes.after.badgeColor, 'rgb(255, 255, 255)');
+      assert.equal(bannerRes.after.loginColor, 'rgb(255, 255, 255)');
 
       // BH2: Search placeholder
       const phRes = await evalPage(`(() => {
@@ -1921,12 +1927,29 @@ describe('Bilibili ZenMode browser behavior', () => {
           <div id="bs-all-user-1" class="user-card">User 1</div>
           <div id="bs-all-user-2" class="user-list">User List</div>
           <div id="bs-all-user-3" class="b-user-video-card">User Video Card</div>
-          <div id="bs-normal-card" class="bili-video-card">
-            <div class="bili-video-card__stats">
-              <div id="bs-stats-left" class="bili-video-card__stats--left">
-                <span id="bs-stats-item" class="bili-video-card__stats--item">1.2万</span>
+          <div class="video-list">
+            <div id="bs-grid-ad-col" class="col_3">
+              <div id="bs-grid-ad-card" class="bili-video-card">
+                <a href="//cm.bilibili.com/cm/api/fees/pc/sync/v2">Promo</a>
+                <div id="bs-grid-ad-badge" class="bili-video-card__stats--ad">广告</div>
               </div>
-              <span id="bs-stats-duration" class="bili-video-card__stats__duration">12:34</span>
+            </div>
+            <div id="bs-grid-live-col" class="col_3">
+              <div id="bs-grid-live-card" class="bili-video-card">
+                <a href="//live.bilibili.com/545068">Live Room</a>
+                <div class="v-inline-live-player"></div>
+              </div>
+            </div>
+            <div id="bs-normal-col" class="col_3">
+              <div id="bs-normal-card" class="bili-video-card">
+                <a href="//www.bilibili.com/video/BV1test/">Normal Video</a>
+                <div class="bili-video-card__stats">
+                  <div id="bs-stats-left" class="bili-video-card__stats--left">
+                    <span id="bs-stats-item" class="bili-video-card__stats--item">1.2万</span>
+                  </div>
+                  <span id="bs-stats-duration" class="bili-video-card__stats__duration">12:34</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1959,22 +1982,25 @@ describe('Bilibili ZenMode browser behavior', () => {
           '#bs-ad-banner', '#bs-ad-activity', '#bs-ad-brand', '#bs-ad-game',
           '#bs-ad-card-1', '#bs-ad-info-1', '#bs-ad-card-2', '#bs-ad-info-2',
           '#bs-ad-item-1', '#bs-ad-item-2',
+          '#bs-grid-ad-col', '#bs-grid-ad-card', '#bs-grid-ad-badge',
         ]],
         ['bi_search_hideNonVideoCards', [
           '#bs-all-live-1', '#bs-all-live-2', '#bs-all-live-3', '#bs-all-live-4',
           '#bs-all-media-1', '#bs-all-media-2', '#bs-all-media-3',
           '#bs-all-user-1', '#bs-all-user-2', '#bs-all-user-3',
+          '#bs-grid-live-col', '#bs-grid-live-card',
         ]],
         ['bi_search_hideCardStats', ['#bs-stats-left', '#bs-stats-item']],
         ['bi_global_hideAllAds', [
           '#bs-ad-banner', '#bs-ad-activity', '#bs-ad-brand', '#bs-ad-game',
           '#bs-ad-card-1', '#bs-ad-info-1', '#bs-ad-info-2',
+          '#bs-grid-ad-col', '#bs-grid-ad-card', '#bs-grid-ad-badge',
         ]],
       ];
       const allTargets = [
         ...new Set([
           ...checks.flatMap(([, sels]) => sels),
-          '#bs-normal-card', '#bs-stats-duration',
+          '#bs-normal-col', '#bs-normal-card', '#bs-stats-duration',
           '#bs-tab-live', '#bs-tab-bangumi', '#bs-tab-user',
           '#bs-home-card', '#bs-home-stats-left', '#bs-home-stats-item', '#bs-home-duration', '#bs-home-live',
         ]),
