@@ -364,11 +364,38 @@ export function resolveGuiEnv({
   return env;
 }
 
+export function buildLoginBrowserArgs({
+  browser,
+  profileDir,
+  startUrl = 'https://www.youtube.com/',
+  startUrls = null,
+}) {
+  const normalizedBrowser = normalizeBrowser(browser);
+  const urls =
+    Array.isArray(startUrls) && startUrls.length > 0
+      ? startUrls.filter(Boolean)
+      : [startUrl].filter(Boolean);
+
+  if (normalizedBrowser === 'chrome') {
+    return [
+      `--user-data-dir=${profileDir}`,
+      '--password-store=basic',
+      '--ozone-platform-hint=auto',
+      '--no-first-run',
+      '--no-default-browser-check',
+      ...urls,
+    ];
+  }
+
+  return ['-profile', profileDir, '-no-remote', ...urls];
+}
+
 export async function launchLoginBrowser({
   browser,
   profile,
   rootDir,
   startUrl = 'https://www.youtube.com/',
+  startUrls = null,
   overrideBin,
 }) {
   if (profile === 'guest') {
@@ -380,18 +407,13 @@ export async function launchLoginBrowser({
   fs.mkdirSync(profileDir, { recursive: true });
   const executablePath = resolveBrowserExecutable({ browser: normalizedBrowser, overrideBin });
 
-  // Spawn a clean, non-automated browser process so Google/YouTube login never triggers webdriver blocks.
-  const args =
-    normalizedBrowser === 'chrome'
-      ? [
-          `--user-data-dir=${profileDir}`,
-          '--password-store=basic',
-          '--ozone-platform-hint=auto',
-          '--no-first-run',
-          '--no-default-browser-check',
-          startUrl,
-        ]
-      : ['-profile', profileDir, '-no-remote', startUrl];
+  // Spawn a clean, non-automated browser process so site logins never trigger webdriver blocks.
+  const args = buildLoginBrowserArgs({
+    browser: normalizedBrowser,
+    profileDir,
+    startUrl,
+    startUrls,
+  });
 
   const env = resolveGuiEnv();
   const child = spawn(executablePath, args, { stdio: 'inherit', env });

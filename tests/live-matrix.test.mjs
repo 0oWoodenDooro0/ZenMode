@@ -25,6 +25,7 @@ import { writeMatrixReport } from '../scripts/lib/report-html.mjs';
 import vm from 'node:vm';
 import { MessageChannel } from 'node:worker_threads';
 import {
+  buildLoginBrowserArgs,
   buildTestExtensionDir,
   callBridge,
   connectBridge,
@@ -2878,6 +2879,45 @@ describe('browser driver helpers', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('builds Chromium and Firefox login launch args for single or multiple start URLs', () => {
+    const chromeSingle = buildLoginBrowserArgs({
+      browser: 'chromium',
+      profileDir: '/tmp/prof-chrome',
+      startUrl: 'https://www.twitch.tv/',
+    });
+    assert.deepEqual(chromeSingle, [
+      '--user-data-dir=/tmp/prof-chrome',
+      '--password-store=basic',
+      '--ozone-platform-hint=auto',
+      '--no-first-run',
+      '--no-default-browser-check',
+      'https://www.twitch.tv/',
+    ]);
+
+    const chromeMulti = buildLoginBrowserArgs({
+      browser: 'chrome',
+      profileDir: '/tmp/prof-chrome',
+      startUrls: ['https://www.twitch.tv/', 'https://www.bilibili.com/'],
+    });
+    assert.deepEqual(chromeMulti.slice(-2), [
+      'https://www.twitch.tv/',
+      'https://www.bilibili.com/',
+    ]);
+
+    const firefoxMulti = buildLoginBrowserArgs({
+      browser: 'firefox',
+      profileDir: '/tmp/prof-ff',
+      startUrls: ['https://www.twitch.tv/', 'https://www.bilibili.com/'],
+    });
+    assert.deepEqual(firefoxMulti, [
+      '-profile',
+      '/tmp/prof-ff',
+      '-no-remote',
+      'https://www.twitch.tv/',
+      'https://www.bilibili.com/',
+    ]);
+  });
 });
 
 describe('waitForYouTubeHydration openGuide race handling', () => {
@@ -3075,6 +3115,68 @@ describe('live-matrix CLI argument parsing', () => {
     assert.deepEqual(parsed.browsers, ['chrome']);
     assert.deepEqual(parsed.profiles, ['premium']);
     assert.equal(parsed.chromeBin, '/usr/bin/chromium');
+    assert.equal(parsed.url, 'https://www.youtube.com/');
+    assert.deepEqual(parsed.urls, ['https://www.youtube.com/']);
+  });
+
+  it('resolves --site presets (single, comma-separated, and all) and repeatable --url for login', () => {
+    const twitch = parseCliArgs([
+      'login',
+      '--browser',
+      'chromium',
+      '--profile',
+      'acc1',
+      '--site',
+      'twitch',
+    ]);
+    assert.equal(twitch.url, 'https://www.twitch.tv/');
+    assert.deepEqual(twitch.urls, ['https://www.twitch.tv/']);
+
+    const both = parseCliArgs([
+      'login',
+      '--browser',
+      'firefox',
+      '--profile',
+      'acc1',
+      '--site',
+      'twitch,bilibili',
+    ]);
+    assert.equal(both.url, 'https://www.twitch.tv/');
+    assert.deepEqual(both.urls, ['https://www.twitch.tv/', 'https://www.bilibili.com/']);
+
+    const all = parseCliArgs([
+      'login',
+      '--browser',
+      'chromium',
+      '--profile',
+      'acc1',
+      '--site',
+      'all',
+    ]);
+    assert.deepEqual(all.urls, [
+      'https://www.youtube.com/',
+      'https://www.twitch.tv/',
+      'https://www.bilibili.com/',
+    ]);
+
+    const multiUrl = parseCliArgs([
+      'login',
+      '--browser',
+      'chromium',
+      '--profile',
+      'acc1',
+      '--url',
+      'https://www.twitch.tv/',
+      '--url',
+      'https://www.bilibili.com/',
+    ]);
+    assert.equal(multiUrl.url, 'https://www.twitch.tv/');
+    assert.deepEqual(multiUrl.urls, ['https://www.twitch.tv/', 'https://www.bilibili.com/']);
+
+    assert.throws(
+      () => parseCliArgs(['login', '--browser', 'chromium', '--profile', 'acc1', '--site', 'vimeo']),
+      /Unsupported login site/i
+    );
   });
 });
 

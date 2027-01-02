@@ -24,10 +24,12 @@ Manifest V3 browser extension providing customizable UI toggles for YouTube, Twi
   ```bash
   node --test tests/live-matrix.test.mjs
   ```
-- Create/sign in a persistent test profile (clean non-automated browser window):
+- Create/sign in a persistent test profile (clean non-automated browser window; `--site` supports `youtube`, `twitch`, `bilibili`, `all`):
   ```bash
   node scripts/live-matrix.mjs login --browser chromium --profile free-user
   node scripts/live-matrix.mjs login --browser firefox --profile free-user
+  node scripts/live-matrix.mjs login --browser chromium --profile acc1 --site twitch
+  node scripts/live-matrix.mjs login --browser chromium --profile acc1 --site bilibili
   ```
 - Run the parallel multi-session Chromium + Firefox YouTube matrix:
   ```bash

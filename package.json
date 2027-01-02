@@ -16,6 +16,10 @@
     "matrix:login": "node scripts/live-matrix.mjs login",
     "matrix:login:chromium": "node scripts/live-matrix.mjs login --browser chromium --profile",
     "matrix:login:firefox": "node scripts/live-matrix.mjs login --browser firefox --profile",
+    "matrix:login:twitch:chromium": "node scripts/live-matrix.mjs login --browser chromium --site twitch --profile",
+    "matrix:login:twitch:firefox": "node scripts/live-matrix.mjs login --browser firefox --site twitch --profile",
+    "matrix:login:bilibili:chromium": "node scripts/live-matrix.mjs login --browser chromium --site bilibili --profile",
+    "matrix:login:bilibili:firefox": "node scripts/live-matrix.mjs login --browser firefox --site bilibili --profile",
     "matrix:run": "node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 4",
     "matrix:run:headed": "node scripts/live-matrix.mjs run --browser chromium,firefox --concurrency 2 --headed"
   },
