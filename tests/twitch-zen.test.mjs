@@ -698,12 +698,12 @@ describe('Twitch ZenMode browser behavior', () => {
     </body></html>`;
 
     const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
       res.end(html);
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
-    const { targetId } = await cdp.send('Target.createTarget', { url: `http://127.0.0.1:${port}/SECRET_CHANNEL_99?secretToken=XYZ123` });
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Page.enable', {}, sessionId);
     await cdp.send('Runtime.enable', {}, sessionId);
@@ -716,8 +716,18 @@ describe('Twitch ZenMode browser behavior', () => {
     };
 
     try {
-      // Wait for document load
-      await evalPage(`new Promise((r) => document.readyState === 'complete' ? r() : window.addEventListener('load', r, { once: true }))`);
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/SECRET_CHANNEL_99?secretToken=XYZ123` }, sessionId);
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        try {
+          const ready = await evalPage(`location.pathname === '/SECRET_CHANNEL_99' && document.readyState === 'complete'`);
+          if (ready) break;
+        } catch {
+          // execution context destroyed mid-navigation
+        }
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      assert.equal(await evalPage(`location.pathname`), '/SECRET_CHANNEL_99');
       const res = await evalPage(`(async () => {
         window.chrome = {
           storage: {
@@ -783,7 +793,10 @@ describe('Twitch ZenMode browser behavior', () => {
       }
     } finally {
       await cdp.send('Target.closeTarget', { targetId });
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => {
+        server.closeAllConnections?.(); // Chrome keep-alive sockets would otherwise block close()
+        server.close(resolve);
+      });
     }
   });
 
